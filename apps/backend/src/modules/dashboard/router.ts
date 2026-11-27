@@ -43,12 +43,16 @@ export const dashboardRouter = t.router({
             COUNT(d.id) FILTER (WHERE d.status <> 'deleted')::int AS document_count,
             COUNT(d.id) FILTER (WHERE d.status = 'processing')::int AS processing_count,
             (
+              -- Per-member: the caller's own scheduling, not the topic's
+              -- aggregate (ADR 0008).
               SELECT COUNT(*)::int
               FROM flashcards c
               JOIN decks ck ON ck.id = c.deck_id
+              LEFT JOIN card_states cs
+                ON cs.card_id = c.id AND cs.user_id = ${ctx.user.id}
               WHERE ck.workspace_id = w.id
                 AND NOT c.suspended
-                AND c.due_at <= now()
+                AND COALESCE(cs.due_at, now()) <= now()
             ) AS due_count,
             MAX(d.updated_at) AS last_activity
           FROM workspaces w
@@ -113,6 +117,7 @@ export const dashboardRouter = t.router({
             SELECT 1 FROM workspace_members m
             WHERE m.workspace_id = w.id AND m.user_id = ${ctx.user.id}
           ))
+            AND r.user_id = ${ctx.user.id}
             AND r.reviewed_at >= date_trunc('day', now())
         `,
       );

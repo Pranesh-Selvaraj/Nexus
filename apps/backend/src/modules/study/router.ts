@@ -23,6 +23,7 @@ import { db } from '../../platform/db/index.js';
 import { workspaceAccessPredicate } from '../workspaces/access.service.js';
 import { ApiError } from '../../platform/errors.js';
 import {
+  cardStates,
   decks,
   flashcards,
   workspaces,
@@ -30,7 +31,7 @@ import {
 import { protectedProcedure, t } from '../../platform/auth/context.js';
 import { assertWorkspaceAccessTrpc } from '../workspaces/access.trpc.js';
 import { getOrCreateDefaultDeck } from './deck.service.js';
-import { computeStreak, emptySchedule } from './fsrs.service.js';
+import { computeStreak } from './fsrs.service.js';
 import { loadDocumentText } from '../documents/source-text.service.js';
 import { listDueCards, submitCardReview, toCardDTO } from './review.service.js';
 import { generateCardsFromText } from './study.service.js';
@@ -49,16 +50,23 @@ export const studyRouter = t.router({
     .input(workspaceIdSchema)
     .query(async ({ ctx, input }): Promise<StudyProgress> => {
       await assertWorkspaceOwnership(ctx.user.id, input.workspaceId);
+      const userId = ctx.user.id;
 
       const cardResult = await db.execute(
         sql`
           SELECT
             COUNT(*)::int AS total_cards,
-            COUNT(*) FILTER (WHERE NOT c.suspended AND c.due_at <= now())::int AS due_now,
-            COUNT(*) FILTER (WHERE NOT c.suspended AND c.state = 0)::int AS new_cards,
+            COUNT(*) FILTER (
+              WHERE NOT c.suspended AND COALESCE(s.due_at, now()) <= now()
+            )::int AS due_now,
+            COUNT(*) FILTER (
+              WHERE NOT c.suspended AND COALESCE(s.state, 0) = 0
+            )::int AS new_cards,
             COUNT(*) FILTER (WHERE c.created_at >= now() - interval '7 days')::int AS cards_added_7d
           FROM flashcards c
           JOIN decks d ON d.id = c.deck_id
+          LEFT JOIN card_states s
+            ON s.card_id = c.id AND s.user_id = ${userId}
           WHERE d.workspace_id = ${input.workspaceId}
         `,
       );
@@ -83,6 +91,7 @@ export const studyRouter = t.router({
           JOIN flashcards c ON c.id = r.card_id
           JOIN decks d ON d.id = c.deck_id
           WHERE d.workspace_id = ${input.workspaceId}
+            AND r.user_id = ${userId}
         `,
       );
       const reviewRow = (
@@ -102,6 +111,7 @@ export const studyRouter = t.router({
           JOIN flashcards c ON c.id = r.card_id
           JOIN decks d ON d.id = c.deck_id
           WHERE d.workspace_id = ${input.workspaceId}
+            AND r.user_id = ${userId}
             AND r.reviewed_at >= now() - interval '90 days'
           ORDER BY day DESC
         `,
@@ -136,10 +146,16 @@ export const studyRouter = t.router({
           sql`
             SELECT d.id, d.workspace_id, d.name, d.created_at,
               COUNT(c.id)::int AS card_count,
-              COUNT(c.id) FILTER (WHERE NOT c.suspended AND c.due_at <= now())::int AS due_count,
-              COUNT(c.id) FILTER (WHERE NOT c.suspended AND c.state = 0)::int AS new_count
+              COUNT(c.id) FILTER (
+                WHERE NOT c.suspended AND COALESCE(s.due_at, now()) <= now()
+              )::int AS due_count,
+              COUNT(c.id) FILTER (
+                WHERE NOT c.suspended AND COALESCE(s.state, 0) = 0
+              )::int AS new_count
             FROM decks d
             LEFT JOIN flashcards c ON c.deck_id = d.id
+            LEFT JOIN card_states s
+              ON s.card_id = c.id AND s.user_id = ${ctx.user.id}
             WHERE d.workspace_id = ${input.workspaceId}
             GROUP BY d.id
             ORDER BY d.created_at ASC
@@ -306,7 +322,8 @@ export const studyRouter = t.router({
         if (!deck) {
           throw new TRPCError({ code: 'NOT_FOUND', message: 'Deck not found' });
         }
-        const schedule = emptySchedule();
+        // New cards have no scheduling row yet; the first review creates the
+        // caller's `card_states` entry (ADR 0008).
         const [created] = await db
           .insert(flashcards)
           .values({
@@ -316,13 +333,12 @@ export const studyRouter = t.router({
             back: input.back,
             sourceChunkId: input.sourceChunkId ?? null,
             sourceMessageId: input.sourceMessageId ?? null,
-            ...schedule,
           })
           .returning();
         if (!created) {
           throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR' });
         }
-        return toCardDTO(created);
+        return toCardDTO(created, null);
       }),
 
     update: protectedProcedure
@@ -359,7 +375,18 @@ export const studyRouter = t.router({
         if (!updated) {
           throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR' });
         }
-        return toCardDTO(updated);
+        // The response carries the caller's own schedule, not a co-member's.
+        const [viewerState] = await db
+          .select()
+          .from(cardStates)
+          .where(
+            and(
+              eq(cardStates.userId, ctx.user.id),
+              eq(cardStates.cardId, updated.id),
+            ),
+          )
+          .limit(1);
+        return toCardDTO(updated, viewerState ?? null);
       }),
 
     delete: protectedProcedure
@@ -446,10 +473,9 @@ export const studyRouter = t.router({
                 kind: 'qa',
                 front: card.front,
                 back: card.back,
-                ...emptySchedule(),
               })
               .returning();
-            if (row) created.push(toCardDTO(row));
+            if (row) created.push(toCardDTO(row, null));
           }
 
           return { deckId, created };
