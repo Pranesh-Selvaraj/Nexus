@@ -4,6 +4,27 @@ All notable changes to Nexus are documented here. The format is based on [Keep a
 
 Releases are listed newest first. Every release uses the same layout: a `## [X.Y.Z] - YYYY-MM-DD` heading, an emoji on each section, and one emoji-prefixed, single-line entry per change. The release workflow extracts the section matching the pushed tag and publishes it verbatim as the GitHub Release body. Nexus is pre-1.0: the line continues in small, contained steps (`0.3.1 → 0.4.0 → … → 0.4.5`), and a feature-heavy release gets a patch bump rather than a new major.
 
+## [0.4.16] - 2026-11-27
+
+The portal now navigates on URLs instead of React state. Every screen — a topic in any of its four modes, a Practice sub-view, a conversation, Settings — has a real address, so a refresh, an installed-app relaunch, a bookmark or a pasted link lands where the learner expects, and Back/Forward walk the history. Conversation links carry only the conversation id, and the topic plus the ownership check are resolved server-side.
+
+### ✨ Added
+
+- 🧭 **Every screen has a URL.** `/topics/:id`, `/topics/:id/practice`, `/topics/:id/practice/review` (and the other Practice sub-views), `/topics/:id/voice`, `/topics/:id/language`, `/conversations/:id`, `/settings` and `/topics` are real addresses. A pure route table converts both ways, and the shell derives the sidebar highlight, the mobile drawer and the public share/invite pages from the same route instead of three hand-rolled pathname regexes.
+- 🔗 **Conversations are linkable on their own.** `/conversations/:id` carries only the conversation id: `chat.byId` resolves it to its topic and re-applies the ownership predicate, so a foreign or deleted id is a `404` and the UI explains it instead of opening an empty chat. The sidebar's History list writes that URL when a conversation is opened.
+- 📝 **ADR 0009** records the navigation model — one pure route table, `history.pushState` for real Back/Forward, `replaceState` for redirects that must not be returned into, controlled mode props, and conversation links resolved server-side — plus the rejected alternatives (`react-router`, hash routing, state with a sync effect, `/topics/:id/conversations/:id`).
+- 🧪 **A deep-link test suite.** Eight route-table unit tests round-trip every route the shell can produce (including a trailing slash, an unknown mode, a sub-view outside Practice and the public tokens), and a Playwright spec reloads a topic deep link, opens `/practice/notes`, checks that mode clicks rewrite the URL, walks Back/Forward, reloads Home and Settings in place, and asserts both unknown-path screens.
+
+### 🐛 Fixed
+
+- ♻️ **A refresh always dropped the learner back on Home.** Navigation lived in React state, so reloading during a review, re-opening the installed app or sharing a link lost the context. The URL is now the source of truth; a mode segment that no longer exists falls back to Learn instead of dead-ending, and the chat page is keyed by topic so a mode switch (or moving between a conversation link and a mode URL) does not remount a running answer.
+- 🗂️ **An unknown path rendered a blank page.** `/nope/nowhere` now explains that nothing lives there and offers a way home, and the sidebar/home entry is highlighted correctly for topic and conversation routes.
+
+### 📝 Notes
+
+- 🧪 **Verification:** typecheck, lint, formatting, 320 unit tests, forced build, 8/8 Playwright suites and the smoke suite at **204/204** against real Postgres/Redis with the mock provider; `pnpm audit --prod` clean. 64 screenshots at desktop and mobile, including the deep link before and after a reload and the not-found screen.
+- ⏳ **Deliberately not included:** a dedicated cross-topic library mode (the optional half of #106, which stays open), a copy-link affordance in the topic header, URL state for in-session Practice sub-tab switching, and i18n/RTL (#105) which is the next slice.
+
 ## [0.4.15] - 2026-11-27
 
 This release makes a shared topic genuinely collaborative and fixes the study model underneath it. Members can discuss a specific note or highlight in place, the owner can see who added, demoted or removed whom, and someone without an account can be invited with a single-use link that creates the account and the membership. Study state moved from the card to the member, so one person's reviews no longer move everybody's due dates, streaks, retention or language level.

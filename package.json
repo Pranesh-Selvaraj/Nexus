@@ -1,6 +1,6 @@
 {
   "name": "nexus",
-  "version": "0.4.15",
+  "version": "0.4.16",
   "private": true,
   "description": "Nexus — self-hosted learning workspace that turns anything you read, watch or photograph into grounded, practiceable knowledge",
   "packageManager": "pnpm@11.21.0",
