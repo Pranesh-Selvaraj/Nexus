@@ -45,6 +45,17 @@ Every route checks a specific scope; a key without it gets `403`. Keys are revok
 
 `workspaceId` is the same id the UI calls a _topic_.
 
+## Invitations (not part of `/api/v1`)
+
+Two unauthenticated endpoints back the invitation links that owners create from a topic's **Members** dialog. The token in the URL is the credential; the recipient has no account yet.
+
+| Method & path              | Purpose                                                                          |
+| -------------------------- | -------------------------------------------------------------------------------- |
+| `GET /api/invites/:token`  | preview the topic name, invited address, role and expiry (rate limited 30/min)   |
+| `POST /api/invites/accept` | redeem `{ token, password, name? }`, create/verify the account, join and sign in |
+
+`POST /api/invites/accept` sets the same httpOnly session cookie as `/api/auth/login` and is rate limited to 10 attempts per 15 minutes. Replays return `409`, revoked links `410`, unknown tokens `404`.
+
 ## Examples
 
 ```bash
