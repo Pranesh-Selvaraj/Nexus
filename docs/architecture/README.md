@@ -45,13 +45,13 @@ Nexus is a **modular monolith**: one API process, one worker process and one sta
 
 ## Frontend
 
-| Path                      | Contents                                                             |
-| ------------------------- | -------------------------------------------------------------------- |
-| `src/app/`                | React root and the shell (navigation, auth gate, layout, lazy pages) |
-| `src/features/<feature>/` | screens, panels, dialogs, hooks and API calls for one area           |
-| `src/platform/`           | tRPC client, session handling, offline queue                         |
-| `src/components/`         | cross-feature components (Markdown, Toast, ErrorBoundary, logo)      |
-| `src/ui/`                 | presentation primitives (Button, Field, Panel)                       |
+| Path                      | Contents                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------- |
+| `src/app/`                | React root, the shell (auth gate, layout, lazy pages), the route table and `useRoute` |
+| `src/features/<feature>/` | screens, panels, dialogs, hooks and API calls for one area                            |
+| `src/platform/`           | tRPC client, session handling, offline queue                                          |
+| `src/components/`         | cross-feature components (Markdown, Toast, ErrorBoundary, logo)                       |
+| `src/ui/`                 | presentation primitives (Button, Field, Panel)                                        |
 
 ## Adding a feature
 
