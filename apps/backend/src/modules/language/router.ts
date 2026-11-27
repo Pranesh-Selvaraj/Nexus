@@ -109,7 +109,7 @@ export const languageRouter = t.router({
       .input(workspaceIdSchema)
       .query(async ({ ctx, input }): Promise<CefrProfile> => {
         await assertWorkspaceOwnership(ctx.user.id, input.workspaceId);
-        return estimateCefr(input.workspaceId);
+        return estimateCefr(ctx.user.id, input.workspaceId);
       }),
   }),
 

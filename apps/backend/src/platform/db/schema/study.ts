@@ -5,6 +5,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   real,
   text,
   timestamp,
@@ -50,7 +51,31 @@ export const flashcards = pgTable(
     sourceMessageId: uuid('source_message_id').references(() => messages.id, {
       onDelete: 'set null',
     }),
-    // FSRS scheduling state (ts-fsrs Card fields)
+    // Editorial state, shared by the workspace: an editor suspends a card for
+    // everyone. Scheduling is per member in `card_states` (ADR 0008).
+    suspended: boolean('suspended').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index('flashcards_deck_id_idx').on(table.deckId)],
+);
+
+/**
+ * Per-member FSRS scheduling (issue #104, ADR 0008). One row per member and
+ * card, created on first review or first sight in the queue; a missing row
+ * means "new card, due now". `flashcards` keeps only shared content, so one
+ * reader's reviews can no longer move another member's due dates.
+ */
+export const cardStates = pgTable(
+  'card_states',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    cardId: uuid('card_id')
+      .notNull()
+      .references(() => flashcards.id, { onDelete: 'cascade' }),
     dueAt: timestamp('due_at', { withTimezone: true }).notNull().defaultNow(),
     stability: real('stability').notNull().default(0),
     difficulty: real('difficulty').notNull().default(0),
@@ -63,14 +88,14 @@ export const flashcards = pgTable(
     lapses: integer('lapses').notNull().default(0),
     state: integer('state').notNull().default(0),
     lastReviewAt: timestamp('last_review_at', { withTimezone: true }),
-    suspended: boolean('suspended').notNull().default(false),
-    createdAt: timestamp('created_at', { withTimezone: true })
+    updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
   (table) => [
-    index('flashcards_deck_id_idx').on(table.deckId),
-    index('flashcards_due_at_idx').on(table.dueAt),
+    primaryKey({ columns: [table.userId, table.cardId] }),
+    index('card_states_due_idx').on(table.userId, table.dueAt),
+    index('card_states_card_id_idx').on(table.cardId),
   ],
 );
 
@@ -83,13 +108,20 @@ export const cardReviews = pgTable(
     cardId: uuid('card_id')
       .notNull()
       .references(() => flashcards.id, { onDelete: 'cascade' }),
+    /** Whose scheduled review this was (per-member state, ADR 0008). */
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
     rating: integer('rating').notNull(),
     durationMs: integer('duration_ms'),
     reviewedAt: timestamp('reviewed_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
-  (table) => [index('card_reviews_card_id_idx').on(table.cardId)],
+  (table) => [
+    index('card_reviews_card_id_idx').on(table.cardId),
+    index('card_reviews_user_id_idx').on(table.userId, table.reviewedAt),
+  ],
 );
 
 export const notes = pgTable(
