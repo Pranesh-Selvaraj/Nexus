@@ -25,6 +25,7 @@ import {
 } from '../../platform/db/schema/index.js';
 import { protectedProcedure, t } from '../../platform/auth/context.js';
 import { assertWorkspaceAccessTrpc } from '../workspaces/access.trpc.js';
+import { commentCounts } from '../collaboration/comment.service.js';
 
 async function assertWorkspaceOwnership(
   userId: string,
@@ -34,19 +35,26 @@ async function assertWorkspaceOwnership(
   await assertWorkspaceAccessTrpc(userId, workspaceId, minRole);
 }
 
-function toNoteDTO(row: typeof notes.$inferSelect): NoteDTO {
+function toNoteDTO(
+  row: typeof notes.$inferSelect,
+  counts: Record<string, number> = {},
+): NoteDTO {
   return {
     id: row.id,
     workspaceId: row.workspaceId,
     title: row.title,
     contentMd: row.contentMd,
     tags: row.tags ?? [],
+    commentCount: counts[row.id] ?? 0,
     createdAt: new Date(row.createdAt).toISOString(),
     updatedAt: new Date(row.updatedAt).toISOString(),
   };
 }
 
-function toHighlightDTO(row: typeof highlights.$inferSelect): HighlightDTO {
+function toHighlightDTO(
+  row: typeof highlights.$inferSelect,
+  counts: Record<string, number> = {},
+): HighlightDTO {
   return {
     id: row.id,
     workspaceId: row.workspaceId,
@@ -56,6 +64,7 @@ function toHighlightDTO(row: typeof highlights.$inferSelect): HighlightDTO {
     note: row.note,
     color: row.color,
     tags: row.tags ?? [],
+    commentCount: counts[row.id] ?? 0,
     createdAt: new Date(row.createdAt).toISOString(),
   };
 }
@@ -137,7 +146,13 @@ export const notesRouter = t.router({
           .where(eq(notes.workspaceId, input.workspaceId))
           .orderBy(desc(notes.updatedAt))
           .limit(500);
-        return rows.map(toNoteDTO);
+        // One grouped query for the badges instead of a request per note.
+        const counts = await commentCounts(
+          input.workspaceId,
+          'note',
+          rows.map((row) => row.id),
+        );
+        return rows.map((row) => toNoteDTO(row, counts));
       }),
 
     create: protectedProcedure
@@ -243,7 +258,12 @@ export const notesRouter = t.router({
           .where(and(...conditions))
           .orderBy(desc(highlights.createdAt))
           .limit(500);
-        return rows.map(toHighlightDTO);
+        const counts = await commentCounts(
+          input.workspaceId,
+          'highlight',
+          rows.map((row) => row.id),
+        );
+        return rows.map((row) => toHighlightDTO(row, counts));
       }),
 
     create: protectedProcedure

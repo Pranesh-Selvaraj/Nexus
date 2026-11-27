@@ -12,6 +12,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '../../platform/db/index.js';
 import { sessions, users } from '../../platform/db/schema/index.js';
 import { getSettingNumber } from '../../modules/settings/settings.service.js';
+import { config } from '../config.js';
 
 const scryptAsync = promisify(scrypt) as (
   password: string,
@@ -20,6 +21,15 @@ const scryptAsync = promisify(scrypt) as (
 ) => Promise<Buffer>;
 
 export const SESSION_COOKIE = 'nexus_session';
+
+/**
+ * The one place that renders the session cookie, so login, registration and
+ * invitation redemption cannot disagree about HttpOnly/SameSite/Secure.
+ */
+export function sessionCookieHeader(token: string, maxAgeSec: number): string {
+  const secure = config.auth.secureCookie ? '; Secure' : '';
+  return `${SESSION_COOKIE}=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${maxAgeSec}${secure}`;
+}
 
 /** Effective session lifetime; read per login so UI settings apply live. */
 export async function sessionTtlMs(): Promise<number> {

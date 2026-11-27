@@ -2,6 +2,7 @@ export * from './contracts/api-v1.js';
 export * from './contracts/archive.js';
 export * from './contracts/artifacts.js';
 export * from './contracts/chat.js';
+export * from './contracts/collaboration.js';
 export * from './contracts/documents.js';
 export * from './contracts/language.js';
 export * from './contracts/dashboard.js';

@@ -4,6 +4,7 @@ export * from './auth.js';
 export * from './workspaces.js';
 export * from './documents.js';
 export * from './chat.js';
+export * from './collaboration.js';
 export * from './study.js';
 export * from './settings.js';
 export * from './voice.js';

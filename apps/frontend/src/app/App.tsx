@@ -31,6 +31,11 @@ const LoginPage = lazy(() =>
     default: m.LoginPage,
   })),
 );
+const InvitePage = lazy(() =>
+  import('../features/auth/InvitePage').then((m) => ({
+    default: m.InvitePage,
+  })),
+);
 const SharedWorkspacePage = lazy(() =>
   import('../features/sharing/SharedWorkspacePage').then((m) => ({
     default: m.SharedWorkspacePage,
@@ -86,6 +91,29 @@ export default function App() {
     return (
       <Suspense fallback={<BootSplash />}>
         <SharedWorkspacePage token={decodeURIComponent(shareToken)} />
+      </Suspense>
+    );
+  }
+
+  // Invitation links are the other public route: the recipient has no account
+  // yet, so the page renders outside the auth gate and signs them in on accept.
+  const inviteToken = /^\/invite\/([^/]+)\/?$/.exec(
+    window.location.pathname,
+  )?.[1];
+  if (inviteToken) {
+    return (
+      <Suspense fallback={<BootSplash />}>
+        <InvitePage
+          token={decodeURIComponent(inviteToken)}
+          onAccepted={async () => {
+            const user = await fetchMe();
+            if (!user) return;
+            // Drop the invite URL from history so a refresh (or a back
+            // button press later) does not replay a spent token.
+            window.history.replaceState({}, '', '/');
+            setGate({ status: 'authenticated', user });
+          }}
+        />
       </Suspense>
     );
   }
