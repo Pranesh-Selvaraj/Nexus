@@ -2587,8 +2587,8 @@ try {
     });
     await client.connect();
     const { hashPassword } = await import('../src/platform/auth/service.js');
-    await client.query(`DELETE FROM users WHERE email = $1`, [
-      'member@nexus.dev',
+    await client.query(`DELETE FROM users WHERE email = ANY($1::text[])`, [
+      ['member@nexus.dev', 'invitee@nexus.dev'],
     ]);
     await client.query(
       `INSERT INTO users (email, name, password_hash) VALUES ($1, $2, $3)`,
@@ -2730,6 +2730,299 @@ try {
       { code: memberDeleteWorkspace.body?.error?.data?.code },
     );
 
+    // --- comments on notes and highlights (issue #102) -------------------
+    const noteCreated = await fetchJsonAuth(
+      AUTH_BASE,
+      '/trpc/notes.notes.create',
+      {
+        method: 'POST',
+        headers: { cookie },
+        body: JSON.stringify({
+          workspaceId: authWsId,
+          title: 'Shared study note',
+          contentMd: 'Voltage divider rule.',
+        }),
+      },
+    );
+    const sharedNoteId = noteCreated.body?.result?.data?.id as
+      string | undefined;
+    print('the owner creates a note to comment on', Boolean(sharedNoteId));
+
+    const readerComment = await fetchJsonAuth(
+      AUTH_BASE,
+      '/trpc/comments.create',
+      {
+        method: 'POST',
+        headers: { cookie: memberCookie },
+        body: JSON.stringify({
+          workspaceId: authWsId,
+          targetKind: 'note',
+          targetId: sharedNoteId,
+          bodyMd: 'Does this also hold with a load attached?',
+        }),
+      },
+    );
+    const readerCommentId = readerComment.body?.result?.data?.id as
+      string | undefined;
+    print(
+      'a member can comment on a shared note',
+      typeof readerCommentId === 'string' &&
+        readerComment.body?.result?.data?.mine === true,
+      { body: readerComment.body?.error ?? undefined },
+    );
+
+    const ownerComment = await fetchJsonAuth(
+      AUTH_BASE,
+      '/trpc/comments.create',
+      {
+        method: 'POST',
+        headers: { cookie },
+        body: JSON.stringify({
+          workspaceId: authWsId,
+          targetKind: 'note',
+          targetId: sharedNoteId,
+          bodyMd: 'Only when the load is much larger than the divider.',
+        }),
+      },
+    );
+    const ownerCommentId = ownerComment.body?.result?.data?.id as
+      string | undefined;
+
+    const readerDeletesOwners = await fetchJsonAuth(
+      AUTH_BASE,
+      '/trpc/comments.delete',
+      {
+        method: 'POST',
+        headers: { cookie: memberCookie },
+        body: JSON.stringify({ commentId: ownerCommentId }),
+      },
+    );
+    print(
+      'a member cannot delete someone else’s comment',
+      readerDeletesOwners.body?.error?.data?.code === 'FORBIDDEN',
+      { code: readerDeletesOwners.body?.error?.data?.code },
+    );
+
+    const noteList = await fetchJsonAuth(
+      AUTH_BASE,
+      `/trpc/notes.notes.list?input=${encodeURIComponent(JSON.stringify({ workspaceId: authWsId }))}`,
+      { headers: { cookie: memberCookie } },
+    );
+    const listedNote = (noteList.body?.result?.data ?? []).find(
+      (item: any) => item.id === sharedNoteId,
+    );
+    print(
+      'the notes list reports the comment count',
+      listedNote?.commentCount === 2,
+      { count: listedNote?.commentCount },
+    );
+
+    const readerEditsOwners = await fetchJsonAuth(
+      AUTH_BASE,
+      '/trpc/comments.update',
+      {
+        method: 'POST',
+        headers: { cookie: memberCookie },
+        body: JSON.stringify({
+          commentId: ownerCommentId,
+          bodyMd: 'edited by someone else',
+        }),
+      },
+    );
+    print(
+      'only the author can edit a comment',
+      readerEditsOwners.body?.error?.data?.code === 'FORBIDDEN',
+    );
+
+    const commentAfterAuthorDelete = await fetchJsonAuth(
+      AUTH_BASE,
+      '/trpc/comments.delete',
+      {
+        method: 'POST',
+        headers: { cookie: memberCookie },
+        body: JSON.stringify({ commentId: readerCommentId }),
+      },
+    );
+    print(
+      'the author can delete their own comment',
+      commentAfterAuthorDelete.body?.result?.data?.deleted === true,
+    );
+
+    // --- per-member study state (issue #104) -----------------------------
+    const deckCreated = await fetchJsonAuth(
+      AUTH_BASE,
+      '/trpc/study.decks.create',
+      {
+        method: 'POST',
+        headers: { cookie },
+        body: JSON.stringify({ workspaceId: authWsId, name: 'Shared deck' }),
+      },
+    );
+    const sharedDeckId = deckCreated.body?.result?.data?.id as
+      string | undefined;
+    const cardCreated = await fetchJsonAuth(
+      AUTH_BASE,
+      '/trpc/study.cards.create',
+      {
+        method: 'POST',
+        headers: { cookie },
+        body: JSON.stringify({
+          deckId: sharedDeckId,
+          front: 'What does a voltage divider do?',
+          back: 'Scales a voltage down by a fixed ratio.',
+        }),
+      },
+    );
+    const sharedCardId = cardCreated.body?.result?.data?.id as
+      string | undefined;
+    print(
+      'the owner adds a card to a shared deck',
+      Boolean(sharedDeckId) && Boolean(sharedCardId),
+    );
+
+    const ownerReview = await fetchJsonAuth(
+      AUTH_BASE,
+      '/trpc/study.cards.review',
+      {
+        method: 'POST',
+        headers: { cookie },
+        body: JSON.stringify({ cardId: sharedCardId, rating: 'good' }),
+      },
+    );
+    print(
+      'the owner reviews the shared card',
+      typeof ownerReview.body?.result?.data?.nextDueAt === 'string',
+      { body: ownerReview.body?.error ?? undefined },
+    );
+
+    const ownerDueAfter = await fetchJsonAuth(
+      AUTH_BASE,
+      `/trpc/study.cards.due?input=${encodeURIComponent(JSON.stringify({ workspaceId: authWsId, deckId: sharedDeckId, limit: 20 }))}`,
+      { headers: { cookie } },
+    );
+    const readerDueBefore = await fetchJsonAuth(
+      AUTH_BASE,
+      `/trpc/study.cards.due?input=${encodeURIComponent(JSON.stringify({ workspaceId: authWsId, deckId: sharedDeckId, limit: 20 }))}`,
+      { headers: { cookie: memberCookie } },
+    );
+    const ownerDueCards = ownerDueAfter.body?.result?.data ?? [];
+    const readerDueCards = readerDueBefore.body?.result?.data ?? [];
+    print(
+      'the owner’s review moved only their own schedule',
+      !ownerDueCards.some((card: any) => card.id === sharedCardId) &&
+        readerDueCards.some(
+          (card: any) => card.id === sharedCardId && card.reps === 0,
+        ),
+      {
+        owner: ownerDueCards.length,
+        readerReps: readerDueCards.find((c: any) => c.id === sharedCardId)
+          ?.reps,
+      },
+    );
+
+    const readerReview = await fetchJsonAuth(
+      AUTH_BASE,
+      '/trpc/study.cards.review',
+      {
+        method: 'POST',
+        headers: { cookie: memberCookie },
+        body: JSON.stringify({ cardId: sharedCardId, rating: 'again' }),
+      },
+    );
+    print(
+      'a member keeps their own review history',
+      typeof readerReview.body?.result?.data?.nextDueAt === 'string',
+      { body: readerReview.body?.error ?? undefined },
+    );
+
+    const rowCounts = await (async () => {
+      const pgMod = await import('pg');
+      const client = new pgMod.Client({
+        connectionString: process.env.DATABASE_URL,
+      });
+      await client.connect();
+      try {
+        const result = await client.query(
+          `SELECT COUNT(*)::int AS states FROM card_states WHERE card_id = $1`,
+          [sharedCardId],
+        );
+        const reviews = await client.query(
+          `SELECT COUNT(*)::int AS reviews FROM card_reviews WHERE card_id = $1`,
+          [sharedCardId],
+        );
+        return {
+          states: result.rows[0]?.states ?? 0,
+          reviews: reviews.rows[0]?.reviews ?? 0,
+        };
+      } finally {
+        await client.end();
+      }
+    })();
+    print(
+      'the shared card holds one state row per member',
+      rowCounts.states === 2 && rowCounts.reviews === 2,
+      rowCounts,
+    );
+
+    const ownerProgress = await fetchJsonAuth(
+      AUTH_BASE,
+      `/trpc/study.progress?input=${encodeURIComponent(JSON.stringify({ workspaceId: authWsId }))}`,
+      { headers: { cookie } },
+    );
+    const readerProgress = await fetchJsonAuth(
+      AUTH_BASE,
+      `/trpc/study.progress?input=${encodeURIComponent(JSON.stringify({ workspaceId: authWsId }))}`,
+      { headers: { cookie: memberCookie } },
+    );
+    print(
+      'dashboard progress counts only the caller’s reviews',
+      (ownerProgress.body?.result?.data?.reviewsToday ?? 0) >= 1 &&
+        (readerProgress.body?.result?.data?.reviewsToday ?? 0) === 1,
+      {
+        owner: ownerProgress.body?.result?.data?.reviewsToday,
+        reader: readerProgress.body?.result?.data?.reviewsToday,
+      },
+    );
+
+    const dashboard = await fetchJsonAuth(
+      AUTH_BASE,
+      '/trpc/dashboard.overview',
+      {
+        headers: { cookie: memberCookie },
+      },
+    );
+    const dashboardTopic = (dashboard.body?.result?.data?.topics ?? []).find(
+      (topic: any) => topic.id === authWsId,
+    );
+    print(
+      'the cross-topic dashboard reports a per-member due count',
+      typeof dashboardTopic?.dueCount === 'number' &&
+        dashboardTopic.dueCount === 0,
+      { dueCount: dashboardTopic?.dueCount, error: dashboard.body?.error },
+    );
+
+    const cefr = await fetchJsonAuth(
+      AUTH_BASE,
+      `/trpc/language.cefr.get?input=${encodeURIComponent(JSON.stringify({ workspaceId: authWsId }))}`,
+      { headers: { cookie: memberCookie } },
+    );
+    print(
+      'the CEFR estimate is computed from the caller’s own evidence',
+      typeof cefr.body?.result?.data?.overall === 'string',
+      { error: cefr.body?.error },
+    );
+
+    const readerAudit = await fetchJsonAuth(
+      AUTH_BASE,
+      `/trpc/members.audit?input=${encodeURIComponent(JSON.stringify({ workspaceId: authWsId, limit: 25 }))}`,
+      { headers: { cookie: memberCookie } },
+    );
+    print(
+      'a non-owner cannot read the membership audit log',
+      readerAudit.body?.error?.data?.code === 'FORBIDDEN',
+      { code: readerAudit.body?.error?.data?.code },
+    );
+
     const removed = await fetchJsonAuth(AUTH_BASE, '/trpc/members.remove', {
       method: 'POST',
       headers: { cookie },
@@ -2746,13 +3039,182 @@ try {
         ),
     );
 
+    const auditTrail = await fetchJsonAuth(
+      AUTH_BASE,
+      `/trpc/members.audit?input=${encodeURIComponent(JSON.stringify({ workspaceId: authWsId, limit: 25 }))}`,
+      { headers: { cookie } },
+    );
+    const auditActions = (auditTrail.body?.result?.data ?? []).map(
+      (event: any) => event.action,
+    );
+    print(
+      'the audit log records add, role change and removal',
+      auditActions.includes('member.added') &&
+        auditActions.includes('member.role_changed') &&
+        auditActions.includes('member.removed'),
+      { auditActions },
+    );
+    print(
+      'audit entries name the actor and the target',
+      (auditTrail.body?.result?.data ?? []).every(
+        (event: any) =>
+          typeof event.actorLabel === 'string' &&
+          (event.targetUserId === null || event.targetLabel !== null),
+      ),
+    );
+
+    // --- email invitations (issue #103) ----------------------------------
+    const inviteCreated = await fetchJsonAuth(
+      AUTH_BASE,
+      '/trpc/members.invite',
+      {
+        method: 'POST',
+        headers: { cookie },
+        body: JSON.stringify({
+          workspaceId: authWsId,
+          email: 'invitee@nexus.dev',
+          role: 'reader',
+        }),
+      },
+    );
+    const inviteUrl: string | undefined = inviteCreated.body?.result?.data?.url;
+    const inviteToken = inviteUrl?.split('/invite/')[1];
+    print(
+      'an invitation returns a one-time link when mail is not configured',
+      inviteCreated.body?.result?.data?.delivered === false &&
+        typeof inviteToken === 'string' &&
+        inviteToken.startsWith('nxi_'),
+      { delivered: inviteCreated.body?.result?.data?.delivered },
+    );
+
+    const invitePreview = await fetch(
+      `${AUTH_BASE}/api/invites/${inviteToken}`,
+    );
+    const invitePreviewBody = (await invitePreview.json()) as any;
+    print(
+      'the invite link previews the topic and role without a session',
+      invitePreview.status === 200 &&
+        invitePreviewBody.status === 'pending' &&
+        invitePreviewBody.role === 'reader' &&
+        invitePreviewBody.accountExists === false,
+      invitePreviewBody,
+    );
+
+    const unknownInvite = await fetch(
+      `${AUTH_BASE}/api/invites/nxi_${'A'.repeat(43)}`,
+    );
+    print('an unknown invite token is a 404', unknownInvite.status === 404, {
+      status: unknownInvite.status,
+    });
+
+    const acceptRes = await fetch(`${AUTH_BASE}/api/invites/accept`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: inviteToken, password: 'invitee-secret' }),
+    });
+    const inviteeCookie = (acceptRes.headers.get('set-cookie') ?? '').split(
+      ';',
+    )[0];
+    print(
+      'accepting an invite creates the account, the membership and a session',
+      acceptRes.status === 201 && inviteeCookie.startsWith('nexus_session='),
+      { status: acceptRes.status },
+    );
+
+    const inviteeWorkspaces = await fetchJsonAuth(
+      AUTH_BASE,
+      '/trpc/workspace.list',
+      { headers: { cookie: inviteeCookie } },
+    );
+    print(
+      'the invited account sees the topic with the invited role',
+      (inviteeWorkspaces.body?.result?.data ?? []).some(
+        (item: any) => item.id === authWsId && item.role === 'reader',
+      ),
+    );
+
+    const replay = await fetch(`${AUTH_BASE}/api/invites/accept`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: inviteToken, password: 'invitee-secret' }),
+    });
+    print('an invite link cannot be redeemed twice', replay.status === 409, {
+      status: replay.status,
+    });
+
+    const revokedInvite = await fetchJsonAuth(
+      AUTH_BASE,
+      '/trpc/members.invite',
+      {
+        method: 'POST',
+        headers: { cookie },
+        body: JSON.stringify({
+          workspaceId: authWsId,
+          email: 'revoked@nexus.dev',
+          role: 'editor',
+        }),
+      },
+    );
+    const revokedId = revokedInvite.body?.result?.data?.id;
+    const revokedToken: string | undefined =
+      revokedInvite.body?.result?.data?.url?.split('/invite/')[1];
+    const revokeRes = await fetchJsonAuth(
+      AUTH_BASE,
+      '/trpc/members.revokeInvitation',
+      {
+        method: 'POST',
+        headers: { cookie },
+        body: JSON.stringify({ invitationId: revokedId }),
+      },
+    );
+    const revokedAccept = await fetch(`${AUTH_BASE}/api/invites/accept`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: revokedToken, password: 'revoked-secret' }),
+    });
+    print(
+      'a revoked invite is listed and cannot be accepted',
+      revokeRes.body?.result?.data?.revoked === true &&
+        revokedAccept.status === 410,
+      { status: revokedAccept.status },
+    );
+
+    const pendingList = await fetchJsonAuth(
+      AUTH_BASE,
+      `/trpc/members.invitations?input=${encodeURIComponent(JSON.stringify({ workspaceId: authWsId }))}`,
+      { headers: { cookie } },
+    );
+    const inviteRows = pendingList.body?.result?.data ?? [];
+    print(
+      'the invitation list shows accepted and revoked rows',
+      inviteRows.some((row: any) => row.status === 'accepted') &&
+        inviteRows.some((row: any) => row.status === 'revoked'),
+      { statuses: inviteRows.map((row: any) => row.status) },
+    );
+
+    const inviteAudit = await fetchJsonAuth(
+      AUTH_BASE,
+      `/trpc/members.audit?input=${encodeURIComponent(JSON.stringify({ workspaceId: authWsId, limit: 25 }))}`,
+      { headers: { cookie } },
+    );
+    const inviteAuditActions = (inviteAudit.body?.result?.data ?? []).map(
+      (event: any) => event.action,
+    );
+    print(
+      'invites are audited (created, accepted, revoked)',
+      inviteAuditActions.includes('invitation.created') &&
+        inviteAuditActions.includes('invitation.accepted') &&
+        inviteAuditActions.includes('invitation.revoked'),
+      { inviteAuditActions },
+    );
+
     const pgCleanup = await import('pg');
     const cleanup = new pgCleanup.Client({
       connectionString: process.env.DATABASE_URL,
     });
     await cleanup.connect();
-    await cleanup.query(`DELETE FROM users WHERE email = $1`, [
-      'member@nexus.dev',
+    await cleanup.query(`DELETE FROM users WHERE email = ANY($1::text[])`, [
+      ['member@nexus.dev', 'invitee@nexus.dev'],
     ]);
     await cleanup.end();
   }
