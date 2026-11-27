@@ -12,6 +12,7 @@ import { archiveRoutes } from './rest/archive.routes.js';
 import { authRoutes } from './rest/auth.routes.js';
 import { exportRoutes } from './rest/export.routes.js';
 import { ingestRoutes } from './rest/ingest.routes.js';
+import { inviteRoutes } from './rest/invite.routes.js';
 import { mediaRoutes } from './rest/media.routes.js';
 import { opsRoutes } from './rest/ops.routes.js';
 import { shareRoutes } from './rest/share.routes.js';
@@ -38,6 +39,7 @@ export function createApp(): express.Express {
   app.use(express.json({ limit: '1mb' }));
 
   app.use(authRoutes());
+  app.use(inviteRoutes());
   app.use(uploadRoutes());
   app.use(ingestRoutes());
   app.use(mediaRoutes());

@@ -41,6 +41,49 @@ describe('loadConfig', () => {
     expect(loadConfig({ AUTH_PASSWORD: '' }).auth.password).toBeUndefined();
   });
 
+  it('keeps mail disabled with documented defaults', () => {
+    const config = loadConfig({});
+
+    expect(config.mail.smtpUrl).toBeUndefined();
+    expect(config.mail.from).toBe('Nexus <nexus@localhost>');
+    expect(config.mail.appBaseUrl).toBeUndefined();
+    expect(config.invites.ttlDays).toBe(7);
+  });
+
+  it('treats empty mail values as unset rather than invalid', () => {
+    const config = loadConfig({
+      MAIL_FROM: '',
+      SMTP_URL: '',
+      INVITE_TTL_DAYS: '',
+    });
+
+    expect(config.mail.from).toBe('Nexus <nexus@localhost>');
+    expect(config.mail.smtpUrl).toBeUndefined();
+    expect(config.invites.ttlDays).toBe(7);
+  });
+
+  it('accepts an SMTP URL, sender and invite TTL', () => {
+    const config = loadConfig({
+      SMTP_URL: 'smtp://user:pass@smtp.example.com:587',
+      MAIL_FROM: 'Nexus <learning@example.com>',
+      APP_BASE_URL: 'https://nexus.example.com',
+      INVITE_TTL_DAYS: '14',
+    });
+
+    expect(config.mail).toEqual({
+      smtpUrl: 'smtp://user:pass@smtp.example.com:587',
+      from: 'Nexus <learning@example.com>',
+      appBaseUrl: 'https://nexus.example.com',
+    });
+    expect(config.invites.ttlDays).toBe(14);
+  });
+
+  it('rejects an invite lifetime outside 1-30 days', () => {
+    expect(() => loadConfig({ INVITE_TTL_DAYS: '90' })).toThrow(
+      /invites\.ttlDays/,
+    );
+  });
+
   it('rejects an invalid port', () => {
     expect(() => loadConfig({ PORT: 'not-a-port' })).toThrow(
       /Invalid environment configuration/,
