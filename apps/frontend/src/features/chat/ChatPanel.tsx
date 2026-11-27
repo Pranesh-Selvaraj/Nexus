@@ -23,17 +23,25 @@ import type { Message, PendingQuestion } from './types';
 
 interface Props {
   workspaceId: string;
+  /** Deep link (`/conversations/:id`): open this conversation on mount. */
+  initialConversationId?: string | null;
+  /** Ask the shell to put a conversation in the URL. */
+  onOpenConversation?: (conversationId: string) => void;
 }
 
 /** Tokens are flushed to state at most this often while streaming. */
 const TOKEN_FLUSH_MS = 50;
 
-export function ChatPanel({ workspaceId }: Props) {
+export function ChatPanel({
+  workspaceId,
+  initialConversationId = null,
+  onOpenConversation,
+}: Props) {
   const utils = trpc.useUtils();
   const toast = useToast();
   const [activeConversationId, setActiveConversationId] = useState<
     string | null
-  >(null);
+  >(initialConversationId);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [pending, setPending] = useState<PendingQuestion | null>(null);
@@ -538,7 +546,12 @@ export function ChatPanel({ workspaceId }: Props) {
               {conversations.data?.map((conversation) => (
                 <div key={conversation.id} className="group relative">
                   <button
-                    onClick={() => setActiveConversationId(conversation.id)}
+                    onClick={() => {
+                      setActiveConversationId(conversation.id);
+                      // Give the conversation its own URL (ADR 0009) so it can
+                      // be bookmarked without disturbing the mounted stream.
+                      onOpenConversation?.(conversation.id);
+                    }}
                     // Switching mid-stream would show the live answer in the
                     // wrong conversation and invalidate the wrong query.
                     disabled={streaming}
@@ -601,6 +614,9 @@ export function ChatPanel({ workspaceId }: Props) {
                   disabled={streaming}
                   onChange={(event) => {
                     setActiveConversationId(event.target.value || null);
+                    if (event.target.value) {
+                      onOpenConversation?.(event.target.value);
+                    }
                   }}
                   aria-label="Conversation"
                   className="mt-2 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-xs text-zinc-300 outline-none focus:border-nexus-500 disabled:opacity-50 lg:hidden"
