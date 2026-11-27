@@ -348,6 +348,27 @@ try {
     !!seeded && seeded.messageCount === 2,
     { title: seeded?.title, messageCount: seeded?.messageCount },
   );
+  // Deep link resolution (ADR 0009): the client has a conversation id but not
+  // its topic, so chat.byId returns both and re-checks access.
+  const deepLinked = await fetchJson(
+    `/trpc/chat.byId?input=${encodeURIComponent(JSON.stringify({ conversationId }))}`,
+    { method: 'GET' },
+  );
+  print(
+    'chat.byId resolves a conversation id to its topic',
+    deepLinked.body?.result?.data?.id === conversationId &&
+      deepLinked.body?.result?.data?.workspaceId === workspaceId,
+    { body: deepLinked.body?.error ?? undefined },
+  );
+
+  const missingConversation = await fetchJson(
+    `/trpc/chat.byId?input=${encodeURIComponent(JSON.stringify({ conversationId: '00000000-0000-4000-8000-000000000000' }))}`,
+    { method: 'GET' },
+  );
+  print(
+    'chat.byId rejects an unknown conversation with NOT_FOUND',
+    missingConversation.body?.error?.data?.code === 'NOT_FOUND',
+  );
 
   const msgs = await fetchJson(
     `/trpc/chat.messages?input=${encodeURIComponent(JSON.stringify({ conversationId }))}`,
