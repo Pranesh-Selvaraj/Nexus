@@ -12,14 +12,23 @@ import { useToast } from '../../components/Toast';
 import { trpc } from '../../platform/trpc';
 
 type Tab = 'learn' | 'practice' | 'voice' | 'language';
+type StudyTab =
+  'dashboard' | 'review' | 'decks' | 'quizzes' | 'artifacts' | 'notes';
 
 interface Props {
   workspaceId: string;
   onBack: () => void;
   onDeleted: () => void;
   onOpenSettings: () => void;
-  initialTab?: Tab;
-  initialStudyTab?: 'dashboard' | 'review';
+  /** The current mode comes from the URL (ADR 0009). */
+  tab: Tab;
+  /** Deep link into one Practice sub-view, applied on mount only. */
+  studyTab?: StudyTab;
+  /** `/conversations/:id` opens this conversation on mount. */
+  initialConversationId?: string | null;
+  onTabChange: (tab: Tab, studyTab?: StudyTab) => void;
+  /** Called when a conversation should become its own URL. */
+  onOpenConversation: (conversationId: string) => void;
 }
 
 const TABS: { id: Tab; label: string; hint: string }[] = [
@@ -50,12 +59,15 @@ export function TopicPage({
   onBack,
   onDeleted,
   onOpenSettings,
-  initialTab = 'learn',
-  initialStudyTab,
+  tab,
+  studyTab,
+  initialConversationId = null,
+  onTabChange,
+  onOpenConversation,
 }: Props) {
   const toast = useToast();
   const utils = trpc.useUtils();
-  const [tab, setTab] = useState<Tab>(initialTab);
+  const setTab = (next: Tab) => onTabChange(next);
   const [shareOpen, setShareOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
   const workspaces = trpc.workspace.list.useQuery(undefined);
@@ -320,7 +332,11 @@ export function TopicPage({
           tab === 'learn' ? 'flex' : 'hidden'
         }`}
       >
-        <ChatPanel workspaceId={workspaceId} />
+        <ChatPanel
+          workspaceId={workspaceId}
+          initialConversationId={initialConversationId}
+          onOpenConversation={onOpenConversation}
+        />
         <aside className="flex max-h-[45vh] w-full shrink-0 flex-col border-t border-zinc-800 bg-zinc-900/30 xl:max-h-none xl:w-80 xl:border-l xl:border-t-0">
           <div className="flex items-center justify-between px-4 pb-1 pt-3">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
@@ -349,7 +365,7 @@ export function TopicPage({
 
       {tab === 'practice' && (
         <div className="min-h-0 flex-1 overflow-hidden">
-          <StudyPanel workspaceId={workspaceId} initialTab={initialStudyTab} />
+          <StudyPanel workspaceId={workspaceId} initialTab={studyTab} />
         </div>
       )}
       {tab === 'voice' && (
