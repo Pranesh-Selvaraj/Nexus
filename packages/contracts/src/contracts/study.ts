@@ -219,6 +219,10 @@ export const calendarDaySchema = z.object({
   due: z.number().int().nonnegative(),
   /** Reviews actually recorded on this day. */
   reviewed: z.number().int().nonnegative(),
+  /** Time spent reviewing this day (sum of recorded durations). */
+  durationMs: z.number().int().nonnegative(),
+  /** Reviews rated Again — the honest signal that the card was not known. */
+  again: z.number().int().nonnegative(),
 });
 export type CalendarDay = z.infer<typeof calendarDaySchema>;
 
@@ -233,7 +237,7 @@ export const calendarMonthSchema = z.object({
 });
 export type CalendarMonth = z.infer<typeof calendarMonthSchema>;
 
-/** Per-topic breakdown for one day. */
+/** Per-topic breakdown for one day, with what was actually studied. */
 export const calendarDayDetailSchema = z.object({
   date: z.string(),
   timeZone: z.string(),
@@ -243,7 +247,53 @@ export const calendarDayDetailSchema = z.object({
       workspaceName: z.string(),
       due: z.number().int().nonnegative(),
       reviewed: z.number().int().nonnegative(),
+      durationMs: z.number().int().nonnegative(),
+      /** Ratings 1–4 → again / hard / good / easy. */
+      ratings: z.object({
+        again: z.number().int().nonnegative(),
+        hard: z.number().int().nonnegative(),
+        good: z.number().int().nonnegative(),
+        easy: z.number().int().nonnegative(),
+      }),
+      /** The cards themselves, most recent first — what was studied. */
+      cards: z.array(
+        z.object({
+          cardId: z.string().uuid(),
+          front: z.string(),
+          rating: z.number().int().min(1).max(4),
+          durationMs: z.number().int().nonnegative().nullable(),
+          reviewedAt: z.string(),
+        }),
+      ),
     }),
   ),
 });
 export type CalendarDayDetail = z.infer<typeof calendarDayDetailSchema>;
+
+/** Range summary: the month at a glance, not another table of numbers. */
+export const calendarSummarySchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  timeZone: z.string(),
+  reviews: z.number().int().nonnegative(),
+  /** Distinct cards touched in the range. */
+  cardsStudied: z.number().int().nonnegative(),
+  /** Total time spent reviewing. */
+  durationMs: z.number().int().nonnegative(),
+  /** Days with at least one review. */
+  activeDays: z.number().int().nonnegative(),
+  /** Share of reviews rated Good or Easy (null when nothing was reviewed). */
+  retention: z.number().min(0).max(1).nullable(),
+  /** Reviews still due inside the range. */
+  due: z.number().int().nonnegative(),
+  /** Busiest topics, by reviews. */
+  topics: z.array(
+    z.object({
+      workspaceId: z.string().uuid(),
+      workspaceName: z.string(),
+      reviews: z.number().int().nonnegative(),
+      durationMs: z.number().int().nonnegative(),
+    }),
+  ),
+});
+export type CalendarSummary = z.infer<typeof calendarSummarySchema>;

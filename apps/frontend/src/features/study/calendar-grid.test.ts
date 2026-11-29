@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   buildMonthGrid,
+  formatDuration,
   fromIsoDate,
+  heatLevel,
   toIsoDate,
   upcomingDays,
   weekStartsOn,
@@ -44,6 +46,20 @@ describe('calendar grid', () => {
     expect(monday).toHaveLength(7);
     const sunday = weekdayLabels('en-US', 0, 'short');
     expect(sunday[0]).toBe('Sun');
+  });
+
+  it('buckets study intensity on absolute thresholds', () => {
+    expect([0, 1, 4, 5, 14, 15, 29, 30, 90].map(heatLevel)).toEqual([
+      0, 1, 1, 2, 2, 3, 3, 4, 4,
+    ]);
+  });
+
+  it('formats studied time compactly', () => {
+    expect(formatDuration(0)).toBe('—');
+    expect(formatDuration(20_000)).toBe('<1m');
+    expect(formatDuration(12 * 60_000)).toBe('12m');
+    expect(formatDuration(60 * 60_000)).toBe('1h');
+    expect(formatDuration(80 * 60_000)).toBe('1h 20m');
   });
 
   it('lists the upcoming days inclusively', () => {

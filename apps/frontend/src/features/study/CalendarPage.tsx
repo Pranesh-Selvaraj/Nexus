@@ -1,26 +1,49 @@
 import { useMemo, useState } from 'react';
 
-import { trpc } from '../../platform/trpc';
 import { useTranslation } from '../../i18n';
-import { IconChevronDown } from '../../components/Icons';
+import { IconCalendar, IconChevronDown } from '../../components/Icons';
+import { trpc } from '../../platform/trpc';
 import {
   buildMonthGrid,
+  formatDuration,
   fromIsoDate,
+  heatLevel,
   toIsoDate,
   weekStartsOn,
   weekdayLabels,
 } from './calendar-grid';
 
+/** Heat bucket → cell surface. Deliberately one hue: the calendar is a
+ *  contribution graph for study, not a pie chart. */
+const HEAT = [
+  'bg-white/[0.02]',
+  'bg-emerald-500/[0.10]',
+  'bg-emerald-500/[0.20]',
+  'bg-emerald-500/[0.32]',
+  'bg-emerald-500/[0.45]',
+] as const;
+
+const RATING_TONE: Record<number, string> = {
+  1: 'bg-red-500/20 text-red-300',
+  2: 'bg-amber-500/20 text-amber-300',
+  3: 'bg-emerald-500/20 text-emerald-300',
+  4: 'bg-nexus-600/25 text-nexus-200',
+};
+
+const RATING_LABEL: Record<number, string> = {
+  1: 'again',
+  2: 'hard',
+  3: 'good',
+  4: 'easy',
+};
+
 /**
  * Study calendar (issue #138).
  *
- * Not a general-purpose event calendar: it answers two questions a learner
- * actually asks — *what is due, and when* — and *what did I do*. Two numbers per
- * day (scheduled vs reviewed) because "nothing due" and "nothing done" are
- * different facts, and a month with holes cannot be laid out meaningfully.
- *
- * The grid is locale-aware: the week starts on the region's first day and the
- * weekday labels come from `Intl`, rather than assuming Monday/March/latin.
+ * The question this answers is not "what events do I have" but "what did I
+ * study, how did it go, and what is coming". So: a heat-shaded month where the
+ * colour *is* the amount of practice, a summary of the range above it, and a day
+ * panel that lists the cards reviewed that day with the rating each one got.
  */
 export function CalendarPage({
   onOpenReview,
@@ -38,10 +61,11 @@ export function CalendarPage({
   }, []);
 
   const today = useMemo(() => new Date(), []);
+  const todayIso = toIsoDate(today);
   const [cursor, setCursor] = useState(
     () => new Date(today.getFullYear(), today.getMonth(), 1),
   );
-  const [selected, setSelected] = useState(() => toIsoDate(today));
+  const [selected, setSelected] = useState(todayIso);
   const [topicFilter, setTopicFilter] = useState('');
 
   const topics = trpc.workspace.list.useQuery(undefined);
@@ -59,30 +83,19 @@ export function CalendarPage({
 
   const from = grid[0]?.date ?? toIsoDate(cursor);
   const to = grid[grid.length - 1]?.date ?? from;
-  const month = trpc.calendar.month.useQuery({
-    from,
-    to,
-    timeZone,
-    workspaceId: topicFilter || undefined,
-  });
-  const detail = trpc.calendar.day.useQuery({
-    date: selected,
-    timeZone,
-    workspaceId: topicFilter || undefined,
-  });
+  const scope = { timeZone, workspaceId: topicFilter || undefined };
 
-  // The selection follows the month: navigating away must not leave the detail
-  // panel showing a day that is no longer on screen. Render-phase adjustment
-  // (the documented alternative to setState-in-effect) keyed on the month, so it
-  // cannot fight the user clicking a day in the visible grid.
+  const month = trpc.calendar.month.useQuery({ from, to, ...scope });
+  const summary = trpc.calendar.summary.useQuery({ from, to, ...scope });
+  const detail = trpc.calendar.day.useQuery({ date: selected, ...scope });
+
+  // The selection follows the month (render-phase adjustment, not an effect).
   const monthKey = `${cursor.getFullYear()}-${cursor.getMonth()}`;
   const [prevMonthKey, setPrevMonthKey] = useState(monthKey);
   if (prevMonthKey !== monthKey) {
     setPrevMonthKey(monthKey);
-    const monthPrefix = `${cursor.getFullYear()}-${`${cursor.getMonth() + 1}`.padStart(2, '0')}`;
-    if (!selected.startsWith(monthPrefix)) {
-      setSelected(`${monthPrefix}-01`);
-    }
+    const prefix = `${cursor.getFullYear()}-${`${cursor.getMonth() + 1}`.padStart(2, '0')}`;
+    if (!selected.startsWith(prefix)) setSelected(`${prefix}-01`);
   }
 
   const counts = useMemo(
@@ -94,16 +107,48 @@ export function CalendarPage({
     month: 'long',
     year: 'numeric',
   }).format(cursor);
-
   const dayLabel = new Intl.DateTimeFormat(locale, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
   }).format(fromIsoDate(selected));
 
-  function shiftMonth(delta: number) {
-    setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + delta, 1));
-  }
+  const selectedDay = counts.get(selected);
+  const studied = (detail.data?.topics ?? []).filter(
+    (topic) => topic.reviewed > 0,
+  );
+  const due = (detail.data?.topics ?? []).filter((topic) => topic.due > 0);
+
+  const stats = [
+    {
+      label: t('calendar.statReviews'),
+      value: String(summary.data?.reviews ?? 0),
+      hint: t('calendar.statReviewsHint'),
+    },
+    {
+      label: t('calendar.statStudied'),
+      value: formatDuration(summary.data?.durationMs ?? 0),
+      hint: t('calendar.statStudiedHint'),
+    },
+    {
+      label: t('calendar.statCards'),
+      value: String(summary.data?.cardsStudied ?? 0),
+      hint: t('calendar.statCardsHint'),
+    },
+    {
+      label: t('calendar.statRetention'),
+      value:
+        summary.data?.retention == null
+          ? '—'
+          : `${Math.round(summary.data.retention * 100)}%`,
+      hint: t('calendar.statRetentionHint'),
+    },
+    {
+      label: t('calendar.statDays'),
+      value: `${summary.data?.activeDays ?? 0}/${month.data?.days.length ?? 0}`,
+      hint: t('calendar.statDaysHint'),
+    },
+  ];
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -114,7 +159,11 @@ export function CalendarPage({
           </h1>
           <div className="flex items-center gap-1">
             <button
-              onClick={() => shiftMonth(-1)}
+              onClick={() =>
+                setCursor(
+                  new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1),
+                )
+              }
               aria-label={t('calendar.previousMonth')}
               className="rounded-lg border border-white/10 p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.06]"
             >
@@ -124,7 +173,11 @@ export function CalendarPage({
               {monthLabel}
             </span>
             <button
-              onClick={() => shiftMonth(1)}
+              onClick={() =>
+                setCursor(
+                  new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1),
+                )
+              }
               aria-label={t('calendar.nextMonth')}
               className="rounded-lg border border-white/10 p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.06]"
             >
@@ -133,7 +186,7 @@ export function CalendarPage({
             <button
               onClick={() => {
                 setCursor(new Date(today.getFullYear(), today.getMonth(), 1));
-                setSelected(toIsoDate(today));
+                setSelected(todayIso);
               }}
               className="ms-1 rounded-lg border border-white/10 px-2.5 py-1 text-[11px] text-zinc-400 transition-colors hover:bg-white/[0.06]"
             >
@@ -158,6 +211,24 @@ export function CalendarPage({
             </select>
           </label>
         </div>
+
+        {/* Range summary: what the month amounts to, before the grid. */}
+        <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+          {stats.map((stat) => (
+            <div
+              key={stat.label}
+              className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2"
+            >
+              <dt className="text-[10px] uppercase tracking-wider text-zinc-500">
+                {stat.label}
+              </dt>
+              <dd className="mt-0.5 text-base font-semibold tabular-nums text-zinc-100">
+                {stat.value}
+              </dd>
+              <dd className="text-[10px] text-zinc-600">{stat.hint}</dd>
+            </div>
+          ))}
+        </dl>
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
@@ -171,7 +242,8 @@ export function CalendarPage({
           <div className="mt-1 grid grid-cols-7 gap-1">
             {grid.map((day) => {
               const data = counts.get(day.date);
-              const isToday = day.date === toIsoDate(today);
+              const level = heatLevel(data?.reviewed ?? 0);
+              const isToday = day.date === todayIso;
               const isSelected = day.date === selected;
               return (
                 <button
@@ -179,43 +251,61 @@ export function CalendarPage({
                   onClick={() => setSelected(day.date)}
                   aria-label={`${day.date}: ${data?.due ?? 0} due, ${data?.reviewed ?? 0} reviewed`}
                   aria-pressed={isSelected}
-                  className={`flex min-h-[68px] flex-col items-start gap-1 rounded-lg border p-1.5 text-start transition-colors ${
+                  className={`group relative flex min-h-[84px] flex-col justify-between rounded-lg border p-1.5 text-start transition-colors ${
                     isSelected
-                      ? 'border-nexus-600/60 bg-nexus-600/10'
-                      : 'border-white/[0.05] hover:border-white/15 hover:bg-white/[0.03]'
-                  } ${day.inMonth ? '' : 'opacity-40'}`}
+                      ? 'border-nexus-500/70'
+                      : 'border-white/[0.05] hover:border-white/20'
+                  } ${HEAT[level]} ${day.inMonth ? '' : 'opacity-40'}`}
                 >
                   <span
                     className={`text-[11px] tabular-nums ${
-                      isToday ? 'font-semibold text-nexus-300' : 'text-zinc-400'
+                      isToday ? 'font-semibold text-nexus-200' : 'text-zinc-400'
                     }`}
                   >
                     {day.dayOfMonth}
                   </span>
-                  <span className="flex flex-wrap items-center gap-1">
-                    {(data?.due ?? 0) > 0 && (
-                      <span className="rounded bg-amber-500/15 px-1 text-[10px] tabular-nums text-amber-300">
-                        {data?.due}
+
+                  <span className="flex flex-wrap items-end gap-1">
+                    {(data?.reviewed ?? 0) > 0 && (
+                      <span className="text-[10px] font-medium tabular-nums text-emerald-300/90">
+                        {data?.reviewed}
+                        <span className="ms-0.5 font-normal text-emerald-400/60">
+                          {t('calendar.cellStudied')}
+                        </span>
                       </span>
                     )}
-                    {(data?.reviewed ?? 0) > 0 && (
-                      <span className="rounded bg-emerald-500/15 px-1 text-[10px] tabular-nums text-emerald-300">
-                        {data?.reviewed}
+                    {(data?.again ?? 0) > 0 && (
+                      <span
+                        className="rounded bg-red-500/20 px-1 text-[9px] tabular-nums text-red-300"
+                        title={t('calendar.cellAgainHint')}
+                      >
+                        {data?.again} again
                       </span>
                     )}
                   </span>
+
+                  {(data?.due ?? 0) > 0 && (
+                    <span className="absolute end-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500/20 px-1 text-[9px] font-semibold tabular-nums text-amber-300">
+                      {data?.due}
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
-          <p className="mt-3 flex flex-wrap items-center gap-3 text-[10px] text-zinc-500">
+
+          <div className="mt-3 flex flex-wrap items-center gap-3 text-[10px] text-zinc-500">
             <span className="flex items-center gap-1">
-              <span className="h-2 w-2 rounded-sm bg-amber-500/60" />
+              <span className="h-2 w-2 rounded-sm bg-amber-500/50" />
               {t('calendar.legendDue')}
             </span>
             <span className="flex items-center gap-1">
-              <span className="h-2 w-2 rounded-sm bg-emerald-500/60" />
-              {t('calendar.legendReviewed')}
+              {t('calendar.legendStudied')}
+              {HEAT.slice(1).map((tone, index) => (
+                <span key={tone} className={`h-2 w-3 rounded-sm ${tone}`}>
+                  <span className="sr-only">{index + 1}</span>
+                </span>
+              ))}
             </span>
             <span className="ms-auto">
               {t('calendar.totals', {
@@ -223,50 +313,152 @@ export function CalendarPage({
                 reviewed: month.data?.totals.reviewed ?? 0,
               })}
             </span>
-          </p>
+          </div>
         </div>
 
-        {/* Day detail */}
-        <aside className="w-full shrink-0 overflow-y-auto border-t border-white/[0.06] p-3 lg:w-80 lg:border-s lg:border-t-0 lg:p-4">
-          <h2 className="text-[13px] font-semibold text-zinc-100">
-            {dayLabel}
-          </h2>
+        {/* Day detail: what was studied, and what is left */}
+        <aside className="w-full shrink-0 overflow-y-auto border-t border-white/[0.06] p-3 lg:w-96 lg:border-s lg:border-t-0 lg:p-4">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-[13px] font-semibold text-zinc-100">
+              {dayLabel}
+            </h2>
+            <span className="text-[10px] tabular-nums text-zinc-500">
+              {selectedDay?.reviewed
+                ? (selectedDay.durationMs ?? 0) > 0
+                  ? t('calendar.dayRecap', {
+                      studied: selectedDay.reviewed,
+                      time: formatDuration(selectedDay.durationMs ?? 0),
+                    })
+                  : t('calendar.dayRecapNoTime', {
+                      studied: selectedDay.reviewed,
+                    })
+                : t('calendar.dayNothingStudied')}
+            </span>
+          </div>
+
           {detail.isLoading && (
-            <p className="mt-2 text-[11px] text-zinc-600">
+            <p className="mt-3 text-[11px] text-zinc-600">
               {t('common.loading')}
             </p>
           )}
-          {!detail.isLoading && (detail.data?.topics.length ?? 0) === 0 && (
-            <p className="mt-2 text-[11px] leading-relaxed text-zinc-500">
-              {t('calendar.dayEmpty')}
-            </p>
+
+          {!detail.isLoading && studied.length === 0 && due.length === 0 && (
+            <div className="mt-3 rounded-xl border border-dashed border-white/10 px-3 py-6 text-center">
+              <IconCalendar className="mx-auto h-5 w-5 text-zinc-600" />
+              <p className="mt-2 text-[11px] leading-relaxed text-zinc-500">
+                {t('calendar.dayEmpty')}
+              </p>
+            </div>
           )}
-          <ul className="mt-2 space-y-1.5">
-            {(detail.data?.topics ?? []).map((topic) => (
-              <li
-                key={topic.workspaceId}
-                className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-2.5"
-              >
-                <p className="truncate text-[12px] text-zinc-200">
-                  {topic.workspaceName}
-                </p>
-                <p className="mt-0.5 text-[10px] text-zinc-500">
-                  {t('calendar.topicCounts', {
-                    due: topic.due,
-                    reviewed: topic.reviewed,
-                  })}
-                </p>
-                {topic.due > 0 && (
-                  <button
-                    onClick={() => onOpenReview(topic.workspaceId)}
-                    className="mt-2 rounded-lg bg-nexus-600 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-nexus-500"
+
+          {studied.length > 0 && (
+            <section className="mt-4">
+              <h3 className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                {t('calendar.studiedTitle')}
+              </h3>
+              <ul className="mt-2 space-y-2">
+                {studied.map((topic) => (
+                  <li
+                    key={topic.workspaceId}
+                    className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3"
                   >
-                    {t('calendar.review')}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <p className="min-w-0 truncate text-[12px] text-zinc-200">
+                        {topic.workspaceName}
+                      </p>
+                      <span className="shrink-0 text-[10px] tabular-nums text-zinc-500">
+                        {(topic.durationMs ?? 0) > 0
+                          ? t('calendar.topicRecap', {
+                              studied: topic.reviewed,
+                              time: formatDuration(topic.durationMs),
+                            })
+                          : String(topic.reviewed)}
+                      </span>
+                    </div>
+
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {[1, 2, 3, 4].map((rating) => {
+                        const count =
+                          topic.ratings[
+                            RATING_LABEL[rating] as
+                              'again' | 'hard' | 'good' | 'easy'
+                          ];
+                        if (!count) return null;
+                        return (
+                          <span
+                            key={rating}
+                            className={`rounded px-1.5 py-0.5 text-[9px] font-medium tabular-nums ${RATING_TONE[rating]}`}
+                          >
+                            {count} {RATING_LABEL[rating]}
+                          </span>
+                        );
+                      })}
+                    </div>
+
+                    {topic.cards.length > 0 && (
+                      <ul className="mt-2 space-y-1">
+                        {topic.cards.slice(0, 6).map((card) => (
+                          <li
+                            key={`${card.cardId}-${card.reviewedAt}`}
+                            className="flex items-start gap-1.5 text-[11px] leading-snug text-zinc-400"
+                          >
+                            <span
+                              aria-hidden
+                              className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${
+                                RATING_TONE[card.rating]?.split(' ')[0] ??
+                                'bg-zinc-600'
+                              }`}
+                            />
+                            <span dir="auto" className="min-w-0 line-clamp-2">
+                              {card.front}
+                            </span>
+                          </li>
+                        ))}
+                        {topic.cards.length > 6 && (
+                          <li className="ps-3 text-[10px] text-zinc-600">
+                            {t('calendar.moreCards', {
+                              count: topic.cards.length - 6,
+                            })}
+                          </li>
+                        )}
+                      </ul>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {due.length > 0 && (
+            <section className="mt-4">
+              <h3 className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                {t('calendar.dueTitle')}
+              </h3>
+              <ul className="mt-2 space-y-1.5">
+                {due.map((topic) => (
+                  <li
+                    key={topic.workspaceId}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-[12px] text-zinc-200">
+                        {topic.workspaceName}
+                      </p>
+                      <p className="text-[10px] tabular-nums text-amber-300/90">
+                        {t('calendar.dueCount', { count: topic.due })}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => onOpenReview(topic.workspaceId)}
+                      className="shrink-0 rounded-lg bg-nexus-600 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-nexus-500"
+                    >
+                      {t('calendar.review')}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </aside>
       </div>
     </div>

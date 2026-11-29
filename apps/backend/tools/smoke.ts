@@ -917,6 +917,33 @@ try {
     studyTopicOnDay?.due >= 1 && studyTopicOnDay?.reviewed === 1,
     studyTopicOnDay,
   );
+  // What was studied: the card itself plus the rating it was given.
+  print(
+    'calendar.day lists the cards studied and their ratings',
+    (studyTopicOnDay?.cards ?? []).length === 1 &&
+      typeof studyTopicOnDay.cards[0].front === 'string' &&
+      [1, 2, 3, 4].includes(studyTopicOnDay.cards[0].rating) &&
+      (studyTopicOnDay?.ratings?.good ?? 0) +
+        (studyTopicOnDay?.ratings?.easy ?? 0) ===
+        1,
+    studyTopicOnDay?.cards?.[0],
+  );
+  const calendarSummary = await fetchJson(
+    `/trpc/calendar.summary?input=${encodeURIComponent(
+      JSON.stringify({ from: todayIso, to: todayIso, timeZone: 'UTC' }),
+    )}`,
+    { method: 'GET' },
+  );
+  const summaryData = calendarSummary.body?.result?.data;
+  print(
+    'calendar.summary totals the range and names the busiest topics',
+    summaryData?.reviews === 1 &&
+      summaryData?.cardsStudied === 1 &&
+      summaryData?.activeDays === 1 &&
+      summaryData?.topics?.[0]?.workspaceId === studyWsId &&
+      (summaryData?.retention === null || summaryData.retention >= 0),
+    { reviews: summaryData?.reviews, topics: summaryData?.topics?.length },
+  );
 
   const exportCsv = await fetchJson(
     `/trpc/study.cards.exportCsv?input=${encodeURIComponent(JSON.stringify({ workspaceId: studyWsId }))}`,
