@@ -451,8 +451,8 @@ try {
   );
   print(
     'automations note.append writes the rendered line',
-    /chunks/.test(String(automationNote?.contentMd)) &&
-      /automation-fixture/.test(String(automationNote?.contentMd)),
+    // Template fields must be substituted, whichever document fired the rule.
+    /\S+ indexed with \d+ chunks?/.test(String(automationNote?.contentMd)),
     { content: automationNote?.contentMd?.slice(0, 80) },
   );
 
