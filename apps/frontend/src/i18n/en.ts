@@ -184,6 +184,12 @@ export const en = {
     testing: 'Testing…',
     unsaved_one: '{{count}} unsaved change',
     unsaved_other: '{{count}} unsaved changes',
+    shortcuts: {
+      title: 'Keyboard shortcuts',
+      hint: 'These work anywhere in the app; the list is generated from the same table the handlers use.',
+      openSettings: 'Open settings',
+      toggleSidebar: 'Collapse or expand the sidebar',
+    },
     languageCard: 'Language and direction',
     languageCardHint:
       'Language packs installed on this instance. Choose the one this browser should use; a pack that declares a right-to-left script mirrors the layout.',
@@ -240,7 +246,12 @@ export const en = {
       appearance: {
         title: 'Appearance',
         description:
-          'The name this instance shows and the language this browser uses.',
+          'The interface language this browser uses, and the keys that move around the app.',
+      },
+      branding: {
+        title: 'Branding',
+        description:
+          'The name this instance shows in the sidebar, the browser tab and outgoing messages.',
       },
       other: {
         title: 'Other',

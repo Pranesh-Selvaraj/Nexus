@@ -17,6 +17,7 @@ import { Sidebar, type PortalPage } from '../features/shell/Sidebar';
 import { useSidebarCollapsed } from '../features/shell/useSidebarCollapsed';
 import { portalPageFor } from './routes';
 import { useRoute } from './use-route';
+import { handleShortcut } from '../platform/shortcuts';
 
 const HomePage = lazy(() =>
   import('../features/home/HomePage').then((m) => ({ default: m.HomePage })),
@@ -99,19 +100,15 @@ export default function App() {
     applyDocumentLocale(currentLocale());
   }, [i18n.resolvedLanguage]);
 
-  // Ctrl/Cmd + , opens Settings (the shortcut the account menu shows);
-  // Ctrl/Cmd + B collapses the navigation rail.
+  // Shortcuts come from one table (`platform/shortcuts.ts`) so the Settings
+  // list and the handler cannot drift apart.
   useEffect(() => {
     if (gate.status !== 'authenticated') return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key === ',') {
-        event.preventDefault();
-        navigate({ name: 'settings' });
-      }
-      if ((event.ctrlKey || event.metaKey) && event.key === 'b') {
-        event.preventDefault();
-        toggleSidebar();
-      }
+      handleShortcut(event, {
+        openSettings: () => navigate({ name: 'settings' }),
+        toggleSidebar,
+      });
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);

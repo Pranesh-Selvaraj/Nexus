@@ -1,0 +1,67 @@
+/**
+ * Keyboard shortcuts, in one place.
+ *
+ * The handler and the table in Settings both read this list, so a shortcut
+ * cannot exist in the code and be missing from the UI (which is how shortcut
+ * help usually rots). Adding one here adds it to both.
+ */
+export interface Shortcut {
+  id: string;
+  /** Key combos to show, in order. `mod` renders as ⌘ or Ctrl per platform. */
+  keys: string[];
+  /** What it does, as a catalogue key. */
+  labelKey: string;
+  /** Called by the global handler; returns true when it consumed the event. */
+  run: (event: KeyboardEvent, actions: ShortcutActions) => boolean;
+}
+
+export interface ShortcutActions {
+  openSettings: () => void;
+  toggleSidebar: () => void;
+}
+
+const isMod = (event: KeyboardEvent): boolean => event.ctrlKey || event.metaKey;
+
+/** Key shown to the user for the modifier this platform actually uses. */
+export function modifierLabel(): string {
+  if (typeof navigator === 'undefined') return 'Ctrl';
+  return /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
+    ? '⌘'
+    : 'Ctrl';
+}
+
+export const SHORTCUTS: readonly Shortcut[] = [
+  {
+    id: 'settings',
+    keys: ['mod', ','],
+    labelKey: 'settings.shortcuts.openSettings',
+    run: (event, actions) => {
+      if (!isMod(event) || event.key !== ',') return false;
+      event.preventDefault();
+      actions.openSettings();
+      return true;
+    },
+  },
+  {
+    id: 'sidebar',
+    keys: ['mod', 'B'],
+    labelKey: 'settings.shortcuts.toggleSidebar',
+    run: (event, actions) => {
+      if (!isMod(event) || event.key.toLowerCase() !== 'b') return false;
+      event.preventDefault();
+      actions.toggleSidebar();
+      return true;
+    },
+  },
+];
+
+/** Run the first matching shortcut. Returns true when one fired. */
+export function handleShortcut(
+  event: KeyboardEvent,
+  actions: ShortcutActions,
+): boolean {
+  for (const shortcut of SHORTCUTS) {
+    if (shortcut.run(event, actions)) return true;
+  }
+  return false;
+}

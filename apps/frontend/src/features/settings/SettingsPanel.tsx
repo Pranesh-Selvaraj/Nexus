@@ -5,6 +5,7 @@ import { useAvailableLocales, useTranslation } from '../../i18n';
 import { LocaleToggle } from '../../components/LocaleToggle';
 import { trpc } from '../../platform/trpc';
 import { useMediaQuery } from '../../platform/useMediaQuery';
+import { modifierLabel, SHORTCUTS } from '../../platform/shortcuts';
 import { IconArrowLeft } from '../../components/Icons';
 import { ApiKeysCard } from './ApiKeysCard';
 import { JobsCard } from './JobsCard';
@@ -287,6 +288,7 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
       new Set<SectionId>([
         'jobs',
         'access',
+        'appearance',
         ...(packs.length > 0 ? (['appearance'] as SectionId[]) : []),
       ]),
     [packs.length],
@@ -587,6 +589,7 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                 id={section.id}
                 title={title}
                 description={description}
+                scope={section.scope}
                 aside={
                   section.id === 'models' ? (
                     <button
@@ -849,14 +852,40 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                   </>
                 )}
 
+                {section.id === 'branding' && (
+                  <SettingsCard>{fields(['ui.appName'])}</SettingsCard>
+                )}
+
                 {section.id === 'appearance' && (
                   <>
                     <SettingsCard
-                      title="Branding"
-                      description="The name shown in the sidebar, the tab title and outgoing messages."
+                      title={t('settings.shortcuts.title')}
+                      description={t('settings.shortcuts.hint')}
                     >
-                      {fields(['ui.appName'])}
+                      <ul className="divide-y divide-white/[0.05]">
+                        {SHORTCUTS.map((shortcut) => (
+                          <li
+                            key={shortcut.id}
+                            className="flex items-center justify-between gap-3 px-5 py-2.5"
+                          >
+                            <span className="text-[12px] text-zinc-300">
+                              {t(shortcut.labelKey)}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              {shortcut.keys.map((key) => (
+                                <kbd
+                                  key={key}
+                                  className="rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-zinc-300"
+                                >
+                                  {key === 'mod' ? modifierLabel() : key}
+                                </kbd>
+                              ))}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
                     </SettingsCard>
+
                     {packs.length > 0 && (
                       <SettingsCard
                         title={t('settings.languageCard')}

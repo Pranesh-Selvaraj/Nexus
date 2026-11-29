@@ -12,12 +12,15 @@ export function SettingsSection({
   id,
   title,
   description,
+  scope,
   children,
   aside,
 }: {
   id: SectionId;
   title: string;
   description: string;
+  /** `instance` settings apply to everyone; `personal` ones to this browser. */
+  scope?: 'instance' | 'personal';
   children: ReactNode;
   /** Optional right-aligned action in the header (e.g. "Test connection"). */
   aside?: ReactNode;
@@ -45,6 +48,17 @@ export function SettingsSection({
             </h2>
             <p dir="auto" className="mt-0.5 text-xs text-zinc-500">
               {description}
+              {scope && (
+                <span
+                  className={`ms-2 rounded px-1.5 py-0.5 text-[9px] uppercase tracking-wide ${
+                    scope === 'personal'
+                      ? 'bg-white/[0.06] text-zinc-400'
+                      : 'bg-nexus-600/15 text-nexus-300'
+                  }`}
+                >
+                  {scope === 'personal' ? 'this device' : 'this instance'}
+                </span>
+              )}
             </p>
           </div>
         </div>
@@ -155,6 +169,12 @@ const ICONS: Record<SectionId, ReactNode> = {
       <path d="M4 6.5h16M4 12h16M4 17.5h10" />
       <circle cx="8.5" cy="6.5" r="1.6" />
       <circle cx="15" cy="12" r="1.6" />
+    </>
+  ),
+  branding: (
+    <>
+      <path d="M12 3.5 20 8v8l-8 4.5L4 16V8z" />
+      <path d="M12 12v8.5M12 12 4 8M12 12l8-4" />
     </>
   ),
   other: (
