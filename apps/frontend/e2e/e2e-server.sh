@@ -5,7 +5,10 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
-export DATABASE_URL="${DATABASE_URL:-postgres://nexus:nexus@localhost:5432/nexus}"
+# A dedicated database: the e2e suite creates a workspace per run and never
+# deletes it, so sharing the development database eventually breaks strict
+# selectors ("Learn" matching every card on Home). CI passes its own URL.
+export DATABASE_URL="${DATABASE_URL:-postgres://nexus:nexus@localhost:5432/nexus_e2e}"
 export REDIS_URL="${REDIS_URL:-redis://localhost:6379}"
 export OPENAI_BASE_URL="${OPENAI_BASE_URL:-http://localhost:3310/v1}"
 # Force keyless mode even if a .env provides a key - the stub must be used.
@@ -22,6 +25,13 @@ VITE_PORT="${VITE_PORT:-5173}"
 # Backend port for this stack; the Vite proxy reads the same variable.
 export API_PORT="${API_PORT:-3000}"
 export PORT="$API_PORT"
+
+# Empty the suite's database first: the specs target the newest matching row, so
+# leftovers from an earlier run in the same database are a flake, not a product
+# bug. Set E2E_RESET_DB=0 to keep the data (e.g. to debug a failure).
+if [ "${E2E_RESET_DB:-1}" != "0" ]; then
+  node "$ROOT/apps/frontend/e2e/reset-db.mjs" || true
+fi
 
 (cd "$ROOT/apps/backend" && pnpm exec tsx tools/mock-openai.ts >/tmp/nexus-e2e-mock.log 2>&1) &
 MOCK_PID=$!

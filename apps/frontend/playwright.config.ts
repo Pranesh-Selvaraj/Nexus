@@ -49,9 +49,12 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
     env: {
+      // A dedicated database: the suite creates a workspace per run and never
+      // deletes it, so sharing the development database eventually breaks
+      // strict selectors and pollutes real topics. CI supplies its own URL.
       DATABASE_URL:
         process.env.DATABASE_URL ??
-        'postgres://nexus:nexus@localhost:5432/nexus',
+        'postgres://nexus:nexus@localhost:5432/nexus_e2e',
       REDIS_URL: process.env.REDIS_URL ?? 'redis://localhost:6379',
       UPLOAD_DIR: process.env.UPLOAD_DIR ?? '/tmp/nexus-e2e-uploads',
       VITE_PORT: String(port),

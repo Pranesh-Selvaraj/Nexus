@@ -43,6 +43,26 @@ export const IconTopics = ({ className }: { className?: string }) => (
   </Svg>
 );
 
+export const IconFolder = ({ className }: { className?: string }) => (
+  <Svg className={className}>
+    <path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l1.8 2.2H19a1.5 1.5 0 0 1 1.5 1.5v7.8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z" />
+  </Svg>
+);
+
+export const IconDots = ({ className }: { className?: string }) => (
+  <Svg className={className}>
+    <circle cx="6" cy="12" r="1.2" fill="currentColor" stroke="none" />
+    <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none" />
+    <circle cx="18" cy="12" r="1.2" fill="currentColor" stroke="none" />
+  </Svg>
+);
+
+export const IconChevronDown = ({ className }: { className?: string }) => (
+  <Svg className={className}>
+    <path d="m6 9.5 6 6 6-6" />
+  </Svg>
+);
+
 export const IconNotes = ({ className }: { className?: string }) => (
   <Svg className={className}>
     <path d="M5 4.5h9.5L19 9v10.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1Z" />
