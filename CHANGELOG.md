@@ -4,6 +4,37 @@ All notable changes to Nexus are documented here. The format is based on [Keep a
 
 Releases are listed newest first. Every release uses the same layout: a `## [X.Y.Z] - YYYY-MM-DD` heading, an emoji on each section, and one emoji-prefixed, single-line entry per change. The release workflow extracts the section matching the pushed tag and publishes it verbatim as the GitHub Release body. Nexus is pre-1.0: the line continues in small, contained steps (`0.3.1 → 0.4.0 → … → 0.4.5`), and a feature-heavy release gets a patch bump rather than a new major.
 
+## [0.4.17] - 2026-11-29
+
+Nexus is now translatable without shipping a translation. English remains the only catalogue in the repository and the source of truth; any other language is a locale pack an operator drops next to the bundle, validated against the English keys when it loads. A pack that is incomplete falls back to English string by string, so one can be published half-done and keeps working after every future release, and a pack that declares `dir: "rtl"` mirrors the entire document — sidebar, header, tabs, composer — with no code change. With no pack installed the interface is simply English and the switcher is not rendered at all.
+
+The direction work is language-independent and lands now rather than later: the shell uses logical spacing, and every surface that is still English carries an explicit direction so it is not re-ordered by the bidi algorithm inside a right-to-left page.
+
+### ✨ Added
+
+- 🗂️ **User-supplied locale packs.** `locales/index.json` lists `{ code, name, dir }` and `locales/<code>.json` carries the messages with the same keys as `apps/frontend/src/i18n/en.ts`. Packs are fetched at runtime, registered with i18next and applied to `<html lang dir>`. The directory is mounted read-only into the `frontend` container by `docker-compose.prod.yml` (`./locales`), so adding a language needs no rebuild, and it is gitignored: translations are operator data, not product code. A missing manifest is not an error — it means "English only", whether that is a 404 from nginx or a malformed file.
+- 🔍 **Validation that reports instead of rejecting.** `validatePack()` flattens both catalogues and returns the strings the pack supplies, the keys it is missing (these fall back to English) and the keys English does not have (warned about in the console, because they are almost always typos and can never be displayed). Non-string and empty leaves are dropped one at a time, so a malformed line costs that line, not the language; a pack that disappears after being remembered leaves the interface in English rather than fetching a 404 forever.
+- 🎛️ **A switcher that only exists when there is something to switch to.** The login screen, the invite page and Settings show English plus every installed pack, each labelled in its own script; with no pack installed the control and the Settings language card are not rendered, so there is no dead option in an English-only instance.
+- 🧱 **ADR 0010** records the model — one shipped catalogue, packs as user data, direction as a pack field rather than a hardcoded language list, the ordered slice, and the interim `dir="auto"` policy for surfaces that are still English. `nginx.conf` gains a dedicated `/locales/` location (JSON only, `no-cache`, 404 instead of the SPA fallback for a missing pack) and `README.md` documents the three-line install.
+
+### 🔧 Changed
+
+- 🈯 **The shell, login, invite, home dashboard, topic chrome and document list read from the English catalogue.** Sidebar and mobile drawer, header actions, mode tabs and sub-tabs, back link, role badge, source count, stat labels, empty states and loading text hold no interface strings of their own, so a pack has a stable key set to translate.
+- 📐 **The shell uses logical utilities** (`text-start`, `border-e`, `ms-*`/`me-*`) instead of `pl-3`/`border-r`/`text-left`, so a right-to-left pack produces the same layout mirrored rather than English spacing around foreign words.
+- 🔤 **User- and provider-supplied text is direction-agnostic.** Topic names, conversation titles, document titles and the chat composer carry `dir="auto"`, so an English name inside an RTL page is not re-ordered by the bidi algorithm.
+
+### 🐛 Fixed
+
+- ↔️ **English text inside a right-to-left document was laid out as an RTL run.** The bidi algorithm folds a Latin sentence into the surrounding RTL paragraph, so the full stop moved to the left edge ("Review your due cards…" rendered as ".Review your due cards…"), quoted hints scrambled into `Try: "Summarize…`, and the voice header's `TTFT: —` became `— :TTFT`. Surfaces that are not translated yet — study, language and voice panels, the vision sheet, the share and members dialogs, the chat empty state, the document rows, and every server-provided settings label and hint — now carry `dir="auto"`, which derives direction from the first strong character: left-to-right today, right-to-left by itself once the surface is translated.
+- ✂️ **The language switch was clipped on the invite page.** The `inline-flex` group was compressed by its `justify-between` row and cut the second button to a sliver; it now refuses to shrink, and each language is labelled with its own name rather than a single glyph, which was unusable on the screen where someone is trying to sign in.
+- ♻️ **The invite page re-fetched its preview on every language change.** The load error was translated inside the fetch effect, which made the current language an unlisted dependency (and the reload pointless); it is stored as a key and translated at render, which also cleared the last lint warning in the workspace.
+
+### 📝 Notes
+
+- 🧪 **Verification:** typecheck, lint (0 warnings), formatting, **333 unit tests**, build, **10/10 Playwright suites** and the smoke suite at **204/204** against real Postgres/Redis with the mock provider; `pnpm audit --prod` clean; `nginx -t` and `docker compose config` valid. 70 screenshots at 1440×900 and 390×844, with six right-to-left captures taken through a gitignored fixture pack — no language ships in the repository.
+- ⚠️ **No translation is included, deliberately.** The interface is translatable; which languages exist is decided by whoever runs the instance. Chat, study, language, voice, the settings body and the dialogs are still English strings and render left-to-right inside an RTL shell — extracting and translating them is the next slice of #105.
+- ⏳ **Also not included:** a pack management UI or completeness scoring, an account-level (rather than per-device) language preference, a code-based server error contract, locale-aware number and time formatting, and cross-tab synchronisation.
+
 ## [0.4.16] - 2026-11-27
 
 The portal now navigates on URLs instead of React state. Every screen — a topic in any of its four modes, a Practice sub-view, a conversation, Settings — has a real address, so a refresh, an installed-app relaunch, a bookmark or a pasted link lands where the learner expects, and Back/Forward walk the history. Conversation links carry only the conversation id, and the topic plus the ownership check are resolved server-side.
