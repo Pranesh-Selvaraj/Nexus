@@ -100,3 +100,62 @@ export const assignFolderInputSchema = z.object({
   /** `null` files the topic back under "No folder". */
   folderId: z.string().uuid().nullable(),
 });
+
+/**
+ * Automations (issue #139): "when this happens, do that" inside a topic.
+ * Fixed trigger and action sets, validated here rather than in the UI, so an
+ * unknown combination cannot reach the runner.
+ */
+export const automationTriggerSchema = z.enum([
+  'document.indexed',
+  'document.failed',
+  'note.created',
+]);
+export type AutomationTrigger = z.infer<typeof automationTriggerSchema>;
+
+export const automationActionSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('note.append'),
+    /** Appended to the note with this title, created on first use. */
+    noteTitle: z.string().trim().min(1).max(120),
+    text: z.string().trim().min(1).max(500),
+  }),
+  z.object({
+    type: z.literal('webhook.deliver'),
+    url: z.string().url().max(2048),
+    /** Signs the body with HMAC-SHA256 when present. */
+    secret: z.string().min(8).max(128).optional(),
+  }),
+]);
+export type AutomationAction = z.infer<typeof automationActionSchema>;
+
+export const automationSchema = z.object({
+  id: z.string().uuid(),
+  workspaceId: z.string().uuid(),
+  name: z.string(),
+  enabled: z.boolean(),
+  trigger: automationTriggerSchema,
+  action: automationActionSchema,
+  lastRunAt: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type AutomationDTO = z.infer<typeof automationSchema>;
+
+export const createAutomationInputSchema = z.object({
+  workspaceId: z.string().uuid(),
+  name: z.string().trim().min(1).max(80),
+  trigger: automationTriggerSchema,
+  action: automationActionSchema,
+});
+export type CreateAutomationInput = z.infer<typeof createAutomationInputSchema>;
+
+export const automationIdSchema = z.object({ automationId: z.string().uuid() });
+
+export const automationRunSchema = z.object({
+  id: z.string().uuid(),
+  trigger: automationTriggerSchema,
+  status: z.enum(['ok', 'failed']),
+  detail: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type AutomationRunDTO = z.infer<typeof automationRunSchema>;

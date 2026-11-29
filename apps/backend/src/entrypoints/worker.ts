@@ -35,6 +35,7 @@ import {
   deliverWebhook,
   emitWebhookEvent,
 } from '../modules/webhooks/webhook.service.js';
+import { runAutomations } from '../modules/automations/automation.service.js';
 import { sanitizeForLog } from '../shared/sanitize.js';
 import { storage } from '../platform/storage/index.js';
 
@@ -220,6 +221,21 @@ worker.on('completed', async (job) => {
       userId: doc.ownerId,
       workspaceId: doc.workspaceId,
       event: 'document.indexed',
+      data: {
+        documentId: job.data.documentId,
+        workspaceId: doc.workspaceId,
+        title: doc.title,
+        chunkCount: doc.chunkCount,
+      },
+    });
+
+    // Automations (#139) fire from the same point: the document is indexed and
+    // both consumers want to know. A failure here is recorded per rule and never
+    // propagated — indexing has already succeeded.
+    await runAutomations({
+      trigger: 'document.indexed',
+      workspaceId: doc.workspaceId,
+      userId: doc.ownerId,
       data: {
         documentId: job.data.documentId,
         workspaceId: doc.workspaceId,

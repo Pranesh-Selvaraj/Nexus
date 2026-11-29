@@ -11,6 +11,7 @@ import { ApiKeysCard } from './ApiKeysCard';
 import { JobsCard } from './JobsCard';
 import { StorageCard } from './StorageCard';
 import { WebhooksCard } from './WebhooksCard';
+import { AutomationsCard } from './AutomationsCard';
 import {
   SettingsNav,
   SettingsTabs,
@@ -848,6 +849,12 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                       description="Outbound notifications when indexing finishes."
                     >
                       <WebhooksCard />
+                    </SettingsCard>
+                    <SettingsCard
+                      title="Automations"
+                      description="Rules that run inside a topic: append to a note or POST a signed body when something happens."
+                    >
+                      <AutomationsCard />
                     </SettingsCard>
                   </>
                 )}
