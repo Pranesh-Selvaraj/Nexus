@@ -92,7 +92,7 @@ export function JobsCard() {
             {status.data.failed.map((job) => (
               <li
                 key={`${job.jobId}-${job.documentId}`}
-                className="rounded-lg border border-white/[0.07] px-3 py-2"
+                className="rounded-lg border border-line px-3 py-2"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -118,7 +118,7 @@ export function JobsCard() {
                         retry.mutate({ documentId: job.documentId })
                       }
                       disabled={retry.isPending}
-                      className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] text-zinc-300 transition-colors hover:bg-white/[0.06] disabled:opacity-40"
+                      className="rounded-lg border border-line px-2.5 py-1.5 text-[11px] text-zinc-300 transition-colors hover:bg-surface-hover disabled:opacity-40"
                     >
                       Retry
                     </button>

@@ -184,6 +184,13 @@ export const en = {
     testing: 'Testing…',
     unsaved_one: '{{count}} unsaved change',
     unsaved_other: '{{count}} unsaved changes',
+    theme: {
+      title: 'Theme',
+      hint: 'Applies to this device. System follows the operating system’s light or dark setting.',
+      dark: 'Dark',
+      light: 'Light',
+      system: 'System',
+    },
     shortcuts: {
       title: 'Keyboard shortcuts',
       hint: 'These work anywhere in the app; the list is generated from the same table the handlers use.',

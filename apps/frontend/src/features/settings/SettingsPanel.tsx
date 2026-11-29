@@ -6,6 +6,7 @@ import { LocaleToggle } from '../../components/LocaleToggle';
 import { trpc } from '../../platform/trpc';
 import { useMediaQuery } from '../../platform/useMediaQuery';
 import { modifierLabel, SHORTCUTS } from '../../platform/shortcuts';
+import { useThemePreference, type ThemePreference } from '../../platform/theme';
 import { IconArrowLeft } from '../../components/Icons';
 import { ApiKeysCard } from './ApiKeysCard';
 import { JobsCard } from './JobsCard';
@@ -55,6 +56,7 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
   const [secretMode, setSecretMode] = useState<Record<string, boolean>>({});
   const [saved, setSaved] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [theme, setTheme] = useThemePreference();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState<SectionId>('models');
   const [resetArmed, setResetArmed] = useState(false);
@@ -279,7 +281,7 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
    */
   function fields(keys: readonly string[]): ReactNode {
     return (
-      <div className="divide-y divide-white/[0.05]">
+      <div className="divide-y divide-line">
         {keys.map((key) => renderField(key))}
       </div>
     );
@@ -353,7 +355,7 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
         onChange={(event) => setQuery(event.target.value)}
         placeholder={t('settings.search')}
         aria-label={t('settings.search')}
-        className="w-full rounded-lg border border-white/10 bg-white/[0.04] py-1.5 pe-8 ps-8 text-[12px] text-zinc-200 outline-none transition-colors placeholder:text-zinc-600 focus:border-nexus-500"
+        className="w-full rounded-lg border border-line bg-surface-hover py-1.5 pe-8 ps-8 text-[12px] text-zinc-200 outline-none transition-colors placeholder:text-zinc-600 focus:border-nexus-500"
       />
       {query && (
         <button
@@ -457,7 +459,7 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
 
   return (
     <div className="flex min-h-0 flex-1 overflow-hidden">
-      <aside className="hidden w-[248px] shrink-0 flex-col border-e border-white/[0.06] bg-[#0a0a0b] lg:flex">
+      <aside className="hidden w-[248px] shrink-0 flex-col border-e border-line bg-rail lg:flex">
         <div className="shrink-0 space-y-2 px-3 py-3">
           <h1 className="text-[13px] font-semibold text-zinc-100">
             {t('settings.title')}
@@ -514,7 +516,7 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                 className={`rounded-lg border px-3 py-1.5 text-xs transition-colors disabled:opacity-40 ${
                   resetArmed
                     ? 'border-red-800 bg-red-950/40 text-red-300 hover:bg-red-950/60'
-                    : 'border-zinc-800 text-zinc-400 hover:bg-white/[0.06]'
+                    : 'border-zinc-800 text-zinc-400 hover:bg-surface-hover'
                 }`}
               >
                 {resetArmed ? t('settings.resetConfirm') : t('settings.reset')}
@@ -580,7 +582,7 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                   </p>
                   <button
                     onClick={() => setQuery('')}
-                    className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-zinc-400 hover:bg-white/[0.06]"
+                    className="rounded-lg border border-line px-3 py-1.5 text-xs text-zinc-400 hover:bg-surface-hover"
                   >
                     {t('settings.searchClear')}
                   </button>
@@ -601,7 +603,7 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                     <button
                       onClick={() => testOpenAI.mutate()}
                       disabled={testOpenAI.isPending}
-                      className="rounded-lg border border-white/[0.07] px-3 py-1.5 text-xs text-zinc-400 transition-colors hover:bg-white/[0.06] disabled:opacity-40"
+                      className="rounded-lg border border-line px-3 py-1.5 text-xs text-zinc-400 transition-colors hover:bg-surface-hover disabled:opacity-40"
                     >
                       {testOpenAI.isPending
                         ? t('settings.testing')
@@ -625,7 +627,7 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                       {renderField('openai.baseUrl')}
                       {renderField('openai.apiKey')}
                       {renderField('openai.model')}
-                      <div className="border-t border-white/[0.06] px-5 py-4">
+                      <div className="border-t border-line px-5 py-4">
                         <ModelPickerRow
                           label="Fetch models from this endpoint"
                           onFetch={() => listModels.mutate()}
@@ -652,7 +654,7 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                       {renderField('openai.embeddingBaseUrl')}
                       {renderField('openai.embeddingApiKey')}
                       {renderField('openai.embeddingModel')}
-                      <div className="border-t border-white/[0.06] px-5 py-4">
+                      <div className="border-t border-line px-5 py-4">
                         <ModelPickerRow
                           label="Fetch models from this endpoint"
                           onFetch={() => listEmbeddingModels.mutate()}
@@ -871,10 +873,34 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                 {section.id === 'appearance' && (
                   <>
                     <SettingsCard
+                      title={t('settings.theme.title')}
+                      description={t('settings.theme.hint')}
+                    >
+                      <div className="flex flex-wrap items-center gap-2 px-5 py-4">
+                        {(['dark', 'light', 'system'] as ThemePreference[]).map(
+                          (option) => (
+                            <button
+                              key={option}
+                              onClick={() => setTheme(option)}
+                              aria-pressed={theme === option}
+                              className={`rounded-lg border px-3 py-1.5 text-[12px] capitalize transition-colors ${
+                                theme === option
+                                  ? 'border-nexus-600/60 bg-nexus-600/15 text-nexus-200'
+                                  : 'border-line text-zinc-400 hover:bg-surface-hover'
+                              }`}
+                            >
+                              {t(`settings.theme.${option}`)}
+                            </button>
+                          ),
+                        )}
+                      </div>
+                    </SettingsCard>
+
+                    <SettingsCard
                       title={t('settings.shortcuts.title')}
                       description={t('settings.shortcuts.hint')}
                     >
-                      <ul className="divide-y divide-white/[0.05]">
+                      <ul className="divide-y divide-line">
                         {SHORTCUTS.map((shortcut) => (
                           <li
                             key={shortcut.id}
@@ -887,7 +913,7 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                               {shortcut.keys.map((key) => (
                                 <kbd
                                   key={key}
-                                  className="rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-zinc-300"
+                                  className="rounded border border-line bg-surface-hover px-1.5 py-0.5 font-mono text-[10px] text-zinc-300"
                                 >
                                   {key === 'mod' ? modifierLabel() : key}
                                 </kbd>
@@ -971,7 +997,7 @@ function ProviderPane({
   children,
 }: ProviderPaneProps) {
   return (
-    <div className="overflow-hidden rounded-xl border border-white/[0.07] bg-white/[0.025]">
+    <div className="overflow-hidden rounded-xl border border-line bg-surface">
       <div className="px-5 py-4">
         <h3 className="text-xs font-semibold text-zinc-200">{title}</h3>
         <p dir="auto" className="mt-1 text-xs text-zinc-500">
@@ -989,7 +1015,7 @@ function ProviderPane({
                 className={`rounded-lg border px-3 py-1.5 text-xs transition-colors disabled:opacity-40 ${
                   active
                     ? 'border-nexus-500 bg-nexus-600/20 text-nexus-300'
-                    : 'border-white/10 text-zinc-300 hover:border-nexus-500 hover:text-nexus-300'
+                    : 'border-line text-zinc-300 hover:border-nexus-500 hover:text-nexus-300'
                 }`}
               >
                 {preset.label}
@@ -1002,7 +1028,7 @@ function ProviderPane({
           endpoint below. Click a fetched model to select it.
         </p>
       </div>
-      <div className="divide-y divide-white/[0.05] border-t border-white/[0.06]">
+      <div className="divide-y divide-line border-t border-line">
         {children}
       </div>
     </div>
@@ -1033,7 +1059,7 @@ function ModelPickerRow({
         <button
           onClick={onFetch}
           disabled={pending}
-          className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-zinc-300 transition-colors hover:bg-white/[0.06] disabled:opacity-40"
+          className="rounded-lg border border-line px-3 py-1.5 text-xs text-zinc-300 transition-colors hover:bg-surface-hover disabled:opacity-40"
         >
           {pending ? 'Fetching...' : label}
         </button>
@@ -1061,7 +1087,7 @@ function ModelPickerRow({
                   className={`rounded px-2 py-1 font-mono text-[11px] transition-colors ${
                     active
                       ? 'bg-nexus-600/40 text-nexus-200'
-                      : 'bg-white/[0.06] text-zinc-300 hover:bg-nexus-600/30'
+                      : 'bg-surface-hover text-zinc-300 hover:bg-nexus-600/30'
                   }`}
                 >
                   {model}
@@ -1104,7 +1130,7 @@ interface FieldProps {
 }
 
 const INPUT_CLASS =
-  'w-full rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[13px] text-zinc-100 outline-none transition-colors placeholder:text-zinc-600 focus:border-nexus-500';
+  'w-full rounded-lg border border-line bg-surface-hover px-2.5 py-1.5 text-[13px] text-zinc-100 outline-none transition-colors placeholder:text-zinc-600 focus:border-nexus-500';
 
 /** Label + "env" provenance badge, shared by every control type. */
 function FieldLabel({ setting }: { setting: FieldProps['setting'] }) {
@@ -1116,7 +1142,7 @@ function FieldLabel({ setting }: { setting: FieldProps['setting'] }) {
       >
         {setting.def.label}
         {setting.source === 'env' && (
-          <span className="rounded bg-white/[0.07] px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-zinc-500">
+          <span className="rounded bg-surface-hover px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-zinc-500">
             env
           </span>
         )}
@@ -1152,7 +1178,7 @@ function Switch({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={`relative h-[22px] w-[38px] shrink-0 rounded-full transition-colors disabled:opacity-40 ${
-        checked ? 'bg-nexus-600' : 'bg-white/[0.12]'
+        checked ? 'bg-nexus-600' : 'bg-line'
       }`}
     >
       <span
@@ -1202,7 +1228,7 @@ function Field({
               />
               <button
                 onClick={onToggleSecret}
-                className="shrink-0 rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] text-zinc-400 transition-colors hover:bg-white/[0.06]"
+                className="shrink-0 rounded-lg border border-line px-2.5 py-1.5 text-[11px] text-zinc-400 transition-colors hover:bg-surface-hover"
               >
                 Done
               </button>
@@ -1221,7 +1247,7 @@ function Field({
               {(setting.displayValue || setting.decryptionFailed) && (
                 <button
                   onClick={onToggleSecret}
-                  className="shrink-0 rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] text-zinc-400 transition-colors hover:bg-white/[0.06]"
+                  className="shrink-0 rounded-lg border border-line px-2.5 py-1.5 text-[11px] text-zinc-400 transition-colors hover:bg-surface-hover"
                 >
                   {setting.decryptionFailed ? 'Re-enter' : 'Change'}
                 </button>

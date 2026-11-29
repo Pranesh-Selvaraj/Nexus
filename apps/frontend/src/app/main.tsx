@@ -11,9 +11,14 @@ import App from './App';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { ToastProvider } from '../components/Toast';
 import '../i18n';
+import { applyTheme, watchSystemTheme } from '../platform/theme';
 import { createTrpcClient, trpc } from '../platform/trpc';
 import { emitUnauthorized, isUnauthorizedError } from '../platform/session';
 import '../styles/globals.css';
+
+// Before the first paint: the theme attribute decides every surface.
+applyTheme();
+watchSystemTheme();
 
 /** Session expiry anywhere in the app routes back to the login screen. */
 function handleGlobalError(error: unknown): void {

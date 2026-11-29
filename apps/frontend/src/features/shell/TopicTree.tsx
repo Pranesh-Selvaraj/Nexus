@@ -131,8 +131,8 @@ export function TopicTree({
           onClick={() => onOpenTopic(topic.id)}
           className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-[13px] transition-colors ${
             active
-              ? 'bg-white/[0.07] text-zinc-100'
-              : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
+              ? 'bg-surface-hover text-zinc-100'
+              : 'text-zinc-400 hover:bg-surface-hover hover:text-zinc-100'
           }`}
         >
           <span dir="auto" className="min-w-0 flex-1 truncate">
@@ -154,8 +154,8 @@ export function TopicTree({
                 aria-expanded={open}
                 aria-controls={id}
                 aria-label={`Organise ${topic.name}`}
-                className={`rounded p-1 text-zinc-500 transition-colors hover:bg-white/10 hover:text-zinc-100 ${
-                  open ? 'bg-white/10 text-zinc-100' : ''
+                className={`rounded p-1 text-zinc-500 transition-colors hover:bg-surface-hover hover:text-zinc-100 ${
+                  open ? 'bg-surface-hover text-zinc-100' : ''
                 }`}
               >
                 <IconDots className="h-3.5 w-3.5" />
@@ -181,7 +181,7 @@ export function TopicTree({
           onClick={() => setCreating((open) => !open)}
           aria-label="New folder"
           title="New folder"
-          className="rounded p-1 text-zinc-500 transition-colors hover:bg-white/[0.06] hover:text-zinc-200"
+          className="rounded p-1 text-zinc-500 transition-colors hover:bg-surface-hover hover:text-zinc-200"
         >
           <IconPlus className="h-3.5 w-3.5" />
         </button>
@@ -211,7 +211,7 @@ export function TopicTree({
             placeholder="Folder name"
             aria-label="Folder name"
             maxLength={60}
-            className="w-full rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1 text-[12px] text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-nexus-500"
+            className="w-full rounded-lg border border-line bg-surface-hover px-2 py-1 text-[12px] text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-nexus-500"
           />
         </form>
       )}
@@ -226,7 +226,7 @@ export function TopicTree({
                   onClick={() => toggleFolded(folder.id)}
                   aria-label={`Folder ${folder.name}`}
                   aria-expanded={open}
-                  className="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1.5 py-1 text-start text-[11px] font-medium text-zinc-500 transition-colors hover:bg-white/[0.04] hover:text-zinc-300"
+                  className="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1.5 py-1 text-start text-[11px] font-medium text-zinc-500 transition-colors hover:bg-surface-hover hover:text-zinc-300"
                 >
                   <IconChevronDown
                     className={`h-3 w-3 shrink-0 transition-transform ${open ? '' : '-rotate-90'}`}
@@ -263,7 +263,7 @@ export function TopicTree({
                 />
               </div>
               {open && (
-                <div className="ms-1.5 space-y-px border-s border-white/[0.06] ps-1.5">
+                <div className="ms-1.5 space-y-px border-s border-line ps-1.5">
                   {folder.topics.map((topic) => topicRow(topic, folder.id))}
                   {folder.topics.length === 0 && (
                     <p className="px-2 py-1 text-[10px] leading-relaxed text-zinc-600">

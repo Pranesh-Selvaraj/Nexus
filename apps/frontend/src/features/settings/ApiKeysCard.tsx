@@ -102,7 +102,7 @@ export function ApiKeysCard() {
             </button>
             <button
               onClick={() => setCreatedKey(null)}
-              className="rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-400 transition-colors hover:bg-white/[0.06]"
+              className="rounded-lg border border-line px-3 py-2 text-xs text-zinc-400 transition-colors hover:bg-surface-hover"
             >
               Done
             </button>
@@ -118,7 +118,7 @@ export function ApiKeysCard() {
             onChange={(event) => setName(event.target.value)}
             placeholder="e.g. notes sync script"
             maxLength={80}
-            className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-zinc-200 placeholder:text-zinc-600 focus:border-nexus-500 focus:outline-none"
+            className="mt-1 w-full rounded-lg border border-line bg-black/30 px-3 py-2 text-sm text-zinc-200 placeholder:text-zinc-600 focus:border-nexus-500 focus:outline-none"
           />
         </label>
 
@@ -130,7 +130,7 @@ export function ApiKeysCard() {
             {API_SCOPES.map((scope) => (
               <label
                 key={scope}
-                className="flex items-center gap-2 rounded-lg border border-white/[0.07] px-2.5 py-1.5 text-xs text-zinc-300"
+                className="flex items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-xs text-zinc-300"
               >
                 <input
                   type="checkbox"
@@ -174,7 +174,7 @@ export function ApiKeysCard() {
             {keys.data?.map((key: ApiKeyDTO) => (
               <li
                 key={key.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.07] px-3 py-2"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line px-3 py-2"
               >
                 <div className="min-w-0">
                   <p className="truncate text-xs font-medium text-zinc-200">
@@ -192,7 +192,7 @@ export function ApiKeysCard() {
                     {key.scopes.map((scope) => (
                       <span
                         key={scope}
-                        className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-zinc-400"
+                        className="rounded bg-surface-hover px-1.5 py-0.5 text-[10px] text-zinc-400"
                       >
                         {scope}
                       </span>
@@ -216,7 +216,7 @@ export function ApiKeysCard() {
                       </button>
                       <button
                         onClick={() => setRevoking(null)}
-                        className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] text-zinc-400"
+                        className="rounded-lg border border-line px-2.5 py-1.5 text-[11px] text-zinc-400"
                       >
                         Cancel
                       </button>
@@ -224,7 +224,7 @@ export function ApiKeysCard() {
                   ) : (
                     <button
                       onClick={() => setRevoking(key.id)}
-                      className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] text-zinc-400 transition-colors hover:bg-white/[0.06]"
+                      className="rounded-lg border border-line px-2.5 py-1.5 text-[11px] text-zinc-400 transition-colors hover:bg-surface-hover"
                     >
                       Revoke
                     </button>

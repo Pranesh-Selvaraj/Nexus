@@ -16,7 +16,7 @@ import {
 /** Heat bucket → cell surface. Deliberately one hue: the calendar is a
  *  contribution graph for study, not a pie chart. */
 const HEAT = [
-  'bg-white/[0.02]',
+  'bg-surface',
   'bg-emerald-500/[0.10]',
   'bg-emerald-500/[0.20]',
   'bg-emerald-500/[0.32]',
@@ -152,7 +152,7 @@ export function CalendarPage({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <header className="border-b border-white/[0.06] px-4 py-3 lg:px-6">
+      <header className="border-b border-line px-4 py-3 lg:px-6">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="me-1 text-[15px] font-semibold text-zinc-100">
             {t('calendar.title')}
@@ -165,7 +165,7 @@ export function CalendarPage({
                 )
               }
               aria-label={t('calendar.previousMonth')}
-              className="rounded-lg border border-white/10 p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.06]"
+              className="rounded-lg border border-line p-1.5 text-zinc-400 transition-colors hover:bg-surface-hover"
             >
               <IconChevronDown className="h-3.5 w-3.5 rotate-90" />
             </button>
@@ -179,7 +179,7 @@ export function CalendarPage({
                 )
               }
               aria-label={t('calendar.nextMonth')}
-              className="rounded-lg border border-white/10 p-1.5 text-zinc-400 transition-colors hover:bg-white/[0.06]"
+              className="rounded-lg border border-line p-1.5 text-zinc-400 transition-colors hover:bg-surface-hover"
             >
               <IconChevronDown className="h-3.5 w-3.5 -rotate-90" />
             </button>
@@ -188,7 +188,7 @@ export function CalendarPage({
                 setCursor(new Date(today.getFullYear(), today.getMonth(), 1));
                 setSelected(todayIso);
               }}
-              className="ms-1 rounded-lg border border-white/10 px-2.5 py-1 text-[11px] text-zinc-400 transition-colors hover:bg-white/[0.06]"
+              className="ms-1 rounded-lg border border-line px-2.5 py-1 text-[11px] text-zinc-400 transition-colors hover:bg-surface-hover"
             >
               {t('calendar.today')}
             </button>
@@ -200,7 +200,7 @@ export function CalendarPage({
               value={topicFilter}
               onChange={(event) => setTopicFilter(event.target.value)}
               aria-label={t('calendar.topicFilter')}
-              className="max-w-[14rem] rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1 text-[12px] text-zinc-200 outline-none focus:border-nexus-500"
+              className="max-w-[14rem] rounded-lg border border-line bg-surface-hover px-2 py-1 text-[12px] text-zinc-200 outline-none focus:border-nexus-500"
             >
               <option value="">{t('calendar.allTopics')}</option>
               {(topics.data ?? []).map((topic) => (
@@ -217,7 +217,7 @@ export function CalendarPage({
           {stats.map((stat) => (
             <div
               key={stat.label}
-              className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2"
+              className="rounded-xl border border-line bg-surface px-3 py-2"
             >
               <dt className="text-[10px] uppercase tracking-wider text-zinc-500">
                 {stat.label}
@@ -254,7 +254,7 @@ export function CalendarPage({
                   className={`group relative flex min-h-[84px] flex-col justify-between rounded-lg border p-1.5 text-start transition-colors ${
                     isSelected
                       ? 'border-nexus-500/70'
-                      : 'border-white/[0.05] hover:border-white/20'
+                      : 'border-line hover:border-nexus-600/40'
                   } ${HEAT[level]} ${day.inMonth ? '' : 'opacity-40'}`}
                 >
                   <span
@@ -317,7 +317,7 @@ export function CalendarPage({
         </div>
 
         {/* Day detail: what was studied, and what is left */}
-        <aside className="w-full shrink-0 overflow-y-auto border-t border-white/[0.06] p-3 lg:w-96 lg:border-s lg:border-t-0 lg:p-4">
+        <aside className="w-full shrink-0 overflow-y-auto border-t border-line p-3 lg:w-96 lg:border-s lg:border-t-0 lg:p-4">
           <div className="flex items-baseline justify-between gap-2">
             <h2 className="text-[13px] font-semibold text-zinc-100">
               {dayLabel}
@@ -343,7 +343,7 @@ export function CalendarPage({
           )}
 
           {!detail.isLoading && studied.length === 0 && due.length === 0 && (
-            <div className="mt-3 rounded-xl border border-dashed border-white/10 px-3 py-6 text-center">
+            <div className="mt-3 rounded-xl border border-dashed border-line px-3 py-6 text-center">
               <IconCalendar className="mx-auto h-5 w-5 text-zinc-600" />
               <p className="mt-2 text-[11px] leading-relaxed text-zinc-500">
                 {t('calendar.dayEmpty')}
@@ -360,7 +360,7 @@ export function CalendarPage({
                 {studied.map((topic) => (
                   <li
                     key={topic.workspaceId}
-                    className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3"
+                    className="rounded-xl border border-line bg-surface p-3"
                   >
                     <div className="flex items-baseline justify-between gap-2">
                       <p className="min-w-0 truncate text-[12px] text-zinc-200">
@@ -438,7 +438,7 @@ export function CalendarPage({
                 {due.map((topic) => (
                   <li
                     key={topic.workspaceId}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-line bg-surface px-3 py-2"
                   >
                     <div className="min-w-0">
                       <p className="truncate text-[12px] text-zinc-200">

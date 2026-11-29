@@ -38,7 +38,7 @@ export function SettingsSection({
         <div className="flex min-w-0 items-start gap-2.5">
           <span
             aria-hidden
-            className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white/[0.05] text-nexus-300 ring-1 ring-inset ring-white/[0.06]"
+            className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-surface-hover text-nexus-300 ring-1 ring-inset ring-line"
           >
             <SectionIcon id={id} />
           </span>
@@ -55,7 +55,7 @@ export function SettingsSection({
                 <span
                   className={`ms-2 rounded px-1.5 py-0.5 text-[9px] uppercase tracking-wide ${
                     scope === 'personal'
-                      ? 'bg-white/[0.06] text-zinc-400'
+                      ? 'bg-surface-hover text-zinc-400'
                       : 'bg-nexus-600/15 text-nexus-300'
                   }`}
                 >
@@ -92,13 +92,11 @@ export function SettingsCard({
   return (
     <div
       className={`overflow-hidden rounded-xl border ${
-        tone === 'muted'
-          ? 'border-white/[0.05] bg-white/[0.015]'
-          : 'border-white/[0.07] bg-white/[0.025]'
+        tone === 'muted' ? 'border-line bg-surface' : 'border-line bg-surface'
       }`}
     >
       {(title || description) && (
-        <div className="border-b border-white/[0.06] px-5 py-2.5">
+        <div className="border-b border-line px-5 py-2.5">
           {title && (
             <h3 className="text-xs font-semibold text-zinc-200">{title}</h3>
           )}
