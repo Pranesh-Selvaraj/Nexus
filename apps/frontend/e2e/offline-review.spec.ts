@@ -53,7 +53,7 @@ test('pwa: installable shell and offline review that syncs', async ({
   const workspaceName = `Offline Review E2E ${Date.now()}`;
   await page.getByRole('button', { name: 'New topic' }).click();
   await page
-    .getByPlaceholder('e.g. Spanish B1, Linear algebra, Art history')
+    .getByPlaceholder('e.g. Linear algebra, Art history, German B1')
     .fill(workspaceName);
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(

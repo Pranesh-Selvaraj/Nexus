@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import type { UserDTO } from '@nexus/contracts';
 
 import { NexusLogo } from '../components/NexusLogo';
+import { NexusLockup } from '../components/NexusLockup';
 import { IconMenu } from '../components/Icons';
 import { fetchMe } from '../lib/auth';
 import {
@@ -415,10 +416,19 @@ function MissingRoute({
   );
 }
 
+/**
+ * What the portal shows while the first lazy chunk loads. The lockup rather than
+ * a spinner: it is the first frame someone sees, and a brand mark that resolves
+ * into the app reads as "starting" where a grey "Loading..." reads as "something
+ * is wrong".
+ */
 function BootSplash() {
   return (
-    <div className="flex h-full items-center justify-center bg-zinc-950 text-zinc-500">
-      <span className="animate-pulse text-sm">Loading...</span>
+    <div className="flex h-full items-center justify-center bg-rail">
+      <NexusLockup
+        title="Nexus"
+        className="h-10 w-auto animate-pulse text-zinc-100"
+      />
     </div>
   );
 }

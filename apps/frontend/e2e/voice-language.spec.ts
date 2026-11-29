@@ -34,7 +34,7 @@ test('voice & language: read-aloud, mining, drills, CEFR and voice chat', async 
   // --- workspace ---------------------------------------------------------
   await page.getByRole('button', { name: 'New topic' }).click();
   await page
-    .getByPlaceholder('e.g. Spanish B1, Linear algebra, Art history')
+    .getByPlaceholder('e.g. Linear algebra, Art history, German B1')
     .fill('Voice Language E2E');
   // Voice and language drills exist only for a language topic (issue #150);
   // picking the kind here also exercises the picker.

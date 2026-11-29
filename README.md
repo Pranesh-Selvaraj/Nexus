@@ -89,7 +89,7 @@ Nexus opens as a learning portal rather than an empty chat — the product expre
 
 ### Domain packs
 
-Five first-party packs give a topic a running start — **Spanish for beginners (A1)**, **Python foundations**, **How to read a painting**, **Cell biology essentials** and **Music theory basics**. Installing one from the Topics gallery creates a normal topic containing:
+Five first-party packs give a topic a running start — **Language learning starter** (a method for whichever language you are learning, not a bundled language), **Python foundations**, **How to read a painting**, **Cell biology essentials** and **Music theory basics**. Installing one from the Topics gallery creates a normal topic containing:
 
 - a **plan** note (a checklist you can edit) in Practice → Notes,
 - a **starter deck** of flashcards, due immediately, in Practice → Decks,

@@ -20,7 +20,7 @@ test('workspace -> upload -> index -> streamed chat answer', async ({
   // --- create a topic ----------------------------------------------------
   await page.getByRole('button', { name: 'New topic' }).click();
   await page
-    .getByPlaceholder('e.g. Spanish B1, Linear algebra, Art history')
+    .getByPlaceholder('e.g. Linear algebra, Art history, German B1')
     .fill('E2E Workspace');
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   // Creating a topic opens it directly.

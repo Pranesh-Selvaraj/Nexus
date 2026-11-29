@@ -39,7 +39,7 @@ export const removeWorkspaceMemberInputSchema = z.object({
 
 /**
  * What a topic *is*. The kind decides which features exist for it: a Python
- * topic has no pronunciation drills, a Spanish topic has no CEFR-free zone.
+ * topic has no pronunciation drills, a language topic has no CEFR-free zone.
  * Chosen when the topic is created and changeable by its owner (issue #150).
  */
 export const topicKindSchema = z.enum([
