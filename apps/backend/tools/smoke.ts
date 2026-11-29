@@ -464,6 +464,23 @@ try {
     'automations.setEnabled pauses a rule',
     paused.body?.result?.data?.enabled === false,
   );
+  // Rule changes land in the workspace audit trail (ADR 0007).
+  const auditAfterAutomation = await fetchJson(
+    `/trpc/members.audit?input=${encodeURIComponent(
+      JSON.stringify({ workspaceId }),
+    )}`,
+    { method: 'GET' },
+  );
+  const auditActions = (auditAfterAutomation.body?.result?.data ?? []).map(
+    (event: any) => event.action,
+  );
+  print(
+    'automation changes are audited',
+    auditActions.includes('automation.created') &&
+      auditActions.includes('automation.updated'),
+    { auditActions },
+  );
+
   const removedAutomation = await fetchJson('/trpc/automations.remove', {
     method: 'POST',
     body: JSON.stringify({ automationId }),

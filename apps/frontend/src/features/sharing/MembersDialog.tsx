@@ -17,6 +17,9 @@ const AUDIT_LABELS: Record<AuditAction, string> = {
   'member.removed': 'removed',
   'invitation.created': 'invited',
   'invitation.revoked': 'revoked the invitation for',
+  'automation.created': 'Automation created',
+  'automation.updated': 'Automation updated',
+  'automation.deleted': 'Automation deleted',
   'invitation.accepted': 'joined via invitation',
 };
 

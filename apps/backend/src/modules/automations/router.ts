@@ -21,6 +21,7 @@ import {
 } from '../workspaces/access.service.js';
 import { assertWebhookTarget } from '../webhooks/webhook.service.js';
 import { toAutomationDTO } from './automation.service.js';
+import { recordAuditEvent } from '../collaboration/audit.service.js';
 
 /**
  * Automations router (issue #139).
@@ -72,6 +73,14 @@ export const automationsRouter = t.router({
         })
         .returning();
       if (!created) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR' });
+      await db.transaction(async (tx) =>
+        recordAuditEvent(tx, {
+          workspaceId: input.workspaceId,
+          action: 'automation.created',
+          actorUserId: ctx.user.id,
+          details: { name: created.name, trigger: created.trigger },
+        }),
+      );
       return toAutomationDTO(created);
     }),
 
@@ -96,6 +105,17 @@ export const automationsRouter = t.router({
         .where(eq(automations.id, input.automationId))
         .returning();
       if (!updated) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR' });
+      await db.transaction(async (tx) =>
+        recordAuditEvent(tx, {
+          workspaceId: row.workspaceId,
+          action: 'automation.updated',
+          actorUserId: ctx.user.id,
+          details: {
+            name: updated.name,
+            enabled: String(updated.enabled),
+          },
+        }),
+      );
       return toAutomationDTO(updated);
     }),
 
@@ -114,9 +134,18 @@ export const automationsRouter = t.router({
         });
       }
       await assertWorkspaceAccess(ctx.user.id, row.workspaceId, 'editor');
-      await db
+      const [removed] = await db
         .delete(automations)
-        .where(eq(automations.id, input.automationId));
+        .where(eq(automations.id, input.automationId))
+        .returning({ name: automations.name });
+      await db.transaction(async (tx) =>
+        recordAuditEvent(tx, {
+          workspaceId: row.workspaceId,
+          action: 'automation.deleted',
+          actorUserId: ctx.user.id,
+          ...(removed?.name ? { details: { name: removed.name } } : {}),
+        }),
+      );
       return { deleted: true };
     }),
 
