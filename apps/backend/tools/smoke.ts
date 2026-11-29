@@ -332,6 +332,147 @@ try {
     delMissing.body?.error?.data?.code === 'NOT_FOUND',
   );
 
+  // --- automations (issue #139) ---------------------------------------
+  // A rule that appends to a note when a document is indexed; then a real
+  // upload fires it, and the run log must show the outcome.
+  const automation = await fetchJson('/trpc/automations.create', {
+    method: 'POST',
+    body: JSON.stringify({
+      workspaceId,
+      name: 'Smoke indexing log',
+      trigger: 'document.indexed',
+      action: {
+        type: 'note.append',
+        noteTitle: 'Smoke indexing log',
+        text: '{{title}} indexed with {{chunkCount}} chunks',
+      },
+    }),
+  });
+  const automationId = automation.body?.result?.data?.id;
+  print(
+    'automations.create stores a rule',
+    Boolean(automationId) &&
+      automation.body?.result?.data?.action?.type === 'note.append',
+  );
+  // The guard runs at creation time: the smoke instance allows private hosts
+  // (WEBHOOK_ALLOW_PRIVATE_HOSTS), so the assertion here is that a malformed
+  // target is refused before a rule exists. The private-range refusal itself is
+  // unit-tested with the webhook guard.
+  const badTarget = await fetchJson('/trpc/automations.create', {
+    method: 'POST',
+    body: JSON.stringify({
+      workspaceId,
+      name: 'Smoke bad target',
+      trigger: 'document.indexed',
+      action: { type: 'webhook.deliver', url: 'not-a-url' },
+    }),
+  });
+  print(
+    'automations.create refuses an invalid delivery target',
+    badTarget.body?.error?.data?.code === 'BAD_REQUEST',
+    badTarget.body?.error?.message,
+  );
+  // `note.created` fires asynchronously; give the runner a moment.
+  const noteRule = await fetchJson('/trpc/automations.create', {
+    method: 'POST',
+    body: JSON.stringify({
+      workspaceId,
+      name: 'Smoke note counter',
+      trigger: 'note.created',
+      action: {
+        type: 'note.append',
+        noteTitle: 'Smoke note log',
+        text: 'note "{{title}}" created',
+      },
+    }),
+  });
+  await fetchJson('/trpc/notes.notes.create', {
+    method: 'POST',
+    body: JSON.stringify({
+      workspaceId,
+      title: 'Triggers the rule',
+      contentMd: 'body',
+      tags: [],
+    }),
+  });
+  await sleep(500);
+  const noteRuleRuns = await fetchJson(
+    `/trpc/automations.runs?input=${encodeURIComponent(
+      JSON.stringify({ automationId: noteRule.body?.result?.data?.id }),
+    )}`,
+    { method: 'GET' },
+  );
+  print(
+    'automations fire on note.created and record the run',
+    (noteRuleRuns.body?.result?.data ?? [])[0]?.status === 'ok',
+    noteRuleRuns.body?.result?.data?.[0],
+  );
+  // The real thing: upload a document and let the worker fire `document.indexed`.
+  const secondUpload = new FormData();
+  secondUpload.append('workspaceId', workspaceId);
+  secondUpload.append(
+    'file',
+    new File(
+      ['Automation trigger fixture. '.repeat(40)],
+      `automation-fixture-${Date.now()}.txt`,
+      { type: 'text/plain' },
+    ),
+  );
+  await fetch(`${BASE}/api/upload`, { method: 'POST', body: secondUpload });
+
+  let documentRuleRuns: any[] = [];
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    await sleep(1000);
+    const runs = await fetchJson(
+      `/trpc/automations.runs?input=${encodeURIComponent(
+        JSON.stringify({ automationId }),
+      )}`,
+      { method: 'GET' },
+    );
+    documentRuleRuns = runs.body?.result?.data ?? [];
+    if (documentRuleRuns.length > 0) break;
+  }
+  print(
+    'automations fire on document.indexed and record the run',
+    documentRuleRuns[0]?.status === 'ok' &&
+      /created|appended/.test(String(documentRuleRuns[0]?.detail)),
+    documentRuleRuns[0],
+  );
+  // The action's effect is visible in the topic's notes, with the template
+  // fields substituted — the run log alone would not prove the write happened.
+  const notesAfterRule = await fetchJson(
+    `/trpc/notes.notes.list?input=${encodeURIComponent(
+      JSON.stringify({ workspaceId }),
+    )}`,
+    { method: 'GET' },
+  );
+  const automationNote = (notesAfterRule.body?.result?.data ?? []).find(
+    (note: any) => note.title === 'Smoke indexing log',
+  );
+  print(
+    'automations note.append writes the rendered line',
+    /chunks/.test(String(automationNote?.contentMd)) &&
+      /automation-fixture/.test(String(automationNote?.contentMd)),
+    { content: automationNote?.contentMd?.slice(0, 80) },
+  );
+
+  const paused = await fetchJson('/trpc/automations.setEnabled', {
+    method: 'POST',
+    body: JSON.stringify({ automationId, enabled: false }),
+  });
+  print(
+    'automations.setEnabled pauses a rule',
+    paused.body?.result?.data?.enabled === false,
+  );
+  const removedAutomation = await fetchJson('/trpc/automations.remove', {
+    method: 'POST',
+    body: JSON.stringify({ automationId }),
+  });
+  print(
+    'automations.remove deletes the rule',
+    removedAutomation.body?.result?.data?.deleted === true,
+  );
+
   // --- personal folders (issue #137) ----------------------------------
   // Filing is per user: the folder belongs to the caller, the assignment is a
   // (user, workspace) pair, and deleting the folder must leave the topic alone.

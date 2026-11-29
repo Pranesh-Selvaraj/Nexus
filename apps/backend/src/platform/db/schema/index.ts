@@ -3,6 +3,7 @@ export * from './enums.js';
 export * from './auth.js';
 export * from './workspaces.js';
 export * from './folders.js';
+export * from './automations.js';
 export * from './documents.js';
 export * from './chat.js';
 export * from './collaboration.js';

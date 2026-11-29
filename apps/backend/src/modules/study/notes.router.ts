@@ -19,6 +19,7 @@ import {
 
 import { db } from '../../platform/db/index.js';
 import { workspaceAccessPredicate } from '../workspaces/access.service.js';
+import { runAutomations } from '../automations/automation.service.js';
 import {
   chunks,
   conversations,
@@ -221,6 +222,13 @@ export const notesRouter = t.router({
         if (!created) {
           throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR' });
         }
+        // Automation trigger (#139); failures are logged inside the runner.
+        void runAutomations({
+          trigger: 'note.created',
+          workspaceId: created.workspaceId,
+          userId: ctx.user.id,
+          data: { noteId: created.id, title: created.title },
+        }).catch(() => undefined);
         return toNoteDTO(created);
       }),
 

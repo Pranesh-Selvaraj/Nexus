@@ -176,6 +176,13 @@
       "when": 1795959425741,
       "tag": "0024_topic_folders",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795966905632,
+      "tag": "0025_automations",
+      "breakpoints": true
     }
   ]
 }
