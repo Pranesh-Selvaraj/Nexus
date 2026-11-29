@@ -39,6 +39,7 @@ describe('settings registry', () => {
         'voice',
         'vision',
         'language',
+        'usage',
       ]),
     );
   });

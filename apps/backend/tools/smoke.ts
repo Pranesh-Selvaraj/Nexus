@@ -490,6 +490,43 @@ try {
     removedAutomation.body?.result?.data?.deleted === true,
   );
 
+  // --- usage (issue #83) ----------------------------------------------
+  const usageDay = new Date().toISOString().slice(0, 10);
+  const todayUsage = await fetchJson(
+    `/trpc/usage.summary?input=${encodeURIComponent(
+      JSON.stringify({ from: usageDay, to: usageDay, timeZone: 'UTC' }),
+    )}`,
+    { method: 'GET' },
+  );
+  const usageData = todayUsage.body?.result?.data;
+  print(
+    'usage.summary returns totals, topics and a cost only when priced',
+    typeof usageData?.totalTokens === 'number' &&
+      Array.isArray(usageData?.topics) &&
+      Array.isArray(usageData?.days) &&
+      usageData?.costUsd === null,
+    { totalTokens: usageData?.totalTokens, cost: usageData?.costUsd },
+  );
+  await fetchJson('/trpc/settings.update', {
+    method: 'POST',
+    body: JSON.stringify({ key: 'usage.pricePromptPer1k', value: '0.01' }),
+  });
+  const pricedUsage = await fetchJson(
+    `/trpc/usage.summary?input=${encodeURIComponent(
+      JSON.stringify({ from: usageDay, to: usageDay, timeZone: 'UTC' }),
+    )}`,
+    { method: 'GET' },
+  );
+  print(
+    'usage.summary estimates cost once a price is set',
+    typeof pricedUsage.body?.result?.data?.costUsd === 'number',
+    { cost: pricedUsage.body?.result?.data?.costUsd },
+  );
+  await fetchJson('/trpc/settings.update', {
+    method: 'POST',
+    body: JSON.stringify({ key: 'usage.pricePromptPer1k', value: '' }),
+  });
+
   // --- personal folders (issue #137) ----------------------------------
   // Filing is per user: the folder belongs to the caller, the assignment is a
   // (user, workspace) pair, and deleting the folder must leave the topic alone.

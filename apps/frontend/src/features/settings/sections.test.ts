@@ -77,6 +77,9 @@ const KEYS: Array<[string, string]> = [
   ['auth.sessionTtlDays', 'access'],
   // appearance
   ['ui.appName', 'branding'],
+  // usage
+  ['usage.pricePromptPer1k', 'usage'],
+  ['usage.priceCompletionPer1k', 'usage'],
 ];
 
 describe('settings sections', () => {
@@ -87,8 +90,8 @@ describe('settings sections', () => {
     expect(misplaced).toEqual([]);
   });
 
-  it('covers every key the backend registers (53 settings)', () => {
-    expect(KEYS).toHaveLength(53);
+  it('covers every key the backend registers (55 settings)', () => {
+    expect(KEYS).toHaveLength(55);
     expect(new Set(KEYS.map(([key]) => key)).size).toBe(KEYS.length);
   });
 

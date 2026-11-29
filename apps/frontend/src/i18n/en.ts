@@ -184,6 +184,22 @@ export const en = {
     testing: 'Testing…',
     unsaved_one: '{{count}} unsaved change',
     unsaved_other: '{{count}} unsaved changes',
+    usagePrices: {
+      title: 'Prices',
+      hint: 'USD per 1k tokens, as your provider bills them. Only used for the estimate above; leave 0 to show tokens only.',
+    },
+    usage: {
+      scope: 'Answers from {{from}} to {{to}}, in your time zone.',
+      answers: 'Answers',
+      promptTokens: 'Prompt tokens',
+      completionTokens: 'Completion tokens',
+      cost: 'Est. cost',
+      noPrice:
+        'No price configured — set the two prices below to see an estimate.',
+      perDay: 'Tokens per day',
+      byTopic: 'By topic',
+      empty: 'No answers with reported usage in this month yet.',
+    },
     theme: {
       title: 'Theme',
       hint: 'Applies to this device. System follows the operating system’s light or dark setting.',
@@ -234,6 +250,11 @@ export const en = {
         title: 'Language learning',
         description:
           'The language you are studying and the level you start at.',
+      },
+      usage: {
+        title: 'Usage & cost',
+        description:
+          'What the provider reported for answers this instance generated, and an estimate once prices are set.',
       },
       files: {
         title: 'Files & storage',

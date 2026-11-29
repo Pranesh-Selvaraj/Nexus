@@ -13,6 +13,7 @@ import { JobsCard } from './JobsCard';
 import { StorageCard } from './StorageCard';
 import { WebhooksCard } from './WebhooksCard';
 import { AutomationsCard } from './AutomationsCard';
+import { UsageCard } from './UsageCard';
 import {
   SettingsNav,
   SettingsTabs,
@@ -862,6 +863,23 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                       description="Rules that run inside a topic: append to a note or POST a signed body when something happens."
                     >
                       <AutomationsCard />
+                    </SettingsCard>
+                  </>
+                )}
+
+                {section.id === 'usage' && (
+                  <>
+                    <SettingsCard>
+                      <UsageCard />
+                    </SettingsCard>
+                    <SettingsCard
+                      title={t('settings.usagePrices.title')}
+                      description={t('settings.usagePrices.hint')}
+                    >
+                      {fields([
+                        'usage.pricePromptPer1k',
+                        'usage.priceCompletionPer1k',
+                      ])}
                     </SettingsCard>
                   </>
                 )}

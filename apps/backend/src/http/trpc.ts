@@ -21,6 +21,7 @@ import { webhookRouter } from '../modules/webhooks/router.js';
 import { workspaceRouter } from '../modules/workspaces/router.js';
 import { foldersRouter } from '../modules/workspaces/folders.router.js';
 import { automationsRouter } from '../modules/automations/router.js';
+import { usageRouter } from '../modules/usage/router.js';
 import { t } from '../platform/auth/context.js';
 import { visionConfig } from '../modules/ingestion/vision.service.js';
 import { getSetting } from '../modules/settings/settings.service.js';
@@ -52,6 +53,7 @@ export const appRouter = t.router({
   workspace: workspaceRouter,
   folders: foldersRouter,
   automations: automationsRouter,
+  usage: usageRouter,
   document: documentRouter,
   chat: chatRouter,
   study: studyRouter,
