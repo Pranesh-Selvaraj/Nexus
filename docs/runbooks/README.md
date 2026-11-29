@@ -72,3 +72,30 @@ Symptoms: documents stay `processing`, chat answers arrive without new sources, 
 - `GET /metrics` exposes request counts, durations and queue gauges (Prometheus). Protect it with `METRICS_TOKEN` when the API is reachable from outside.
 - Structured logs are JSON with a request id echoed as `X-Request-Id`; correlate a user report with that id.
 - The settings panel's **Jobs** and **Storage** cards cover the common operations without shell access.
+
+## 5. Verify what an image actually contains
+
+Every release publishes both images with a **signed provenance attestation** and an
+**SBOM** attached to the digest, and a weekly **Security scan** workflow checks the
+published images for OS and language-layer advisories (Trivy, results in the
+Security → Code scanning tab).
+
+```bash
+# Which digest, and what is in it (SBOM + provenance are OCI attestations):
+docker buildx imagetools inspect ghcr.io/pranesh-selvaraj/nexus-backend:latest
+
+# The build attestation, as stored by BuildKit:
+docker buildx imagetools inspect \
+  ghcr.io/pranesh-selvaraj/nexus-backend:latest --format '{{json .Provenance}}'
+
+# Re-run the scan locally against the same image:
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+  aquasec/trivy image ghcr.io/pranesh-selvaraj/nexus-backend:latest \
+  --severity CRITICAL,HIGH --ignore-unfixed
+```
+
+The base images in both Dockerfiles are **pinned by digest**, so a scan result
+reproduces and a base-image bump is a reviewable one-line diff rather than a silent
+drift. The scan fails a build only on findings that have a fix available; an
+advisory without a fix is surfaced in the summary but does not block, because no
+merge can resolve it.

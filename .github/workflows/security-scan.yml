@@ -1,0 +1,76 @@
+name: Security scan
+
+# Scans the *published images*, not just the lockfile: Trivy sees the Debian and
+# Alpine packages that `pnpm audit` cannot, plus the language layers inside the
+# image. Weekly, and on every release tag.
+#
+# Findings are reported to the job summary and Code Scanning (SARIF). The build
+# fails only on HIGH/CRITICAL findings that have a fix available — an advisory
+# with no fix is not something a merge can resolve, and failing on it would train
+# everyone to ignore the check.
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+concurrency:
+  group: security-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  images:
+    name: Scan ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: backend
+            ref: ghcr.io/${{ github.repository }}-backend:latest
+          - image: frontend
+            ref: ghcr.io/${{ github.repository }}-frontend:latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # The images are private; the job token can read them from GHCR.
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Trivy (OS + language layers, SARIF)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ matrix.ref }}
+          format: sarif
+          output: trivy-${{ matrix.image }}.sarif
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+          exit-code: '0'
+
+      - name: Upload SARIF
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-${{ matrix.image }}.sarif
+          category: trivy-${{ matrix.image }}
+
+      - name: Fail on fixable HIGH/CRITICAL
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ matrix.ref }}
+          format: table
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+          exit-code: '1'
