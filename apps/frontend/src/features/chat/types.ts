@@ -29,4 +29,8 @@ export interface PendingQuestion {
   persona?: string;
   imageDocumentIds?: string[];
   visionMode?: VisionMode;
+  /** Temporary chats persist nothing; the client owns the history it sends. */
+  temporary?: boolean;
+  model?: string;
+  reasoningEffort?: string;
 }

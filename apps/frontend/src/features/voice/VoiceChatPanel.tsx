@@ -146,7 +146,7 @@ export function VoiceChatPanel({ workspaceId, config, onOpenChat }: Props) {
             setTurns((prev) => [
               ...prev,
               {
-                id: event.messageId,
+                id: event.messageId ?? `voice-${Date.now()}`,
                 role: 'assistant',
                 content: text || '(empty answer)',
               },

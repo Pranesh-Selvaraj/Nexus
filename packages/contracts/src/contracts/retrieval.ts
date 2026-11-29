@@ -88,8 +88,12 @@ export const chatEventSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('done'),
     sources: z.array(sourceSchema),
-    /** Persisted assistant message id (client replaces its optimistic id). */
-    messageId: z.string().uuid(),
+    /**
+     * Persisted assistant message id (the client replaces its optimistic id).
+     * Absent for a temporary chat: nothing was stored, so there is no id and
+     * no history to invalidate.
+     */
+    messageId: z.string().uuid().optional(),
   }),
   z.object({
     type: z.literal('error'),

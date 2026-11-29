@@ -27,6 +27,14 @@ export interface AnswerRequest {
   images?: Array<{ dataUrl: string; title?: string }>;
   /** Analysis preset applied when images are attached. */
   visionMode?: VisionMode;
+  /** Model for this turn; falls back to the instance setting. */
+  model?: string;
+  /**
+   * Reasoning parameter, already validated against the provider's declared
+   * capabilities by the caller. Absent means "send nothing": a provider that
+   * did not declare support must never receive the field.
+   */
+  reasoning?: { parameter: 'reasoning_effort' | 'reasoning'; value: string };
 }
 
 export const DEFAULT_SYSTEM_PROMPT = [
@@ -129,11 +137,12 @@ export async function streamAnswer(
   // client error deep inside the stream.
   await assertChatConfigured();
 
-  const [model, temperature, systemPrompt] = await Promise.all([
+  const [defaultModel, temperature, systemPrompt] = await Promise.all([
     getSetting('openai.model'),
     getSettingNumber('openai.temperature'),
     getSetting('prompt.system'),
   ]);
+  const model = req.model?.trim() || defaultModel;
   const client = await getOpenAIClient('chat');
 
   // Personas layer their instruction on top of the configured (or default)
@@ -152,6 +161,10 @@ export async function streamAnswer(
       temperature,
       stream: true,
       stream_options: { include_usage: true },
+      // Only present when the provider declared it (see models.service).
+      ...(req.reasoning
+        ? { [req.reasoning.parameter]: req.reasoning.value }
+        : {}),
     },
     sessionId ? sessionHeaders(sessionId) : undefined,
   );
@@ -176,10 +189,11 @@ export function personaSystemPrompt(personaId: string | undefined): string {
 export async function generateConversationTitle(
   firstMessage: string,
   sessionId?: string,
+  modelOverride?: string | null,
 ): Promise<string> {
   await assertChatConfigured();
   const client = await getOpenAIClient('chat');
-  const model = await getSetting('openai.model');
+  const model = modelOverride?.trim() || (await getSetting('openai.model'));
 
   const prompt = [
     'You name chat conversations.',

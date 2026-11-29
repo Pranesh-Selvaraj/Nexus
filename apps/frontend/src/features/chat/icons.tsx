@@ -75,3 +75,74 @@ export function StopIcon({ className }: { className?: string }) {
     </svg>
   );
 }
+
+/** Reasoning/capability glyph for the model chip. */
+export function IconCpu({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden
+    >
+      <rect x="6" y="6" width="12" height="12" rx="2.5" />
+      <path d="M10 9.5h4v5h-4zM9 3v2.5M15 3v2.5M9 18.5V21M15 18.5V21M3 9h2.5M3 15h2.5M18.5 9H21M18.5 15H21" />
+    </svg>
+  );
+}
+
+export function IconChevronDown({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden
+    >
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  );
+}
+
+export function IconCheck({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden
+    >
+      <path d="m5 12.5 4.5 4.5L19 7" />
+    </svg>
+  );
+}
+
+export function IconEyeOff({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden
+    >
+      <path d="M3 3l18 18M10.6 6.3A9.9 9.9 0 0 1 12 6.2c4.6 0 8 3.4 9.5 5.8-.6 1-1.6 2.3-2.9 3.4M6.2 8.4C4.4 9.7 3.1 11.3 2.5 12c1.5 2.4 4.9 5.8 9.5 5.8 1.2 0 2.3-.2 3.3-.6" />
+      <path d="M9.9 10.2a3 3 0 0 0 4.1 4.2" />
+    </svg>
+  );
+}

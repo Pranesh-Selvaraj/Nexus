@@ -21,6 +21,13 @@ export const conversations = pgTable(
       .notNull()
       .references(() => workspaces.id, { onDelete: 'cascade' }),
     title: text('title').notNull(),
+    /**
+     * Per-conversation overrides (issue #135). Null means "use the instance
+     * setting", so an existing conversation keeps following a later change to
+     * the default until someone picks a model explicitly.
+     */
+    model: text('model'),
+    reasoningEffort: text('reasoning_effort'),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),

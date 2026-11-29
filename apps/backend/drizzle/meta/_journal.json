@@ -162,6 +162,13 @@
       "when": 1795777805080,
       "tag": "0022_phase11_collaboration",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "tag": "0023_chat_conversation_overrides",
+      "breakpoints": true,
+      "when": 1795914600000
     }
   ]
 }
