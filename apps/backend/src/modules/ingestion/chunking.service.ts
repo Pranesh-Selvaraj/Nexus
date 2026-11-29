@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
 
-import { RecursiveCharacterTextSplitter } from '@langchain/textsplitters';
 import fs from 'node:fs/promises';
 import mammoth from 'mammoth';
 import pdfParse from 'pdf-parse';
 
 import { getSettingNumber } from '../settings/settings.service.js';
+import { splitRecursive } from './splitter.js';
 
 export interface SourcePage {
   page: number;
@@ -190,17 +190,12 @@ export async function splitIntoChunks(
     options.chunkSize ?? getSettingNumber('rag.chunkSize'),
     options.chunkOverlap ?? getSettingNumber('rag.chunkOverlap'),
   ]);
-  const splitter = new RecursiveCharacterTextSplitter({
-    chunkSize,
-    chunkOverlap,
-  });
-
   const chunks: TextChunk[] = [];
   let index = 0;
 
   for (const { page, text } of pages) {
     for (const section of splitPageIntoSections(page, text)) {
-      const parts = await splitter.splitText(section.text);
+      const parts = splitRecursive(section.text, { chunkSize, chunkOverlap });
       for (const part of parts) {
         const content = part.trim();
         if (content.length === 0) continue;
