@@ -12,6 +12,7 @@ Each record captures one decision: the context that forced it, the choice, the a
 | [0007](0007-collaboration.md)                  | Collaboration — workspace comments anchored to `(kind, id)`, an append-only database audit log, and single-use email invitations that may create an account                                                        | Accepted | `v0.4.15`  |
 | [0008](0008-per-member-study-state.md)         | Per-member study state — FSRS scheduling moves to `card_states(user_id, card_id)`, reviews are attributed, and the old state migrates to the topic creator                                                         | Accepted | `v0.4.15`  |
 | [0009](0009-url-navigation.md)                 | URL navigation — one pure route table, `history.pushState` for real Back/Forward, and a conversation link resolved server-side                                                                                     | Accepted | `v0.4.16`  |
+| [0010](0010-internationalisation.md)           | Internationalisation — an English source catalogue that ships, user-supplied locale packs for every other language, a per-device preference and one ordered slice at a time                                        | Accepted | `v0.4.17`  |
 | [0005](0005-brand-identity.md)                 | Brand identity — the braid mark, a lowercase Inter Tight wordmark shipped as outlines, one violet point, and SVG masters with generated rasters                                                                    | Accepted | unreleased |
 
 ## Writing a record

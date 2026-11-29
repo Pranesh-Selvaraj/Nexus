@@ -99,6 +99,7 @@ Five first-party packs give a topic a running start — **Spanish for beginners 
 
 Everything is ordinary user data afterwards: rename, edit, delete or add sources to the topic. Packs are curated content shipped with Nexus (no external downloads), and installing one twice is prevented by pointing "Install pack" at the already-installed topic ("Open topic").
 
+- **The interface is translatable, and the language is yours to add.** English ships as the source catalogue; any other language is a locale pack you drop into `apps/frontend/public/locales/` (`index.json` listing `{ code, name, dir }`, then `<code>.json` with the same keys). A pack is validated on load against the English keys: untranslated strings fall back to English, so a partial pack works, and `dir: "rtl"` mirrors the whole document without a code change. A switcher appears on the login screen, the invite page and Settings only when at least one pack is installed — with none, Nexus is simply English, with no dead control. See [ADR 0010](docs/decisions/0010-internationalisation.md) for the contract and a sample pack shape.
 - **Every screen has a URL.** Topics, each mode, a Practice sub-view, conversations and settings are real addresses (`/topics/:id/practice/review`, `/conversations/:id`, `/settings`), so a refresh, a bookmark or a pasted link lands where it should and Back/Forward work. Conversation links carry only the conversation id; the topic and the access check are resolved server-side.
 - **A topic** has four modes: **Learn** (chat with your sources, with a Sources rail for uploads, URLs and the library), **Practice** (study dashboard, flashcards, quizzes, studio artifacts and notes), **Voice** (push-to-talk tutor), and **Language** (vocabulary, dictation, pronunciation, CEFR progress). The topic header keeps Share, Export, re-index and Delete in one place.
 - The shell keeps the sidebar for Home, Topics, a quick topic list, Settings and the signed-in user; mobile gets an off-canvas drawer and a compact header.
@@ -234,6 +235,20 @@ docker compose -f docker-compose.prod.yml up -d --build                # rebuild
 ```
 
 > 💡 Point `UPLOAD_DIR` at the shared volume if you run the worker on a different host than the API.
+
+### Adding an interface language
+
+English is the only language in the image. Any other language is a **locale pack** you add without rebuilding (ADR 0010):
+
+```bash
+mkdir -p locales
+cat > locales/index.json <<'JSON'
+[{ "code": "ar", "name": "العربية", "dir": "rtl" }]
+JSON
+# locales/ar.json holds the same keys as apps/frontend/src/i18n/en.ts
+```
+
+`./locales` is mounted read-only at `/usr/share/nginx/html/locales` by `docker-compose.prod.yml` (running the dev servers instead? put the same files in `apps/frontend/public/locales/`). Reload the page and the language appears in Settings, on the login screen and on the invite page. Keys a pack omits fall back to English, so a partial or older pack keeps working; `dir: "rtl"` mirrors the whole document. The directory is gitignored — translations are operator data, not product code.
 
 ### Authentication in production
 
