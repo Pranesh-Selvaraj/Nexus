@@ -50,7 +50,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         // Below the mode tabs on both layouts: a toast with an action must not
         // cover the library/trash controls, the composer, or the tab bar.
-        className="pointer-events-none fixed left-1/2 top-32 z-50 flex w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-2 md:top-20"
+        className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2"
         role="status"
         aria-live="polite"
       >

@@ -98,3 +98,27 @@ export function upcomingDays(start: Date, count: number): string[] {
     return toIsoDate(date);
   });
 }
+
+/**
+ * Heat bucket for a day's study intensity (0–4), for the calendar's shading.
+ * Thresholds are absolute rather than relative to the month: a colour that means
+ * "busy" in a quiet month and "quiet" in a busy one teaches nothing.
+ */
+export function heatLevel(reviewed: number): 0 | 1 | 2 | 3 | 4 {
+  if (reviewed <= 0) return 0;
+  if (reviewed < 5) return 1;
+  if (reviewed < 15) return 2;
+  if (reviewed < 30) return 3;
+  return 4;
+}
+
+/** `12m`, `1h 20m`, `—` for zero — compact enough for a cell or a chip. */
+export function formatDuration(durationMs: number): string {
+  if (durationMs <= 0) return '—';
+  const minutes = Math.round(durationMs / 60_000);
+  if (minutes < 1) return '<1m';
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
+}
