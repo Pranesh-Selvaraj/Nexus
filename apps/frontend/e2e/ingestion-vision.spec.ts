@@ -81,7 +81,7 @@ test('image ingestion, vision analysis, vision chat and url import', async ({
   // --- workspace --------------------------------------------------------
   await page.getByRole('button', { name: 'New topic' }).click();
   await page
-    .getByPlaceholder('e.g. Spanish B1, Linear algebra, Art history')
+    .getByPlaceholder('e.g. Linear algebra, Art history, German B1')
     .fill('E2E Ingestion');
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(

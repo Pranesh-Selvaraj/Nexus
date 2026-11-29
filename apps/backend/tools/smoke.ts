@@ -2705,8 +2705,14 @@ try {
           (pack) =>
             typeof pack.id === 'string' &&
             Array.isArray(pack.plan?.steps) &&
-            pack.cardCount > 0,
-        ),
+            // The language starter ships a method, not a deck, so a pack may
+            // legitimately have zero cards (issue #152).
+            typeof pack.cardCount === 'number' &&
+            pack.cardCount >= 0,
+        ) &&
+        // No bundled language content: the language pack is language-agnostic.
+        packList.some((pack) => pack.id === 'language-starter') &&
+        !packList.some((pack) => /spanish|french|german/i.test(pack.name)),
       { packs: packList.length },
     );
 

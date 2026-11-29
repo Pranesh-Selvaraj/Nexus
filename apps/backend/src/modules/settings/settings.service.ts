@@ -672,7 +672,7 @@ export const SETTING_DEFS: SettingDef[] = [
     default: '',
     max: 40,
     group: 'language',
-    placeholder: 'e.g. Spanish',
+    placeholder: 'e.g. German',
   },
   {
     key: 'language.native',

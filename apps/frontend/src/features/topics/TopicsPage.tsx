@@ -205,7 +205,7 @@ export function TopicsPage({ onOpenTopic, autoCreate = false }: Props) {
                   autoFocus
                   value={name}
                   onChange={(event) => setName(event.target.value)}
-                  placeholder="e.g. Spanish B1, Linear algebra, Art history"
+                  placeholder="e.g. Linear algebra, Art history, German B1"
                   maxLength={80}
                   className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-200 placeholder:text-zinc-600 focus:border-nexus-500 focus:outline-none"
                 />

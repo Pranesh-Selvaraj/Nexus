@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 
 import { useTranslation } from '../../i18n';
 import { trpc } from '../../platform/trpc';
+import { NexusLockup } from '../../components/NexusLockup';
 import { toIsoDate, upcomingDays } from '../study/calendar-grid';
 
 interface Props {
@@ -94,6 +95,12 @@ export function HomePage({
       <div className="mx-auto max-w-6xl px-5 py-8 md:px-8">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
+            {/* The lockup from the README and brand kit, inlined so it follows
+                the theme: the wordmark is currentColor, the mark keeps the accent. */}
+            <NexusLockup
+              title="Nexus"
+              className="mb-4 h-9 w-auto text-zinc-100 sm:h-10"
+            />
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-nexus-300">
               {t('home.eyebrow')}
             </p>

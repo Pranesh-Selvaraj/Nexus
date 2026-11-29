@@ -16,38 +16,35 @@ export interface DomainPackDefinition extends Omit<DomainPack, 'cardCount'> {
  */
 export const DOMAIN_PACKS: DomainPackDefinition[] = [
   {
-    id: 'language-spanish-a1',
-    name: 'Spanish for beginners (A1)',
+    // No language is bundled. Which language this topic teaches is the learner's
+    // own setting (`language.target`), and the content here is the *method*:
+    // mine your own material, dictate, pronounce, review. Shipping a Spanish
+    // deck would have been a decision nobody asked for (issue #152).
+    id: 'language-starter',
+    name: 'Language learning starter',
     domain: 'language',
-    icon: '🇪🇸',
+    icon: '🌍',
     description:
-      'Everyday Spanish from zero: greetings, introductions, numbers and the present tense, with dictation and pronunciation practice.',
+      'A method for any language: mine vocabulary from your own material, dictate short sentences, record pronunciation and let spaced repetition schedule it.',
     personaId: 'language',
     starterPrompts: [
-      'Teach me five greetings and when to use each one.',
-      'Correct this sentence: Yo soy veinte años.',
-      'Make a short A1 dialogue at a café and translate it.',
+      'Quiz me on ten words from my current material and correct my mistakes.',
+      'Make a short dialogue at a café in my target language and translate it.',
+      'Explain the grammar mistake in my last sentence in one sentence.',
     ],
     plan: {
-      title: 'Your first two weeks of Spanish',
+      title: 'Two weeks of practice in whatever language you are learning',
       steps: [
-        'Learn greetings and introductions; practise saying them aloud.',
-        'Add the numbers 1–100 and practise with quick flashcard reviews.',
-        'Meet regular present-tense verbs (-ar, -er, -ir) with one example each.',
-        'Use dictation on short sentences to train listening.',
-        'Record a pronunciation attempt and compare the per-word feedback.',
-        'Review the starter deck until every card is scheduled beyond today.',
-        'Write a five-sentence self-introduction and ask the tutor to correct it.',
+        'Set your target language in Settings so dictation and CEFR follow it.',
+        'Add one source you actually want to read or watch.',
+        'Mine a handful of words from a passage; each becomes a reviewed card.',
+        'Practise dictation on short sentences to train listening.',
+        'Record a pronunciation attempt and read the per-word feedback.',
+        'Ask the tutor to correct a sentence you wrote and explain why.',
+        'Review the deck until every card is scheduled beyond today.',
       ],
     },
-    cards: [
-      { front: 'hola', back: 'hello' },
-      { front: 'buenos días', back: 'good morning' },
-      { front: 'gracias', back: 'thank you' },
-      { front: 'por favor', back: 'please' },
-      { front: '¿Cómo estás?', back: 'How are you?' },
-      { front: 'Me llamo…', back: 'My name is…' },
-    ],
+    cards: [],
   },
   {
     id: 'tech-python-foundations',
