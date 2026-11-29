@@ -1,5 +1,5 @@
 import { SectionIcon } from './SettingsSection';
-import type { SectionId } from './sections';
+import type { NavGroup, SectionId } from './sections';
 
 export interface NavItem {
   id: SectionId;
@@ -8,52 +8,66 @@ export interface NavItem {
   count: number;
 }
 
+export interface NavGroupBlock {
+  id: NavGroup;
+  title: string;
+  items: NavItem[];
+}
+
 /**
  * Settings categories. A list, not tabs: all categories are visible at once so
  * the shape of the page is obvious, and the highlight follows the scroll
- * position instead of pretending the page is paginated.
+ * position instead of pretending the page is paginated. Groups are hairlines
+ * apart rather than boxed, so the rail reads as a table of contents.
  */
 export function SettingsNav({
-  items,
+  groups,
   active,
   onSelect,
 }: {
-  items: readonly NavItem[];
+  groups: readonly NavGroupBlock[];
   active: SectionId;
   onSelect: (id: SectionId) => void;
 }) {
   return (
-    <nav aria-label="Settings sections" className="flex flex-col gap-0.5 p-2">
-      {items.map((item) => {
-        const isActive = item.id === active;
-        return (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => onSelect(item.id)}
-            aria-current={isActive ? 'true' : undefined}
-            className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-start text-[13px] transition-colors ${
-              isActive
-                ? 'bg-nexus-600/15 text-nexus-100 ring-1 ring-inset ring-nexus-600/30'
-                : 'text-zinc-400 hover:bg-zinc-900/60 hover:text-zinc-200'
-            }`}
-          >
-            <SectionIcon id={item.id} />
-            <span className="min-w-0 flex-1 truncate">{item.title}</span>
-            {item.count > 0 && (
-              <span
-                aria-hidden
-                className={`shrink-0 rounded px-1 text-[10px] tabular-nums ${
-                  isActive ? 'text-nexus-300/80' : 'text-zinc-600'
+    <div className="flex flex-col gap-4 px-2 py-3">
+      {groups.map((group) => (
+        <nav key={group.id} aria-label={group.title} className="space-y-0.5">
+          <p className="px-2 pb-1 text-[11px] font-medium text-zinc-500">
+            {group.title}
+          </p>
+          {group.items.map((item) => {
+            const isActive = item.id === active;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onSelect(item.id)}
+                aria-current={isActive ? 'true' : undefined}
+                className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-[7px] text-start text-[13px] transition-colors ${
+                  isActive
+                    ? 'bg-white/[0.07] text-zinc-100'
+                    : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
                 }`}
               >
-                {item.count}
-              </span>
-            )}
-          </button>
-        );
-      })}
-    </nav>
+                <span className={isActive ? 'text-nexus-300' : 'text-zinc-500'}>
+                  <SectionIcon id={item.id} />
+                </span>
+                <span className="min-w-0 flex-1 truncate">{item.title}</span>
+                {item.count > 0 && (
+                  <span
+                    aria-hidden
+                    className="shrink-0 text-[10px] tabular-nums text-zinc-600"
+                  >
+                    {item.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+      ))}
+    </div>
   );
 }
 
@@ -84,8 +98,8 @@ export function SettingsTabs({
             onClick={() => onSelect(item.id)}
             className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs transition-colors ${
               isActive
-                ? 'bg-nexus-600/20 text-nexus-200 ring-1 ring-inset ring-nexus-600/40'
-                : 'bg-zinc-900 text-zinc-400'
+                ? 'bg-white/[0.09] text-zinc-100'
+                : 'bg-white/[0.03] text-zinc-400'
             }`}
           >
             {item.title}

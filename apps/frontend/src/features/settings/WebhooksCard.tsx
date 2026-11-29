@@ -95,7 +95,7 @@ export function WebhooksCard() {
             Copy this signing secret now — it is not shown again.
           </p>
           <div className="mt-2 flex items-center gap-2">
-            <code className="min-w-0 flex-1 truncate rounded-lg bg-zinc-950 px-3 py-2 text-xs text-emerald-200">
+            <code className="min-w-0 flex-1 truncate rounded-lg bg-black/30 px-3 py-2 text-xs text-emerald-200">
               {created.secret}
             </code>
             <button
@@ -106,7 +106,7 @@ export function WebhooksCard() {
             </button>
             <button
               onClick={() => setCreated(null)}
-              className="rounded-lg border border-zinc-700 px-3 py-2 text-xs text-zinc-400 transition-colors hover:bg-zinc-800"
+              className="rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-400 transition-colors hover:bg-white/[0.06]"
             >
               Done
             </button>
@@ -121,7 +121,7 @@ export function WebhooksCard() {
             value={url}
             onChange={(event) => setUrl(event.target.value)}
             placeholder="https://example.com/hooks/nexus"
-            className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-200 placeholder:text-zinc-600 focus:border-nexus-500 focus:outline-none"
+            className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-zinc-200 placeholder:text-zinc-600 focus:border-nexus-500 focus:outline-none"
           />
         </label>
         <fieldset>
@@ -130,7 +130,7 @@ export function WebhooksCard() {
             {WEBHOOK_EVENTS.map((event) => (
               <label
                 key={event}
-                className="flex items-center gap-2 rounded-lg border border-zinc-800 px-2.5 py-1.5 text-xs text-zinc-300"
+                className="flex items-center gap-2 rounded-lg border border-white/[0.07] px-2.5 py-1.5 text-xs text-zinc-300"
               >
                 <input
                   type="checkbox"
@@ -164,7 +164,7 @@ export function WebhooksCard() {
             {hooks.data?.map((hook: WebhookDTO) => (
               <li
                 key={hook.id}
-                className="rounded-xl border border-zinc-800 px-3 py-2"
+                className="rounded-xl border border-white/[0.07] px-3 py-2"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -175,7 +175,7 @@ export function WebhooksCard() {
                       {hook.events.map((event) => (
                         <span
                           key={event}
-                          className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] text-zinc-400"
+                          className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-zinc-400"
                         >
                           {event}
                         </span>
@@ -196,7 +196,7 @@ export function WebhooksCard() {
                       className={`rounded-lg border px-2.5 py-1.5 text-[11px] transition-colors ${
                         hook.enabled
                           ? 'border-emerald-800 text-emerald-400 hover:bg-emerald-950/40'
-                          : 'border-zinc-700 text-zinc-500 hover:bg-zinc-800'
+                          : 'border-white/10 text-zinc-500 hover:bg-white/[0.06]'
                       }`}
                     >
                       {hook.enabled ? 'Enabled' : 'Disabled'}
@@ -204,7 +204,7 @@ export function WebhooksCard() {
                     <button
                       onClick={() => test.mutate({ id: hook.id })}
                       disabled={test.isPending}
-                      className="rounded-lg border border-zinc-700 px-2.5 py-1.5 text-[11px] text-zinc-400 transition-colors hover:bg-zinc-800 disabled:opacity-40"
+                      className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] text-zinc-400 transition-colors hover:bg-white/[0.06] disabled:opacity-40"
                     >
                       Send test
                     </button>
