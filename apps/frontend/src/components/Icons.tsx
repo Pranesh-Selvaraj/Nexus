@@ -63,6 +63,13 @@ export const IconChevronDown = ({ className }: { className?: string }) => (
   </Svg>
 );
 
+export const IconCalendar = ({ className }: { className?: string }) => (
+  <Svg className={className}>
+    <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
+    <path d="M3.5 10h17M8 3v4M16 3v4" />
+  </Svg>
+);
+
 export const IconNotes = ({ className }: { className?: string }) => (
   <Svg className={className}>
     <path d="M5 4.5h9.5L19 9v10.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1Z" />

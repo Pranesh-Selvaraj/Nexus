@@ -10,6 +10,7 @@ import { membersRouter } from '../modules/workspaces/members.router.js';
 import { notesRouter } from '../modules/study/notes.router.js';
 import { packRouter } from '../modules/pack/router.js';
 import { quizRouter } from '../modules/study/quiz.router.js';
+import { calendarRouter } from '../modules/study/calendar.router.js';
 import { settingsRouter } from '../modules/settings/router.js';
 import { shareRouter } from '../modules/workspaces/share.router.js';
 import { storageRouter } from '../modules/settings/storage.router.js';
@@ -52,6 +53,7 @@ export const appRouter = t.router({
   document: documentRouter,
   chat: chatRouter,
   study: studyRouter,
+  calendar: calendarRouter,
   quiz: quizRouter,
   artifacts: artifactsRouter,
   notes: notesRouter,

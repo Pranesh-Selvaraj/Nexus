@@ -7,6 +7,7 @@ import { PopoverMenu, type MenuItem } from '../../components/PopoverMenu';
 import { IconPanelLeft } from '../../components/Icons';
 import {
   IconChevronUpDown,
+  IconCalendar,
   IconHome,
   IconNotes,
   IconLanguage,
@@ -20,7 +21,8 @@ import { useTranslation } from '../../i18n';
 import { useSidebarCollapsed } from './useSidebarCollapsed';
 import { TopicTree } from './TopicTree';
 
-export type PortalPage = 'home' | 'topics' | 'notes' | 'topic' | 'settings';
+export type PortalPage =
+  'home' | 'topics' | 'notes' | 'calendar' | 'topic' | 'settings';
 
 interface Props {
   appName: string;
@@ -201,6 +203,19 @@ export function Sidebar({
         >
           <IconNotes />
           {!collapsed && t('nav.notes')}
+        </button>
+        <button
+          className={
+            collapsed
+              ? navItemCompact(page === 'calendar')
+              : navItem(page === 'calendar')
+          }
+          onClick={() => onNavigate('calendar')}
+          aria-label={t('nav.calendar')}
+          title={collapsed ? t('nav.calendar') : undefined}
+        >
+          <IconCalendar />
+          {!collapsed && t('nav.calendar')}
         </button>
       </nav>
 

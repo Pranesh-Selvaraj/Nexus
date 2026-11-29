@@ -1,11 +1,15 @@
+import { useMemo } from 'react';
+
 import { useTranslation } from '../../i18n';
 import { trpc } from '../../platform/trpc';
+import { toIsoDate, upcomingDays } from '../study/calendar-grid';
 
 interface Props {
   onOpenTopic: (topicId: string) => void;
   onStartReview: (topicId: string) => void;
   onOpenTopics: () => void;
   onCreateTopic: () => void;
+  onOpenCalendar: () => void;
 }
 
 function relativeTime(iso: string | null): string {
@@ -28,10 +32,35 @@ export function HomePage({
   onStartReview,
   onOpenTopics,
   onCreateTopic,
+  onOpenCalendar,
 }: Props) {
   const { t } = useTranslation();
   const overview = trpc.dashboard.overview.useQuery(undefined);
   const data = overview.data;
+
+  // Next seven days of due cards (issue #138): "due now" is one number, this
+  // shows whether tomorrow is worse.
+  const today = useMemo(() => new Date(), []);
+  const weekDays = useMemo(() => upcomingDays(today, 7), [today]);
+  const timeZone = useMemo(() => {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone;
+    } catch {
+      return 'UTC';
+    }
+  }, []);
+  const week = trpc.calendar.month.useQuery({
+    from: weekDays[0] ?? toIsoDate(today),
+    to: weekDays[6] ?? toIsoDate(today),
+    timeZone,
+  });
+  const weekDaysData = week.data?.days ?? [];
+  const locale =
+    typeof navigator === 'undefined' ? 'en' : navigator.language || 'en';
+  const weekdayShort = (date: string) =>
+    new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(
+      new Date(`${date}T00:00:00`),
+    );
 
   const stats = [
     [
@@ -121,6 +150,46 @@ export function HomePage({
             >
               {t('home.createTopic')}
             </button>
+          </section>
+        )}
+
+        {week.data && (
+          <section className="mt-8">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-400">
+              {t('home.weekTitle')}
+            </h2>
+            <div className="mt-3 grid grid-cols-7 gap-1.5">
+              {weekDays.map((date) => {
+                const day = weekDaysData.find((entry) => entry.date === date);
+                const isToday = date === toIsoDate(new Date());
+                return (
+                  <button
+                    key={date}
+                    onClick={onOpenCalendar}
+                    aria-label={`${date}: ${day?.due ?? 0} ${t('calendar.legendDue')}`}
+                    className={`rounded-xl border p-2 text-start transition-colors ${
+                      isToday
+                        ? 'border-nexus-600/50 bg-nexus-600/10'
+                        : 'border-zinc-800 bg-zinc-900/40 hover:border-zinc-700'
+                    }`}
+                  >
+                    <span className="block text-[10px] uppercase tracking-wide text-zinc-500">
+                      {weekdayShort(date)}
+                    </span>
+                    <span
+                      className={`mt-0.5 block text-sm font-semibold tabular-nums ${
+                        isToday ? 'text-nexus-200' : 'text-zinc-200'
+                      }`}
+                    >
+                      {Number(date.slice(8, 10))}
+                    </span>
+                    <span className="mt-0.5 block text-[10px] tabular-nums text-amber-300/90">
+                      {(day?.due ?? 0) > 0 ? `${day?.due} due` : '—'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </section>
         )}
 

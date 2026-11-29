@@ -31,6 +31,12 @@ const TopicPage = lazy(() =>
     default: m.TopicPage,
   })),
 );
+const CalendarPage = lazy(() =>
+  import('../features/study/CalendarPage').then((m) => ({
+    default: m.CalendarPage,
+  })),
+);
+
 const NotesPage = lazy(() =>
   import('../features/notes/NotesPage').then((m) => ({
     default: m.NotesPage,
@@ -229,11 +235,13 @@ export default function App() {
             ? { name: 'topics' }
             : next === 'notes'
               ? { name: 'notes' }
-              : next === 'settings'
-                ? { name: 'settings' }
-                : route.name === 'topic'
-                  ? route
-                  : { name: 'topics' },
+              : next === 'calendar'
+                ? { name: 'calendar' }
+                : next === 'settings'
+                  ? { name: 'settings' }
+                  : route.name === 'topic'
+                    ? route
+                    : { name: 'topics' },
       );
       setSidebarOpen(false);
     },
@@ -310,6 +318,7 @@ export default function App() {
                 setTopicsAutoCreate(true);
                 navigate({ name: 'topics' });
               }}
+              onOpenCalendar={() => navigate({ name: 'calendar' })}
             />
           )}
           {route.name === 'topics' && (
@@ -356,6 +365,18 @@ export default function App() {
               />
             ))}
           {route.name === 'notes' && <NotesPage />}
+          {route.name === 'calendar' && (
+            <CalendarPage
+              onOpenReview={(id) =>
+                navigate({
+                  name: 'topic',
+                  id,
+                  tab: 'practice',
+                  studyTab: 'review',
+                })
+              }
+            />
+          )}
           {route.name === 'settings' && (
             <SettingsPanel onBack={() => navigate({ name: 'home' })} />
           )}
