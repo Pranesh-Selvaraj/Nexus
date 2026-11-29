@@ -26,6 +26,16 @@ export const chatStreamInputSchema = z.object({
   imageDocumentIds: z.array(z.string().uuid()).max(4).optional(),
   /** Instruction preset used when images are attached. */
   visionMode: z.enum(['general', 'art', 'diagram', 'equation']).optional(),
+  /**
+   * Temporary conversations never touch the database: no conversation row, no
+   * message rows, no title. The client then owns the history it sends, which is
+   * why `history` is honoured for this mode only — and bounded exactly as here.
+   */
+  temporary: z.boolean().optional(),
+  /** Model override for this turn; falls back to the conversation, then settings. */
+  model: z.string().min(1).max(120).optional(),
+  /** Reasoning effort, only sent when the provider declares support. */
+  reasoningEffort: z.string().min(1).max(24).optional(),
 });
 export type ChatStreamInput = z.infer<typeof chatStreamInputSchema>;
 
@@ -38,6 +48,9 @@ export const conversationDTOSchema = z.object({
   workspaceId: z.string().uuid(),
   title: z.string(),
   messageCount: z.number().int().nonnegative(),
+  /** Per-conversation overrides; null means "follow the instance setting". */
+  model: z.string().nullable().optional(),
+  reasoningEffort: z.string().nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -67,3 +80,41 @@ export const sourceSchema = z.object({
   cited: z.boolean().optional(),
 });
 export type Source = z.infer<typeof sourceSchema>;
+
+/**
+ * What a model can do, as far as its provider is willing to say. `source`
+ * records where the knowledge came from, because "no reasoning control" has
+ * three very different causes: the model has none, the provider stayed silent,
+ * or we only have a curated guess.
+ */
+export const modelCapabilitySchema = z.object({
+  id: z.string(),
+  label: z.string().optional(),
+  contextWindow: z.number().int().positive().optional(),
+  reasoning: z
+    .object({
+      /** Provider parameter name the effort maps onto. */
+      parameter: z.enum(['reasoning_effort', 'reasoning']),
+      values: z.array(z.string()).min(1),
+      default: z.string().optional(),
+    })
+    .optional(),
+});
+export type ModelCapability = z.infer<typeof modelCapabilitySchema>;
+
+export const modelOptionsSchema = z.object({
+  models: z.array(modelCapabilitySchema),
+  /** Where the capability data came from. */
+  source: z.enum(['provider', 'curated', 'unknown']),
+});
+export type ModelOptions = z.infer<typeof modelOptionsSchema>;
+
+/** Per-conversation overrides (nullable: clearing falls back to settings). */
+export const conversationSettingsInputSchema = z.object({
+  conversationId: z.string().uuid(),
+  model: z.string().min(1).max(120).nullable().optional(),
+  reasoningEffort: z.string().min(1).max(24).nullable().optional(),
+});
+export type ConversationSettingsInput = z.infer<
+  typeof conversationSettingsInputSchema
+>;

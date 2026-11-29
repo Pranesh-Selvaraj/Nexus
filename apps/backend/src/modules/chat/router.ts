@@ -16,6 +16,7 @@ import {
   chatFeedbackInputSchema,
   chatStreamInputSchema,
   conversationIdSchema,
+  conversationSettingsInputSchema,
   workspaceIdSchema,
 } from '@nexus/contracts';
 
@@ -30,6 +31,7 @@ import {
 } from '../../platform/db/schema/index.js';
 import { protectedProcedure, t } from '../../platform/auth/context.js';
 import { generateConversationTitle, streamAnswer } from './llm.service.js';
+import { discoverModelOptions, reasoningEffortFor } from './models.service.js';
 import type { ChatHistoryItem } from './llm.service.js';
 import { PERSONAS } from './personas.js';
 import { retrieveForChat, validateCitations } from '../retrieval/service.js';
@@ -48,6 +50,8 @@ function toConversationDTO(row: {
   id: string;
   workspaceId: string;
   title: string;
+  model: string | null;
+  reasoningEffort: string | null;
   createdAt: Date;
   updatedAt: Date;
   message_count: number;
@@ -57,6 +61,8 @@ function toConversationDTO(row: {
     workspaceId: row.workspaceId,
     title: row.title,
     messageCount: Number(row.message_count),
+    model: row.model ?? null,
+    reasoningEffort: row.reasoningEffort ?? null,
     createdAt: new Date(row.createdAt).toISOString(),
     updatedAt: new Date(row.updatedAt).toISOString(),
   };
@@ -213,6 +219,8 @@ export const chatRouter = t.router({
           id: conversations.id,
           workspaceId: conversations.workspaceId,
           title: conversations.title,
+          model: conversations.model,
+          reasoningEffort: conversations.reasoningEffort,
           createdAt: conversations.createdAt,
           updatedAt: conversations.updatedAt,
           message_count: sql<number>`(
@@ -239,6 +247,8 @@ export const chatRouter = t.router({
           id: conversations.id,
           workspaceId: conversations.workspaceId,
           title: conversations.title,
+          model: conversations.model,
+          reasoningEffort: conversations.reasoningEffort,
           createdAt: conversations.createdAt,
           updatedAt: conversations.updatedAt,
           message_count: sql<number>`(
@@ -354,6 +364,43 @@ export const chatRouter = t.router({
    *   { type: 'done', sources }     -> completion (final citations)
    *   { type: 'error', message }    -> terminal failure
    */
+  /** Models the provider offers, with whatever capabilities it declares. */
+  modelOptions: protectedProcedure.query(async () => discoverModelOptions()),
+
+  /**
+   * Per-conversation model and reasoning effort (issue #135). `null` clears the
+   * override so the conversation follows the instance setting again.
+   */
+  conversationSettings: protectedProcedure
+    .input(conversationSettingsInputSchema)
+    .mutation(async ({ ctx, input }) => {
+      await assertConversationOwnership(
+        ctx.user.id,
+        input.conversationId,
+        'editor',
+      );
+      const patch: {
+        model?: string | null;
+        reasoningEffort?: string | null;
+      } = {};
+      if (input.model !== undefined) patch.model = input.model;
+      if (input.reasoningEffort !== undefined) {
+        patch.reasoningEffort = input.reasoningEffort;
+      }
+      const [updated] = await db
+        .update(conversations)
+        .set(patch)
+        .where(eq(conversations.id, input.conversationId))
+        .returning({
+          model: conversations.model,
+          reasoningEffort: conversations.reasoningEffort,
+        });
+      return {
+        model: updated?.model ?? null,
+        reasoningEffort: updated?.reasoningEffort ?? null,
+      };
+    }),
+
   stream: protectedProcedure
     .input(chatStreamInputSchema)
     .subscription(({ ctx, input }) =>
@@ -361,6 +408,11 @@ export const chatRouter = t.router({
         let cancelled = false;
 
         const run = async (): Promise<void> => {
+          // Temporary conversations are the one place where the client's turns
+          // are trusted: nothing is persisted, so the request itself is the
+          // only history there is. It is still bounded by the contract (20 turns
+          // × 8000 chars) and never used for a persisted conversation.
+          const temporary = input.temporary === true;
           let conversation = input.conversationId ?? null;
           const isNewConversation = conversation === null;
           try {
@@ -412,8 +464,21 @@ export const chatRouter = t.router({
               }
             }
 
-            // Start (or reuse) a conversation.
-            if (!conversation) {
+            // Start (or reuse) a conversation. Temporary chats persist nothing
+            // at all: `conversation` stays null and every write below is gated.
+            if (!conversation && !temporary) {
+              // A model chosen before the first message becomes the
+              // conversation's own setting: the request is the only place the
+              // choice exists at this point, and reloading the conversation must
+              // bring it back. The effort is stored only when the provider
+              // accepts it, so the row never holds a value we would not send.
+              const requestedModel = input.model?.trim() || null;
+              const requestedEffort = input.reasoningEffort
+                ? await reasoningEffortFor(
+                    requestedModel ?? (await getSetting('openai.model')),
+                    input.reasoningEffort,
+                  )
+                : undefined;
               const [created] = await db
                 .insert(conversations)
                 .values({
@@ -422,11 +487,13 @@ export const chatRouter = t.router({
                     input.message.trim().length > 48
                       ? `${input.message.trim().slice(0, 48)}…`
                       : input.message.trim(),
+                  model: requestedModel,
+                  reasoningEffort: requestedEffort?.value ?? null,
                 })
                 .returning();
               conversation = created?.id ?? null;
             }
-            if (!conversation) {
+            if (!conversation && !temporary) {
               throw new TRPCError({
                 code: 'INTERNAL_SERVER_ERROR',
                 message: 'Failed to create conversation',
@@ -440,7 +507,10 @@ export const chatRouter = t.router({
             let query = input.message;
             let currentUserMessageId: string | undefined;
             let regenerateImageIds: string[] = [];
-            if (input.regenerate && !isNewConversation) {
+            if (temporary) {
+              // Nothing to store and nothing to replace: the turn is answered
+              // straight from the client-supplied history.
+            } else if (input.regenerate && conversation) {
               const [lastUser] = await db
                 .select({
                   id: messages.id,
@@ -481,7 +551,7 @@ export const chatRouter = t.router({
               if (trailing) {
                 await db.delete(messages).where(eq(messages.id, trailing.id));
               }
-            } else {
+            } else if (conversation) {
               const [inserted] = await db
                 .insert(messages)
                 .values({
@@ -497,19 +567,25 @@ export const chatRouter = t.router({
               currentUserMessageId = inserted?.id;
             }
             if (cancelled) return;
-            emit.next({ type: 'conversation', conversationId: conversation });
+            // A temporary chat has no id: the client keeps the transcript.
+            emit.next({
+              type: 'conversation',
+              conversationId: conversation ?? '',
+            });
 
             // Title the conversation in the background - only once, when the
             // conversation is created. Regenerating titles on every message
             // burned an extra LLM call per turn and renamed conversations to
             // match their latest question. Failures keep the fallback title.
-            if (isNewConversation) {
+            if (isNewConversation && conversation) {
               const firstMessage = input.message;
+              const titleModel = input.model?.trim() || null;
               void (async () => {
                 try {
                   const title = await generateConversationTitle(
                     firstMessage,
-                    conversation,
+                    conversation ?? undefined,
+                    titleModel,
                   );
                   await db
                     .update(conversations)
@@ -523,10 +599,42 @@ export const chatRouter = t.router({
 
             // Build history from the persisted conversation (never from
             // client-supplied turns): errors are excluded, as is the message
-            // currently being answered.
-            const history = await loadConversationHistory(
-              conversation,
-              currentUserMessageId,
+            // currently being answered. A temporary chat has no persisted
+            // conversation, so its own bounded turns are the history.
+            const history: ChatHistoryItem[] = temporary
+              ? input.history.slice(-10).map((turn) => ({
+                  role: turn.role,
+                  content: turn.content,
+                }))
+              : await loadConversationHistory(
+                  conversation as string,
+                  currentUserMessageId,
+                );
+
+            // Model and reasoning effort: request → conversation → setting.
+            // A temporary chat has no conversation to read, so it uses the
+            // request (or the default) and forgets it afterwards.
+            const conversationDefaults = conversation
+              ? (
+                  await db
+                    .select({
+                      model: conversations.model,
+                      reasoningEffort: conversations.reasoningEffort,
+                    })
+                    .from(conversations)
+                    .where(eq(conversations.id, conversation))
+                    .limit(1)
+                )[0]
+              : undefined;
+            const model =
+              input.model?.trim() ||
+              conversationDefaults?.model?.trim() ||
+              undefined;
+            const effort = await reasoningEffortFor(
+              model ?? (await getSetting('openai.model')),
+              input.reasoningEffort ??
+                conversationDefaults?.reasoningEffort ??
+                undefined,
             );
 
             // A regenerate request carries no image ids; reuse the ones the
@@ -542,7 +650,7 @@ export const chatRouter = t.router({
               workspaceId: input.workspaceId,
               query,
               history,
-              sessionId: conversation,
+              ...(conversation ? { sessionId: conversation } : {}),
               attachedDocumentIds: turnImages.map((image) => image.documentId),
             });
             const sources = retrieval.sources;
@@ -558,6 +666,8 @@ export const chatRouter = t.router({
               {
                 query,
                 history,
+                ...(model ? { model } : {}),
+                ...(effort ? { reasoning: effort } : {}),
                 sources,
                 persona: input.persona,
                 images: turnImages.map((image) => ({
@@ -566,7 +676,7 @@ export const chatRouter = t.router({
                 })),
                 visionMode: input.visionMode,
               },
-              conversation,
+              conversation ?? undefined,
             );
 
             let answer = '';
@@ -613,18 +723,24 @@ export const chatRouter = t.router({
               ...source,
               cited: cited.has(index + 1),
             }));
-            const messageId = await persistAssistantMessage(
-              conversation,
-              answer,
-              citedSources,
-              usage,
-              'answer',
-              retrieval.debug,
-            );
-            if (!messageId) {
+            const messageId = conversation
+              ? await persistAssistantMessage(
+                  conversation,
+                  answer,
+                  citedSources,
+                  usage,
+                  'answer',
+                  retrieval.debug,
+                )
+              : null;
+            if (!messageId && conversation) {
               throw new Error('Failed to persist the assistant message');
             }
-            emit.next({ type: 'done', sources: citedSources, messageId });
+            emit.next({
+              type: 'done',
+              sources: citedSources,
+              ...(messageId ? { messageId } : {}),
+            });
           } catch (error) {
             if (cancelled) return;
             // Provider errors can embed whole HTML pages (wrong base URL,

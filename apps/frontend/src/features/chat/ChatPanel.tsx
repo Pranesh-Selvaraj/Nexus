@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 
 import {
@@ -15,7 +15,17 @@ import { trpc } from '../../platform/trpc';
 import { ReadAloudPlayer } from '../voice/ReadAloudPlayer';
 import { MicControl } from '../voice/MicControl';
 
-import { PlusIcon, SendIcon, StopIcon, TrashIcon, ImageIcon } from './icons';
+import {
+  IconCheck,
+  IconChevronDown,
+  IconCpu,
+  IconEyeOff,
+  ImageIcon,
+  PlusIcon,
+  SendIcon,
+  StopIcon,
+  TrashIcon,
+} from './icons';
 import { RetrievalInspector } from './RetrievalInspector';
 import { SourcesPanel } from './SourcesPanel';
 import { formatRelative, toLocalMessage } from './utils';
@@ -45,6 +55,18 @@ export function ChatPanel({
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [pending, setPending] = useState<PendingQuestion | null>(null);
+  // Temporary chat (issue #134): nothing is stored, so the mode is a property of
+  // the composer until it is switched off.
+  const [temporary, setTemporary] = useState(false);
+  // Per-conversation model overrides (issue #135). Empty means "follow the
+  // instance default", which is what the server does when the field is absent.
+  const [model, setModel] = useState('');
+  const [reasoningEffort, setReasoningEffort] = useState('');
+  const [modelPickerOpen, setModelPickerOpen] = useState(false);
+  const modelOptions = trpc.chat.modelOptions.useQuery(undefined, {
+    staleTime: 60_000,
+  });
+  const saveConversationSettings = trpc.chat.conversationSettings.useMutation();
   const [status, setStatus] = useState('');
 
   // Streaming accumulation lives in refs (written/read only inside the
@@ -126,6 +148,25 @@ export function ChatPanel({
     { conversationId: activeConversationId ?? '' },
     { enabled: activeConversationId !== null },
   );
+
+  // A saved conversation remembers its own model and effort; opening it must
+  // show them, and a new chat must start from the instance default again.
+  // Render-phase adjustment (the documented alternative to setState-in-effect):
+  // the key changes only when the selection or its saved overrides change.
+  const savedConversation = conversations.data?.find(
+    (conversation) => conversation.id === activeConversationId,
+  );
+  const selectionKey = [
+    activeConversationId ?? '',
+    savedConversation?.model ?? '',
+    savedConversation?.reasoningEffort ?? '',
+  ].join('|');
+  const [prevSelectionKey, setPrevSelectionKey] = useState(selectionKey);
+  if (prevSelectionKey !== selectionKey) {
+    setPrevSelectionKey(selectionKey);
+    setModel(savedConversation?.model ?? '');
+    setReasoningEffort(savedConversation?.reasoningEffort ?? '');
+  }
 
   // Hydrate the view from persisted history whenever a conversation is
   // (re)opened. Mid-stream refetches are ignored so they can't clobber
@@ -264,11 +305,41 @@ export function ChatPanel({
     }, TOKEN_FLUSH_MS);
   }
 
+  // Which model this turn will use, and what its provider says it supports.
+  // `undefined` capabilities mean "the provider told us nothing" — no effort
+  // control is offered, because sending the parameter would be a guess.
+  const selectedCapability = useMemo(() => {
+    const options = modelOptions.data?.models ?? [];
+    if (model) return options.find((option) => option.id === model);
+    return options[0];
+  }, [model, modelOptions.data]);
+  const effortValues = selectedCapability?.reasoning?.values ?? [];
+  const effectiveEffort =
+    reasoningEffort || selectedCapability?.reasoning?.default || '';
+
+  function chooseModel(nextModel: string, nextEffort?: string) {
+    setModel(nextModel);
+    setReasoningEffort(nextEffort ?? '');
+    setModelPickerOpen(false);
+    // An existing conversation remembers the choice; a new or temporary one
+    // carries it in the next request.
+    if (activeConversationId && !temporary) {
+      saveConversationSettings.mutate({
+        conversationId: activeConversationId,
+        model: nextModel || null,
+        reasoningEffort: nextEffort ?? null,
+      });
+    }
+  }
+
   const subInput: PendingQuestion | undefined = pending ?? {
     workspaceId,
     message: '',
     history: [],
     persona: persona ?? undefined,
+    temporary: temporary || undefined,
+    model: model || undefined,
+    reasoningEffort: reasoningEffort || undefined,
   };
 
   trpc.chat.stream.useSubscription(subInput, {
@@ -276,9 +347,13 @@ export function ChatPanel({
     onData: (event) => {
       switch (event.type) {
         case 'conversation':
-          streamStartedFor.current = event.conversationId;
-          setActiveConversationId(event.conversationId);
-          void conversations.refetch();
+          // A temporary chat emits an empty id: nothing was stored, so the
+          // transcript stays in memory and History is left alone.
+          if (event.conversationId) {
+            streamStartedFor.current = event.conversationId;
+            setActiveConversationId(event.conversationId);
+            if (!temporary) void conversations.refetch();
+          }
           break;
         case 'sources':
           streamSources.current = event.sources;
@@ -310,7 +385,8 @@ export function ChatPanel({
                 m.id === id && m.role === 'assistant'
                   ? {
                       ...m,
-                      id: event.messageId,
+                      // A temporary chat stored nothing: keep the optimistic id.
+                      id: event.messageId ?? m.id,
                       content,
                       sources,
                       retrieval,
@@ -398,6 +474,9 @@ export function ChatPanel({
       imageDocumentIds:
         imageDocumentIds.length > 0 ? imageDocumentIds : undefined,
       visionMode: imageDocumentIds.length > 0 ? visionMode : undefined,
+      temporary: temporary || undefined,
+      model: model || undefined,
+      reasoningEffort: reasoningEffort || undefined,
     });
     setInput('');
     setAttachedImages([]);
@@ -1062,66 +1141,188 @@ export function ChatPanel({
                   </div>
                 </div>
               )}
-              <div className="flex items-end gap-2 rounded-xl border border-zinc-700 bg-zinc-900 p-2 focus-within:border-nexus-500">
-                <textarea
-                  ref={composerRef}
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  rows={2}
-                  aria-label="Message"
-                  // `dir="auto"` keeps an English placeholder (and an English
-                  // question) left-to-right inside an RTL interface.
-                  dir="auto"
-                  placeholder={`Ask about the documents in "${workspaceName}"...`}
-                  className="max-h-40 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-zinc-600"
-                />
-                {visionReady && (
+              <div className="relative rounded-xl border border-zinc-800 bg-zinc-900/60 p-2 focus-within:border-nexus-500">
+                {modelPickerOpen && (
+                  <div
+                    role="listbox"
+                    aria-label="Model"
+                    className="absolute bottom-[calc(100%+6px)] start-0 z-30 max-h-72 w-80 overflow-y-auto rounded-xl border border-white/10 bg-[#141416] p-1 shadow-2xl shadow-black/60"
+                  >
+                    <button
+                      role="option"
+                      aria-selected={model === ''}
+                      onClick={() => chooseModel('')}
+                      className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-start text-[12px] text-zinc-300 hover:bg-white/[0.06]"
+                    >
+                      <span>Instance default</span>
+                      {model === '' && (
+                        <IconCheck className="h-3.5 w-3.5 text-nexus-300" />
+                      )}
+                    </button>
+                    {(modelOptions.data?.models ?? []).map((option) => (
+                      <button
+                        key={option.id}
+                        role="option"
+                        aria-selected={model === option.id}
+                        onClick={() =>
+                          chooseModel(
+                            option.id,
+                            option.reasoning?.default ?? '',
+                          )
+                        }
+                        className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-start text-[12px] text-zinc-300 hover:bg-white/[0.06]"
+                      >
+                        <span className="min-w-0 truncate font-mono">
+                          {option.label ?? option.id}
+                        </span>
+                        <span className="flex shrink-0 items-center gap-1 text-[9px] uppercase tracking-wide text-zinc-500">
+                          {option.reasoning && (
+                            <span className="text-nexus-300">reasoning</span>
+                          )}
+                          {option.contextWindow && (
+                            <span>
+                              {Math.round(option.contextWindow / 1000)}k
+                            </span>
+                          )}
+                        </span>
+                      </button>
+                    ))}
+                    {modelOptions.data?.models.length === 0 && (
+                      <p className="px-2.5 py-2 text-[11px] text-zinc-500">
+                        This endpoint did not list its models. The instance
+                        default stays in use.
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-1.5 px-1 pb-1.5">
                   <button
-                    onClick={() => setImagePickerOpen((open) => !open)}
-                    disabled={streaming}
-                    aria-label="Attach an image"
-                    aria-expanded={imagePickerOpen}
-                    title="Attach an image from this workspace"
-                    className={`rounded-lg border p-2 transition-colors disabled:opacity-40 ${
-                      attachedImages.length > 0
-                        ? 'border-nexus-500 bg-nexus-600/20 text-nexus-200'
-                        : 'border-zinc-600 text-zinc-300 hover:bg-zinc-800'
+                    type="button"
+                    onClick={() => {
+                      setTemporary((on) => !on);
+                      if (!temporary) setActiveConversationId(null);
+                    }}
+                    aria-pressed={temporary}
+                    title="Temporary chat: nothing is saved"
+                    className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] transition-colors ${
+                      temporary
+                        ? 'border-amber-700/60 bg-amber-950/40 text-amber-300'
+                        : 'border-zinc-800 text-zinc-400 hover:bg-white/[0.05]'
                     }`}
                   >
-                    <ImageIcon className="h-4 w-4" />
+                    <IconEyeOff className="h-3.5 w-3.5" />
+                    {temporary ? 'Temporary' : 'Temporary off'}
                   </button>
-                )}
-                <MicControl
-                  workspaceId={workspaceId}
-                  config={voiceConfig.data}
-                  disabled={streaming}
-                  onTranscript={(text) => {
-                    setInput(text);
-                    composerRef.current?.focus();
-                    if (voiceConfig.data?.autoSend) handleSend(text);
-                  }}
-                />
-                {streaming ? (
-                  <button
-                    onClick={stopGeneration}
-                    aria-label="Stop generating"
-                    title="Stop generating"
-                    className="rounded-lg border border-zinc-600 p-2 text-zinc-300 transition-colors hover:bg-zinc-800"
-                  >
-                    <StopIcon className="h-4 w-4" />
-                  </button>
-                ) : (
-                  <button
-                    onClick={() => handleSend()}
-                    disabled={!input.trim()}
-                    aria-label="Send message"
-                    title="Send"
-                    className="rounded-lg bg-nexus-600 p-2 text-white transition-colors hover:bg-nexus-500 disabled:opacity-40"
-                  >
-                    <SendIcon className="h-4 w-4" />
-                  </button>
-                )}
+
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => setModelPickerOpen((open) => !open)}
+                      aria-label="Model"
+                      aria-haspopup="listbox"
+                      aria-expanded={modelPickerOpen}
+                      className="flex max-w-[16rem] items-center gap-1.5 rounded-lg border border-zinc-800 px-2 py-1 text-[11px] text-zinc-300 transition-colors hover:bg-white/[0.05]"
+                    >
+                      <IconCpu className="h-3.5 w-3.5 text-zinc-500" />
+                      <span className="truncate font-mono">
+                        {model || selectedCapability?.id || 'default model'}
+                      </span>
+                      <IconChevronDown className="h-3 w-3 text-zinc-500" />
+                    </button>
+                  </div>
+
+                  {effortValues.length > 0 && (
+                    <div
+                      role="group"
+                      aria-label="Reasoning effort"
+                      className="flex items-center gap-0.5 rounded-lg border border-zinc-800 p-0.5"
+                    >
+                      {effortValues.map((value) => (
+                        <button
+                          key={value}
+                          type="button"
+                          onClick={() => chooseModel(model, value)}
+                          aria-pressed={effectiveEffort === value}
+                          className={`rounded-md px-1.5 py-0.5 text-[10px] transition-colors ${
+                            effectiveEffort === value
+                              ? 'bg-white/[0.09] text-zinc-100'
+                              : 'text-zinc-500 hover:text-zinc-300'
+                          }`}
+                        >
+                          {value}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {temporary && (
+                    <span className="ms-auto text-[10px] text-amber-400/80">
+                      Not saved — closing this page discards it
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-end gap-2 rounded-lg border border-zinc-800 bg-zinc-900 p-1.5">
+                  <textarea
+                    ref={composerRef}
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                    rows={2}
+                    aria-label="Message"
+                    // `dir="auto"` keeps an English placeholder (and an English
+                    // question) left-to-right inside an RTL interface.
+                    dir="auto"
+                    placeholder={`Ask about the documents in "${workspaceName}"...`}
+                    className="max-h-40 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-zinc-600"
+                  />
+                  {visionReady && (
+                    <button
+                      onClick={() => setImagePickerOpen((open) => !open)}
+                      disabled={streaming}
+                      aria-label="Attach an image"
+                      aria-expanded={imagePickerOpen}
+                      title="Attach an image from this workspace"
+                      className={`rounded-lg border p-2 transition-colors disabled:opacity-40 ${
+                        attachedImages.length > 0
+                          ? 'border-nexus-500 bg-nexus-600/20 text-nexus-200'
+                          : 'border-zinc-600 text-zinc-300 hover:bg-zinc-800'
+                      }`}
+                    >
+                      <ImageIcon className="h-4 w-4" />
+                    </button>
+                  )}
+                  <MicControl
+                    workspaceId={workspaceId}
+                    config={voiceConfig.data}
+                    disabled={streaming}
+                    onTranscript={(text) => {
+                      setInput(text);
+                      composerRef.current?.focus();
+                      if (voiceConfig.data?.autoSend) handleSend(text);
+                    }}
+                  />
+                  {streaming ? (
+                    <button
+                      onClick={stopGeneration}
+                      aria-label="Stop generating"
+                      title="Stop generating"
+                      className="rounded-lg border border-zinc-600 p-2 text-zinc-300 transition-colors hover:bg-zinc-800"
+                    >
+                      <StopIcon className="h-4 w-4" />
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => handleSend()}
+                      disabled={!input.trim()}
+                      aria-label="Send message"
+                      title="Send"
+                      className="rounded-lg bg-nexus-600 p-2 text-white transition-colors hover:bg-nexus-500 disabled:opacity-40"
+                    >
+                      <SendIcon className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
               </div>
               <p className="mt-1.5 text-center text-[10px] text-zinc-600">
                 Enter to send · Shift+Enter for a new line
