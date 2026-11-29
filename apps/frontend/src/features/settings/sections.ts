@@ -22,6 +22,7 @@ export type SectionId =
   | 'access'
   | 'appearance'
   | 'branding'
+  | 'usage'
   | 'other';
 
 /**
@@ -113,6 +114,15 @@ export const SECTIONS: readonly SectionDef[] = [
     matches: ['language.'],
     searchTerms:
       'language learning target native level cefr vocabulary dictation translation',
+  },
+  {
+    id: 'usage',
+    navGroup: 'workspace',
+    scope: 'instance',
+    titleKey: 'settings.sections.usage.title',
+    descriptionKey: 'settings.sections.usage.description',
+    matches: ['usage.'],
+    searchTerms: 'usage tokens cost spend price budget answers',
   },
   {
     id: 'files',

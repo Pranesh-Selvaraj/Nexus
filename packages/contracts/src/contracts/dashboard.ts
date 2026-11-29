@@ -37,3 +37,45 @@ export const dashboardOverviewSchema = z.object({
   recentDocuments: z.array(dashboardRecentDocumentSchema),
 });
 export type DashboardOverview = z.infer<typeof dashboardOverviewSchema>;
+
+/**
+ * Token usage and estimated spend (issue #83). Cost is derived from prices the
+ * operator sets, never from a bundled table: an invented price per model would
+ * be a wrong number presented as a fact.
+ */
+export const usageRangeInputSchema = z.object({
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  timeZone: z.string().max(64).optional(),
+});
+export type UsageRangeInput = z.infer<typeof usageRangeInputSchema>;
+
+export const usageSummarySchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  timeZone: z.string(),
+  answers: z.number().int().nonnegative(),
+  promptTokens: z.number().int().nonnegative(),
+  completionTokens: z.number().int().nonnegative(),
+  totalTokens: z.number().int().nonnegative(),
+  /** Estimated spend, or null when no price is configured. */
+  costUsd: z.number().nonnegative().nullable(),
+  topics: z.array(
+    z.object({
+      workspaceId: z.string().uuid(),
+      workspaceName: z.string(),
+      answers: z.number().int().nonnegative(),
+      promptTokens: z.number().int().nonnegative(),
+      completionTokens: z.number().int().nonnegative(),
+      totalTokens: z.number().int().nonnegative(),
+    }),
+  ),
+  days: z.array(
+    z.object({
+      date: z.string(),
+      answers: z.number().int().nonnegative(),
+      totalTokens: z.number().int().nonnegative(),
+    }),
+  ),
+});
+export type UsageSummary = z.infer<typeof usageSummarySchema>;

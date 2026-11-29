@@ -42,7 +42,8 @@ export interface SettingDef {
     | 'ui'
     | 'voice'
     | 'vision'
-    | 'language';
+    | 'language'
+    | 'usage';
   min?: number;
   max?: number;
   step?: number;
@@ -349,6 +350,30 @@ export const SETTING_DEFS: SettingDef[] = [
     min: 0,
     max: 365,
     group: 'storage',
+  },
+  {
+    key: 'usage.pricePromptPer1k',
+    label: 'Prompt price (USD per 1k tokens)',
+    description:
+      'Used only to estimate spend on the usage dashboard. Leave 0 to show tokens without a cost — Nexus does not ship provider prices.',
+    type: 'number',
+    env: 'USAGE_PRICE_PROMPT_PER_1K',
+    default: 0,
+    min: 0,
+    max: 1000,
+    group: 'usage',
+  },
+  {
+    key: 'usage.priceCompletionPer1k',
+    label: 'Completion price (USD per 1k tokens)',
+    description:
+      'Used only to estimate spend on the usage dashboard. Leave 0 to show tokens without a cost.',
+    type: 'number',
+    env: 'USAGE_PRICE_COMPLETION_PER_1K',
+    default: 0,
+    min: 0,
+    max: 1000,
+    group: 'usage',
   },
   {
     key: 'auth.sessionTtlDays',

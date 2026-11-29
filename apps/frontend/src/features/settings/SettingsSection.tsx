@@ -177,6 +177,12 @@ const ICONS: Record<SectionId, ReactNode> = {
       <circle cx="15" cy="12" r="1.6" />
     </>
   ),
+  usage: (
+    <>
+      <path d="M4 19.5h16" />
+      <path d="M7 19.5V11M12 19.5V6M17 19.5v-5.5" />
+    </>
+  ),
   branding: (
     <>
       <path d="M12 3.5 20 8v8l-8 4.5L4 16V8z" />
