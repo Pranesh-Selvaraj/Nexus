@@ -1,0 +1,196 @@
+/**
+ * Settings information architecture.
+ *
+ * The page used to render one long column in the order the backend happened to
+ * declare its groups, with the four cards (API keys, webhooks, storage, queue)
+ * appended at the bottom. This module owns the grouping instead: every section
+ * is a question someone actually asks ("which model answers?", "how much is
+ * retrieved?"), and every setting key is claimed by exactly one section through
+ * an exact key or a prefix. A key nobody claims falls into a visible "Other"
+ * section rather than disappearing, so a new backend setting is never silently
+ * hidden — it shows up at the bottom until it is given a home.
+ */
+export type SectionId =
+  | 'models'
+  | 'retrieval'
+  | 'tutor'
+  | 'vision'
+  | 'voice'
+  | 'language'
+  | 'files'
+  | 'jobs'
+  | 'access'
+  | 'appearance'
+  | 'other';
+
+export interface SectionDef {
+  id: SectionId;
+  /** Catalogue keys (`settings.sections.<id>.title/description`). */
+  titleKey: string;
+  descriptionKey: string;
+  /**
+   * Owned keys: an entry ending in `.` is a prefix, everything else is an exact
+   * key. First section to match wins.
+   */
+  matches: readonly string[];
+  /** Extra words that make a card-only section findable from the search box. */
+  searchTerms: string;
+}
+
+export const SECTIONS: readonly SectionDef[] = [
+  {
+    id: 'models',
+    titleKey: 'settings.sections.models.title',
+    descriptionKey: 'settings.sections.models.description',
+    // Chat provider, embeddings provider and the optional helper models.
+    matches: ['openai.', 'embedding.', 'job.'],
+    searchTerms:
+      'model provider endpoint api key key base url temperature embedding dimensions chat preset ollama openai groq openrouter jina mistral lm studio opencode',
+  },
+  {
+    id: 'retrieval',
+    titleKey: 'settings.sections.retrieval.title',
+    descriptionKey: 'settings.sections.retrieval.description',
+    matches: ['rag.', 'retrieval.'],
+    searchTerms:
+      'retrieval search chunk overlap topk sources score rerank rewrite weights hybrid context tokens language',
+  },
+  {
+    id: 'tutor',
+    titleKey: 'settings.sections.tutor.title',
+    descriptionKey: 'settings.sections.tutor.description',
+    matches: ['chat.', 'prompt.'],
+    searchTerms: 'persona tutor system prompt answer style behaviour',
+  },
+  {
+    id: 'vision',
+    titleKey: 'settings.sections.vision.title',
+    descriptionKey: 'settings.sections.vision.description',
+    matches: ['vision.'],
+    searchTerms: 'image picture ocr scanned photo description model base url',
+  },
+  {
+    id: 'voice',
+    titleKey: 'settings.sections.voice.title',
+    descriptionKey: 'settings.sections.voice.description',
+    matches: ['voice.'],
+    searchTerms:
+      'speech transcription dictation tts stt voice audio microphone read aloud retention storage cap correction',
+  },
+  {
+    id: 'language',
+    titleKey: 'settings.sections.language.title',
+    descriptionKey: 'settings.sections.language.description',
+    matches: ['language.'],
+    searchTerms:
+      'language learning target native level cefr vocabulary dictation translation',
+  },
+  {
+    id: 'files',
+    titleKey: 'settings.sections.files.title',
+    descriptionKey: 'settings.sections.files.description',
+    matches: ['server.', 'storage.'],
+    searchTerms:
+      'upload size limit quota disk usage trash retention delete bytes storage',
+  },
+  {
+    id: 'jobs',
+    titleKey: 'settings.sections.jobs.title',
+    descriptionKey: 'settings.sections.jobs.description',
+    matches: [],
+    searchTerms:
+      'queue job indexing worker waiting active failed delayed retry drop embedding',
+  },
+  {
+    id: 'access',
+    titleKey: 'settings.sections.access.title',
+    descriptionKey: 'settings.sections.access.description',
+    matches: ['auth.'],
+    searchTerms:
+      'api key token session ttl login webhook signature integration access revoke',
+  },
+  {
+    id: 'appearance',
+    titleKey: 'settings.sections.appearance.title',
+    descriptionKey: 'settings.sections.appearance.description',
+    matches: ['ui.'],
+    searchTerms:
+      'appearance app name branding language interface direction theme',
+  },
+  {
+    id: 'other',
+    titleKey: 'settings.sections.other.title',
+    descriptionKey: 'settings.sections.other.description',
+    matches: [],
+    searchTerms: 'other unclassified',
+  },
+];
+
+const OTHER: SectionDef = SECTIONS[SECTIONS.length - 1]!;
+
+/** Which section owns a setting key. Unclaimed keys land in `other`. */
+export function sectionFor(key: string): SectionId {
+  for (const section of SECTIONS) {
+    for (const rule of section.matches) {
+      if (rule.endsWith('.')) {
+        if (key.startsWith(rule)) return section.id;
+      } else if (key === rule) {
+        return section.id;
+      }
+    }
+  }
+  return OTHER.id;
+}
+
+/** Case-insensitive "does any of these fields contain the query" test. */
+export function matchesQuery(
+  fields: readonly string[],
+  query: string,
+): boolean {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return true;
+  return fields.some((field) => field.toLowerCase().includes(needle));
+}
+
+export interface SearchableSetting {
+  key: string;
+  def: { label: string; description: string; group: string };
+}
+
+/**
+ * Section-level search. A section stays visible when one of its settings or one
+ * of its own search terms matches, so searching "queue" finds the background
+ * jobs section even though it holds no settings rows.
+ */
+export function sectionMatches(
+  section: SectionDef,
+  settings: readonly SearchableSetting[],
+  title: string,
+  description: string,
+  query: string,
+): boolean {
+  if (!query.trim()) return true;
+  if (matchesQuery([title, description, section.searchTerms], query)) {
+    return true;
+  }
+  return settings.some(
+    (setting) =>
+      sectionFor(setting.key) === section.id &&
+      matchesQuery(
+        [setting.def.label, setting.def.description, setting.key],
+        query,
+      ),
+  );
+}
+
+/** Group settings by section, preserving the section order above. */
+export function groupSettings<T extends SearchableSetting>(
+  settings: readonly T[],
+): Map<SectionId, T[]> {
+  const grouped = new Map<SectionId, T[]>();
+  for (const section of SECTIONS) grouped.set(section.id, []);
+  for (const setting of settings) {
+    grouped.get(sectionFor(setting.key))!.push(setting);
+  }
+  return grouped;
+}

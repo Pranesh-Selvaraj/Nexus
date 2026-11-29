@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { useAvailableLocales, useTranslation } from '../../i18n';
@@ -8,19 +8,25 @@ import { ApiKeysCard } from './ApiKeysCard';
 import { JobsCard } from './JobsCard';
 import { StorageCard } from './StorageCard';
 import { WebhooksCard } from './WebhooksCard';
+import { SettingsNav, SettingsTabs, type NavItem } from './SettingsNav';
+import { SettingsCard, SettingsSection } from './SettingsSection';
+import {
+  groupSettings,
+  SECTIONS,
+  sectionMatches,
+  type SectionId,
+} from './sections';
 
-const GROUPS: { id: string; label: string }[] = [
-  // Provider settings (chat + embeddings) render in the dedicated cards above.
-  { id: 'retrieval', label: 'Retrieval' },
-  { id: 'vision', label: 'Vision' },
-  { id: 'voice', label: 'Voice' },
-  { id: 'language', label: 'Language' },
-  { id: 'server', label: 'Server' },
-  { id: 'storage', label: 'Storage & trash' },
-  { id: 'auth', label: 'Authentication' },
-  { id: 'ui', label: 'Appearance' },
-];
-
+/**
+ * Settings, grouped by the decision they govern rather than by the module that
+ * happens to own the key. A left rail lists the categories and follows the
+ * scroll position; the search box filters sections, settings and card-level
+ * concepts ("queue", "webhook") at once.
+ *
+ * Saving stays explicit and batched: edits are drafts until "Save changes",
+ * because several settings are only valid together (chunk overlap < chunk
+ * size) and the server validates the batch.
+ */
 export function SettingsPanel() {
   const { t } = useTranslation();
   const packs = useAvailableLocales();
@@ -39,8 +45,20 @@ export function SettingsPanel() {
   const [secretMode, setSecretMode] = useState<Record<string, boolean>>({});
   const [saved, setSaved] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState<SectionId>('models');
+  const [resetArmed, setResetArmed] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   const data = useMemo(() => settings.data ?? [], [settings.data]);
+
+  // The save confirmation is a receipt, not a state: drop it after a moment so
+  // it does not look like the page is still busy.
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => setSaved(null), 6000);
+    return () => clearTimeout(timer);
+  }, [saved]);
 
   // Keep drafts in sync when the server data changes (render-phase
   // adjustment - the React-documented alternative to setState-in-effect).
@@ -98,6 +116,7 @@ export function SettingsPanel() {
   async function resetAll() {
     setError(null);
     setSaved(null);
+    setResetArmed(false);
     try {
       const values: Record<string, string> = {};
       for (const s of data) values[s.key] = '';
@@ -238,6 +257,125 @@ export function SettingsPanel() {
     );
   }
 
+  /**
+   * Render only the keys the server actually returned, in the order given, so a
+   * setting removed from the backend does not leave a hole.
+   */
+  function fields(keys: readonly string[]): ReactNode {
+    return (
+      <div className="divide-y divide-zinc-800/60">
+        {keys.map((key) => renderField(key))}
+      </div>
+    );
+  }
+
+  const grouped = useMemo(() => groupSettings(data), [data]);
+
+  /** Sections that render a card rather than only setting rows. */
+  const CARD_SECTIONS = useMemo(
+    () =>
+      new Set<SectionId>([
+        'jobs',
+        'access',
+        ...(packs.length > 0 ? (['appearance'] as SectionId[]) : []),
+      ]),
+    [packs.length],
+  );
+
+  const sections = useMemo(
+    () =>
+      SECTIONS.map((section) => ({
+        section,
+        title: t(section.titleKey),
+        description: t(section.descriptionKey),
+        settings: grouped.get(section.id) ?? [],
+      }))
+        // A section with neither rows nor a card has nothing to show (e.g.
+        // "Other" when every key is categorised).
+        .filter(
+          (entry) =>
+            entry.settings.length > 0 || CARD_SECTIONS.has(entry.section.id),
+        )
+        .filter((entry) =>
+          sectionMatches(
+            entry.section,
+            data,
+            entry.title,
+            entry.description,
+            query,
+          ),
+        ),
+    [CARD_SECTIONS, grouped, data, query, t],
+  );
+
+  const navItems: NavItem[] = sections.map((entry) => ({
+    id: entry.section.id,
+    title: entry.title,
+    count: entry.settings.length,
+  }));
+
+  // Scroll-spy: the highlighted category is the last section whose heading has
+  // passed the top of the scroll area.
+  const sectionIds = sections.map((entry) => entry.section.id).join(',');
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (!container) return;
+    let frame = 0;
+
+    const update = () => {
+      frame = 0;
+      const ids = sectionIds ? sectionIds.split(',') : [];
+      if (ids.length === 0) return;
+
+      // A section clicked in the rail lands at `scroll-mt-16` (64px), so the
+      // threshold sits just below that: otherwise the previous section keeps
+      // the highlight because the target heading never crosses it.
+      const box = container.getBoundingClientRect();
+      const threshold = box.top + 96;
+      let current = ids[0] as SectionId;
+      for (const id of ids) {
+        const el = container.querySelector<HTMLElement>(`#settings-${id}`);
+        if (el && el.getBoundingClientRect().top <= threshold) {
+          current = id as SectionId;
+        }
+      }
+
+      // Short last section: nothing crosses the threshold at the page bottom,
+      // so the highlight would stick to the previous one.
+      const atBottom =
+        container.scrollTop + container.clientHeight >=
+        container.scrollHeight - 4;
+      if (atBottom) current = ids[ids.length - 1] as SectionId;
+
+      setActive(current);
+    };
+
+    const onScroll = () => {
+      if (frame === 0) frame = requestAnimationFrame(update);
+    };
+
+    update();
+    container.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      container.removeEventListener('scroll', onScroll);
+      if (frame !== 0) cancelAnimationFrame(frame);
+    };
+  }, [sectionIds]);
+
+  function scrollToSection(id: SectionId) {
+    // Respect the reduced-motion preference: a long smooth scroll is a
+    // vestibular problem for some readers and makes screenshots racy.
+    const reduced =
+      typeof matchMedia === 'function' &&
+      matchMedia('(prefers-reduced-motion: reduce)').matches;
+    scrollRef.current
+      ?.querySelector<HTMLElement>(`#settings-${id}`)
+      ?.scrollIntoView({
+        behavior: reduced ? 'auto' : 'smooth',
+        block: 'start',
+      });
+  }
+
   const secretSetupMissing = data.some(
     (s) => s.def.type === 'secret' && !s.secretConfigured,
   );
@@ -248,202 +386,482 @@ export function SettingsPanel() {
   if (settings.isLoading) {
     return (
       <div className="flex flex-1 items-center justify-center text-sm text-zinc-500">
-        Loading settings...
+        {t('common.loading')}
       </div>
     );
   }
 
   return (
-    <div className="flex-1 overflow-y-auto">
-      <div className="mx-auto max-w-3xl px-8 py-8">
-        <div className="mb-6 flex items-start justify-between">
-          <div>
-            <h1 className="text-xl font-bold">Settings</h1>
-            <p className="mt-1 text-sm text-zinc-500">
-              Two independent providers: the text model answers your questions,
-              the embedding model turns documents into searchable vectors. Each
-              can point at a different OpenAI-compatible endpoint.
-            </p>
+    <div className="flex min-h-0 flex-1 overflow-hidden">
+      <aside className="hidden w-60 shrink-0 overflow-y-auto border-e border-zinc-800/80 bg-zinc-950/40 lg:block">
+        <div className="px-4 py-4">
+          <h1 className="text-sm font-semibold text-zinc-100">
+            {t('settings.title')}
+          </h1>
+          <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
+            {t('settings.subtitle')}
+          </p>
+        </div>
+        <SettingsNav
+          items={navItems}
+          active={active}
+          onSelect={scrollToSection}
+        />
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="z-20 border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur">
+          <div className="mx-auto flex w-full max-w-4xl flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center lg:px-8">
+            <div className="flex min-w-0 items-center gap-2 sm:flex-1">
+              <h1 className="shrink-0 text-sm font-semibold text-zinc-100 lg:hidden">
+                {t('settings.title')}
+              </h1>
+              <div className="relative min-w-0 flex-1 sm:max-w-xs">
+                <SearchIcon />
+                <input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder={t('settings.search')}
+                  aria-label={t('settings.search')}
+                  className="w-full rounded-lg border border-zinc-800 bg-zinc-900/70 py-1.5 pe-8 ps-8 text-[13px] text-zinc-200 outline-none transition-colors placeholder:text-zinc-600 focus:border-nexus-500"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => setQuery('')}
+                    aria-label={t('settings.searchClear')}
+                    className="absolute end-1 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-500 transition-colors hover:text-zinc-200"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="h-3.5 w-3.5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      aria-hidden
+                    >
+                      <path d="m6 6 12 12M18 6 6 18" />
+                    </svg>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 sm:ms-auto">
+              {dirtyCount > 0 && (
+                <span className="hidden text-[11px] text-amber-300 sm:inline">
+                  {t('settings.unsaved', { count: dirtyCount })}
+                </span>
+              )}
+              <button
+                onClick={() => void saveAll()}
+                disabled={saving || dirtyCount === 0}
+                className="rounded-lg bg-nexus-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-nexus-500 disabled:opacity-40"
+              >
+                {saving ? t('settings.saving') : t('settings.save')}
+              </button>
+              <button
+                onClick={() => {
+                  if (resetArmed) void resetAll();
+                  else setResetArmed(true);
+                }}
+                disabled={saving}
+                className={`rounded-lg border px-3 py-1.5 text-xs transition-colors disabled:opacity-40 ${
+                  resetArmed
+                    ? 'border-red-800 bg-red-950/40 text-red-300 hover:bg-red-950/60'
+                    : 'border-zinc-800 text-zinc-400 hover:bg-zinc-800'
+                }`}
+              >
+                {resetArmed ? t('settings.resetConfirm') : t('settings.reset')}
+              </button>
+            </div>
           </div>
-          {testOpenAI.isSuccess && (
-            <span
-              className={`rounded-lg px-3 py-1.5 text-xs ${
-                testOpenAI.data.ok
-                  ? 'bg-emerald-950/40 text-emerald-400'
-                  : 'bg-red-950/40 text-red-400'
-              }`}
-            >
-              {testOpenAI.data.message}
-            </span>
+          {(error || saved) && (
+            <div className="mx-auto w-full max-w-4xl px-4 pb-2 lg:px-8">
+              <p
+                role="status"
+                className={`rounded-lg px-3 py-1.5 text-[11px] ${
+                  error
+                    ? 'bg-red-950/40 text-red-300'
+                    : 'bg-emerald-950/40 text-emerald-300'
+                }`}
+              >
+                {error ?? saved}
+              </p>
+            </div>
           )}
+        </header>
+
+        <div className="border-b border-zinc-800/80 lg:hidden">
+          <div className="mx-auto w-full max-w-4xl">
+            <SettingsTabs
+              items={navItems}
+              active={active}
+              onSelect={scrollToSection}
+            />
+          </div>
         </div>
 
-        {secretSetupMissing && (
-          <div className="mb-6 rounded-xl border border-amber-800/60 bg-amber-950/30 px-4 py-3 text-xs leading-relaxed text-amber-300">
-            <strong>API keys can't be saved from this panel yet:</strong>{' '}
-            <code>SETTINGS_SECRET</code> is missing from your <code>.env</code>{' '}
-            file. Keys set as environment variables still work, but keys entered
-            here are encrypted with <code>SETTINGS_SECRET</code> (AES-256-GCM)
-            before storage — add a random string to <code>.env</code> (e.g.{' '}
-            <code>openssl rand -hex 32</code>) and restart the backend.
-          </div>
-        )}
-
-        {decryptionFailed.length > 0 && (
-          <div className="mb-6 rounded-xl border border-red-800/60 bg-red-950/30 px-4 py-3 text-xs leading-relaxed text-red-300">
-            <strong>Stored keys can't be decrypted.</strong> The values for{' '}
-            {decryptionFailed.map((s) => s.def.label).join(', ')} were encrypted
-            with a different <code>SETTINGS_SECRET</code> than the one currently
-            configured. Re-enter each key below (or restore the original secret)
-            — until then, requests fall back to the environment/default value.
-          </div>
-        )}
-
-        <ProviderPane
-          title="Text model — answers your questions"
-          description="Chat with your documents over WebSocket streams. Pick a preset for the endpoint (or type any OpenAI-compatible endpoint below) and choose the model."
-          presets={CHAT_PRESETS}
-          activeBaseUrl={liveValue('openai.baseUrl')}
-          onApplyPreset={(preset) => void applyPreset('openai.baseUrl', preset)}
-          pending={saving}
-        >
-          {renderField('openai.baseUrl')}
-          {renderField('openai.apiKey')}
-          {renderField('openai.model')}
-          <div className="border-t border-zinc-800/60 px-5 py-4">
-            <ModelPickerRow
-              label="Fetch models from this endpoint"
-              onFetch={() => listModels.mutate()}
-              pending={listModels.isPending}
-              result={listModels.data}
-              activeModel={liveValue('openai.model')}
-              onPick={(model) => void pickModel('openai.model', model)}
-            />
-          </div>
-          <div className="border-t border-zinc-800/60 px-5 py-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
-              Job models
-            </p>
-            <p className="mt-1 text-xs text-zinc-500">
-              Optional cheaper models for retrieval helper calls (query
-              rewriting and reranking). Leave empty to use the chat model.
-            </p>
-          </div>
-          {renderField('job.queryRewrite.model')}
-          {renderField('job.rerank.model')}
-          {renderField('openai.temperature')}
-        </ProviderPane>
-
-        <ProviderPane
-          title="Embeddings — makes your documents searchable"
-          description="Indexes documents and encodes each question so retrieval can find the right passages. Chat-only endpoints (OpenCode Zen/Go) don't serve embeddings — use OpenAI or a local server here."
-          presets={EMBEDDING_PRESETS}
-          activeBaseUrl={liveValue('openai.embeddingBaseUrl')}
-          onApplyPreset={(preset) =>
-            void applyPreset('openai.embeddingBaseUrl', preset)
-          }
-          pending={saving}
-        >
-          {renderField('openai.embeddingBaseUrl')}
-          {renderField('openai.embeddingApiKey')}
-          {renderField('openai.embeddingModel')}
-          <div className="border-t border-zinc-800/60 px-5 py-4">
-            <ModelPickerRow
-              label="Fetch models from this endpoint"
-              onFetch={() => listEmbeddingModels.mutate()}
-              pending={listEmbeddingModels.isPending}
-              result={listEmbeddingModels.data}
-              activeModel={liveValue('openai.embeddingModel')}
-              onPick={(model) => void pickModel('openai.embeddingModel', model)}
-            />
-          </div>
-          {renderField('embedding.dimensions')}
-        </ProviderPane>
-
-        <p dir="auto" className="mb-6 mt-2 text-[11px] text-zinc-600">
-          API keys are encrypted at rest (AES-256-GCM with SETTINGS_SECRET) and
-          never shown in full here — only a masked preview. Environment-provided
-          keys show an "env" badge.
-        </p>
-
-        {/* Interface language (issue #105): a per-device preference, stored in
-            the browser, so it is not part of the server settings list. The card
-            only renders when the instance actually has locale packs installed. */}
-        {packs.length > 0 && (
-          <section className="mb-6 rounded-2xl border border-zinc-800 bg-zinc-900/40">
-            <h2 className="border-b border-zinc-800 px-5 py-3 text-sm font-semibold">
-              {t('settings.languageCard')}
-            </h2>
-            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-              <p className="max-w-md text-[11px] leading-relaxed text-zinc-500">
-                {t('settings.languageCardHint')}
-              </p>
-              <LocaleToggle />
-            </div>
-          </section>
-        )}
-
-        {GROUPS.map((group) => {
-          const items = data.filter((s) => s.def.group === group.id);
-          if (items.length === 0) return null;
-          return (
-            <section
-              key={group.id}
-              className="mb-6 rounded-2xl border border-zinc-800 bg-zinc-900/40"
-            >
-              <h2 className="border-b border-zinc-800 px-5 py-3 text-sm font-semibold">
-                {group.label}
-              </h2>
-              <div className="divide-y divide-zinc-800/60">
-                {items.map((s) => renderField(s.key))}
+        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto max-w-4xl space-y-8 px-4 py-5 lg:px-8 lg:py-6">
+            {secretSetupMissing && (
+              <div className="rounded-xl border border-amber-800/60 bg-amber-950/30 px-4 py-3 text-xs leading-relaxed text-amber-300">
+                <strong>API keys can't be saved from this panel yet:</strong>{' '}
+                <code>SETTINGS_SECRET</code> is missing from your{' '}
+                <code>.env</code> file. Keys set as environment variables still
+                work, but keys entered here are encrypted with{' '}
+                <code>SETTINGS_SECRET</code> (AES-256-GCM) before storage — add
+                a random string to <code>.env</code> (e.g.{' '}
+                <code>openssl rand -hex 32</code>) and restart the backend.
               </div>
-            </section>
-          );
-        })}
+            )}
 
-        <ApiKeysCard />
-        <WebhooksCard />
-        <StorageCard />
-        <JobsCard />
+            {decryptionFailed.length > 0 && (
+              <div className="rounded-xl border border-red-800/60 bg-red-950/30 px-4 py-3 text-xs leading-relaxed text-red-300">
+                <strong>Stored keys can't be decrypted.</strong> The values for{' '}
+                {decryptionFailed.map((s) => s.def.label).join(', ')} were
+                encrypted with a different <code>SETTINGS_SECRET</code> than the
+                one currently configured. Re-enter each key (or restore the
+                original secret) — until then, requests fall back to the
+                environment/default value.
+              </div>
+            )}
 
-        {error && (
-          <p className="mb-4 rounded-lg bg-red-950/40 px-4 py-2 text-sm text-red-400">
-            {error}
-          </p>
-        )}
-        {saved && (
-          <p className="mb-4 rounded-lg bg-emerald-950/40 px-4 py-2 text-sm text-emerald-400">
-            {saved}
-          </p>
-        )}
+            {sections.length === 0 && (
+              <SettingsCard>
+                <div className="flex flex-col items-center gap-2 px-5 py-10 text-center">
+                  <p className="text-sm text-zinc-300">
+                    {t('settings.noResults', { query })}
+                  </p>
+                  <button
+                    onClick={() => setQuery('')}
+                    className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-400 hover:bg-zinc-800"
+                  >
+                    {t('settings.searchClear')}
+                  </button>
+                </div>
+              </SettingsCard>
+            )}
 
-        <div className="flex items-center gap-3">
-          <button
-            onClick={saveAll}
-            disabled={saving || dirtyCount === 0}
-            className="rounded-lg bg-nexus-600 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-nexus-500 disabled:opacity-40"
-          >
-            {saving
-              ? 'Saving...'
-              : `Save changes${dirtyCount ? ` (${dirtyCount})` : ''}`}
-          </button>
-          <button
-            onClick={resetAll}
-            disabled={saving}
-            className="rounded-lg border border-zinc-700 px-5 py-2 text-sm text-zinc-400 transition-colors hover:bg-zinc-800"
-          >
-            Reset all to defaults
-          </button>
-          <button
-            onClick={() => testOpenAI.mutate()}
-            disabled={testOpenAI.isPending}
-            className="rounded-lg border border-zinc-700 px-5 py-2 text-sm text-zinc-400 transition-colors hover:bg-zinc-800 disabled:opacity-40"
-          >
-            {testOpenAI.isPending ? 'Testing...' : 'Test connection'}
-          </button>
+            {sections.map(({ section, title, description, settings: rows }) => (
+              <SettingsSection
+                key={section.id}
+                id={section.id}
+                title={title}
+                description={description}
+                aside={
+                  section.id === 'models' ? (
+                    <button
+                      onClick={() => testOpenAI.mutate()}
+                      disabled={testOpenAI.isPending}
+                      className="rounded-lg border border-zinc-800 px-3 py-1.5 text-xs text-zinc-400 transition-colors hover:bg-zinc-800 disabled:opacity-40"
+                    >
+                      {testOpenAI.isPending
+                        ? t('settings.testing')
+                        : t('settings.test')}
+                    </button>
+                  ) : undefined
+                }
+              >
+                {section.id === 'models' && (
+                  <>
+                    <ProviderPane
+                      title="Text model — answers your questions"
+                      description="Chat with your documents over WebSocket streams. Pick a preset for the endpoint (or type any OpenAI-compatible endpoint) and choose the model."
+                      presets={CHAT_PRESETS}
+                      activeBaseUrl={liveValue('openai.baseUrl')}
+                      onApplyPreset={(preset) =>
+                        void applyPreset('openai.baseUrl', preset)
+                      }
+                      pending={saving}
+                    >
+                      {renderField('openai.baseUrl')}
+                      {renderField('openai.apiKey')}
+                      {renderField('openai.model')}
+                      <div className="border-t border-zinc-800/60 px-5 py-4">
+                        <ModelPickerRow
+                          label="Fetch models from this endpoint"
+                          onFetch={() => listModels.mutate()}
+                          pending={listModels.isPending}
+                          result={listModels.data}
+                          activeModel={liveValue('openai.model')}
+                          onPick={(model) =>
+                            void pickModel('openai.model', model)
+                          }
+                        />
+                      </div>
+                    </ProviderPane>
+
+                    <ProviderPane
+                      title="Embeddings — makes your documents searchable"
+                      description="Indexes documents and encodes each question so retrieval can find the right passages. Chat-only endpoints (OpenCode Zen/Go) do not serve embeddings — use OpenAI or a local server here."
+                      presets={EMBEDDING_PRESETS}
+                      activeBaseUrl={liveValue('openai.embeddingBaseUrl')}
+                      onApplyPreset={(preset) =>
+                        void applyPreset('openai.embeddingBaseUrl', preset)
+                      }
+                      pending={saving}
+                    >
+                      {renderField('openai.embeddingBaseUrl')}
+                      {renderField('openai.embeddingApiKey')}
+                      {renderField('openai.embeddingModel')}
+                      <div className="border-t border-zinc-800/60 px-5 py-4">
+                        <ModelPickerRow
+                          label="Fetch models from this endpoint"
+                          onFetch={() => listEmbeddingModels.mutate()}
+                          pending={listEmbeddingModels.isPending}
+                          result={listEmbeddingModels.data}
+                          activeModel={liveValue('openai.embeddingModel')}
+                          onPick={(model) =>
+                            void pickModel('openai.embeddingModel', model)
+                          }
+                        />
+                      </div>
+                      {renderField('embedding.dimensions')}
+                    </ProviderPane>
+
+                    <SettingsCard
+                      title="Helper models"
+                      description="Optional cheaper models for retrieval helper calls. Leave empty to reuse the chat model."
+                    >
+                      {fields(['job.queryRewrite.model', 'job.rerank.model'])}
+                    </SettingsCard>
+
+                    <SettingsCard title="Answer style">
+                      {fields(['openai.temperature'])}
+                    </SettingsCard>
+
+                    <p className="px-1 text-[11px] leading-relaxed text-zinc-600">
+                      API keys are encrypted at rest (AES-256-GCM with{' '}
+                      <code>SETTINGS_SECRET</code>) and never shown in full —
+                      only a masked preview. Keys provided by the environment
+                      carry an “env” badge.
+                    </p>
+                  </>
+                )}
+
+                {section.id === 'retrieval' && (
+                  <>
+                    <SettingsCard
+                      title="How documents are split"
+                      description="Chunking decides what a citation can point at. Re-index after changing it."
+                    >
+                      {fields(['rag.chunkSize', 'rag.chunkOverlap'])}
+                    </SettingsCard>
+                    <SettingsCard
+                      title="What one answer retrieves"
+                      description="Candidates fetched, how often they are cleaned up, and the context budget handed to the model."
+                    >
+                      {fields([
+                        'rag.topK',
+                        'rag.profile',
+                        'rag.minScore',
+                        'rag.maxContextTokens',
+                      ])}
+                    </SettingsCard>
+                    <SettingsCard
+                      title="Hybrid ranking"
+                      description="Vector similarity and keyword matching are fused; these weights decide which side wins a tie."
+                    >
+                      {fields(['rag.similarityWeight', 'rag.keywordWeight'])}
+                    </SettingsCard>
+                    <SettingsCard
+                      title="Query refinement"
+                      description="Extra model calls that make follow-up questions and borderline candidates easier to match."
+                    >
+                      {fields([
+                        'rag.queryRewrite',
+                        'rag.rerank',
+                        'retrieval.language',
+                      ])}
+                    </SettingsCard>
+                  </>
+                )}
+
+                {section.id === 'tutor' && (
+                  <SettingsCard
+                    title="Persona and prompt"
+                    description="Applies to new conversations. The system prompt is prepended to every grounded answer."
+                  >
+                    {fields(['chat.persona', 'prompt.system'])}
+                  </SettingsCard>
+                )}
+
+                {section.id === 'vision' && (
+                  <>
+                    <SettingsCard
+                      title="Image understanding"
+                      description="Describes uploaded images so they become searchable passages."
+                    >
+                      {fields([
+                        'vision.enabled',
+                        'vision.model',
+                        'vision.baseUrl',
+                        'vision.apiKey',
+                      ])}
+                    </SettingsCard>
+                    <SettingsCard
+                      title="Scanned documents (OCR)"
+                      description="Text layer extraction for screenshots, scans and photos without selectable text."
+                    >
+                      {fields([
+                        'vision.ocrEnabled',
+                        'vision.ocrLanguages',
+                        'vision.maxImageMb',
+                      ])}
+                    </SettingsCard>
+                  </>
+                )}
+
+                {section.id === 'voice' && (
+                  <>
+                    <SettingsCard
+                      title="Dictation — speech to text"
+                      description="The microphone in chat, the voice tutor and language drills all use this engine."
+                    >
+                      {fields([
+                        'voice.sttMode',
+                        'voice.sttModel',
+                        'voice.sttBaseUrl',
+                        'voice.sttApiKey',
+                        'voice.sttLanguage',
+                        'voice.autoSend',
+                      ])}
+                    </SettingsCard>
+                    <SettingsCard
+                      title="Read aloud — text to speech"
+                      description="Used by the read-aloud player and the voice tutor's replies."
+                    >
+                      {fields([
+                        'voice.ttsProvider',
+                        'voice.ttsModel',
+                        'voice.ttsVoice',
+                        'voice.ttsSpeed',
+                        'voice.ttsBaseUrl',
+                        'voice.ttsApiKey',
+                      ])}
+                    </SettingsCard>
+                    <SettingsCard
+                      title="Corrections and audio retention"
+                      description="How the tutor corrects spoken answers, and how long recordings stay on disk."
+                    >
+                      {fields([
+                        'voice.correctionPolicy',
+                        'voice.retentionDays',
+                        'voice.maxStorageMb',
+                      ])}
+                    </SettingsCard>
+                  </>
+                )}
+
+                {section.id === 'language' && (
+                  <SettingsCard
+                    title="What you are learning"
+                    description="Drives vocabulary translation, dictation and the CEFR estimate."
+                  >
+                    {fields([
+                      'language.target',
+                      'language.native',
+                      'language.level',
+                    ])}
+                  </SettingsCard>
+                )}
+
+                {section.id === 'files' && (
+                  <>
+                    <SettingsCard
+                      title="Uploads, quota and trash"
+                      description="Limits applied to new uploads and to everything already stored."
+                    >
+                      {fields([
+                        'server.maxUploadMb',
+                        'storage.quotaMb',
+                        'storage.trashDays',
+                      ])}
+                    </SettingsCard>
+                    <SettingsCard title="Current usage">
+                      <StorageCard />
+                    </SettingsCard>
+                  </>
+                )}
+
+                {section.id === 'jobs' && (
+                  <SettingsCard title="Indexing queue">
+                    <JobsCard />
+                  </SettingsCard>
+                )}
+
+                {section.id === 'access' && (
+                  <>
+                    <SettingsCard title="API keys">
+                      <ApiKeysCard />
+                    </SettingsCard>
+                    <SettingsCard
+                      title="Sessions"
+                      description="How long a signed-in browser stays signed in."
+                    >
+                      {fields(['auth.sessionTtlDays'])}
+                    </SettingsCard>
+                    <SettingsCard
+                      title="Webhooks"
+                      description="Outbound notifications when indexing finishes."
+                    >
+                      <WebhooksCard />
+                    </SettingsCard>
+                  </>
+                )}
+
+                {section.id === 'appearance' && (
+                  <>
+                    <SettingsCard
+                      title="Branding"
+                      description="The name shown in the sidebar, the tab title and outgoing messages."
+                    >
+                      {fields(['ui.appName'])}
+                    </SettingsCard>
+                    {packs.length > 0 && (
+                      <SettingsCard
+                        title={t('settings.languageCard')}
+                        description={t('settings.languageCardHint')}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                          <p className="text-[11px] leading-relaxed text-zinc-500">
+                            {packs.map((pack) => pack.name).join(' · ')}
+                          </p>
+                          <LocaleToggle />
+                        </div>
+                      </SettingsCard>
+                    )}
+                  </>
+                )}
+
+                {section.id === 'other' && (
+                  <SettingsCard>{fields(rows.map((s) => s.key))}</SettingsCard>
+                )}
+              </SettingsSection>
+            ))}
+          </div>
         </div>
       </div>
     </div>
+  );
+}
+
+function SearchIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500"
+      aria-hidden
+    >
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m16 16 4 4" />
+    </svg>
   );
 }
 
@@ -475,12 +893,10 @@ function ProviderPane({
   children,
 }: ProviderPaneProps) {
   return (
-    <section className="mb-6 rounded-2xl border border-zinc-800 bg-zinc-900/40">
-      <h2 className="border-b border-zinc-800 px-5 py-3 text-sm font-semibold">
-        {title}
-      </h2>
+    <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
       <div className="px-5 py-4">
-        <p dir="auto" className="text-xs text-zinc-500">
+        <h3 className="text-xs font-semibold text-zinc-200">{title}</h3>
+        <p dir="auto" className="mt-1 text-xs text-zinc-500">
           {description}
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -505,13 +921,13 @@ function ProviderPane({
         </div>
         <p className="mt-2 text-[11px] text-zinc-600">
           Presets fill in the endpoint only — or type any OpenAI-compatible
-          endpoint into the field below. Click a fetched model to select it.
+          endpoint below. Click a fetched model to select it.
         </p>
       </div>
       <div className="divide-y divide-zinc-800/60 border-t border-zinc-800">
         {children}
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -626,7 +1042,7 @@ function Field({
             <p dir="auto" className="text-sm font-medium">
               {def.label}
               {setting.source === 'env' && (
-                <span className="ml-2 rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-zinc-500">
+                <span className="ms-2 rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-zinc-500">
                   env
                 </span>
               )}
@@ -684,7 +1100,7 @@ function Field({
       <p dir="auto" className="text-sm font-medium">
         {def.label}
         {setting.source === 'env' && (
-          <span className="ml-2 rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-zinc-500">
+          <span className="ms-2 rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-zinc-500">
             env
           </span>
         )}
@@ -711,7 +1127,7 @@ function Field({
               step={def.step ?? 1}
               value={draft === '' ? setting.value : draft}
               onChange={(e) => onChange(e.target.value)}
-              className="w-20 rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-right text-sm outline-none focus:border-nexus-500"
+              className="w-20 rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-end text-sm outline-none focus:border-nexus-500"
             />
           </div>
         ) : def.type === 'textarea' ? (

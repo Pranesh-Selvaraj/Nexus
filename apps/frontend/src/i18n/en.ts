@@ -130,10 +130,77 @@ export const en = {
   },
   settings: {
     title: 'Settings',
-    subtitle: 'Providers, retrieval, voice and this device.',
+    subtitle: 'Everything that shapes how Nexus answers, stores and speaks.',
+    search: 'Search settings',
+    searchClear: 'Clear search',
+    noResults: 'No settings match "{{query}}".',
+    save: 'Save changes',
+    saving: 'Saving…',
+    reset: 'Reset all',
+    resetConfirm: 'Confirm reset',
+    test: 'Test connection',
+    testing: 'Testing…',
+    unsaved_one: '{{count}} unsaved change',
+    unsaved_other: '{{count}} unsaved changes',
     languageCard: 'Language and direction',
     languageCardHint:
-      'Choose the interface language for this browser. Arabic switches the layout to right-to-left. The interface is being translated screen by screen, so some panels are still in English.',
+      'Language packs installed on this instance. Choose the one this browser should use; a pack that declares a right-to-left script mirrors the layout.',
+    sections: {
+      models: {
+        title: 'Models & providers',
+        description:
+          'Which endpoint answers questions, which one turns documents into vectors, and which models run.',
+      },
+      retrieval: {
+        title: 'Search & retrieval',
+        description:
+          'How documents are split, what an answer retrieves, and how the sources are ranked.',
+      },
+      tutor: {
+        title: 'Tutor & prompts',
+        description:
+          'The voice Nexus answers in and the instructions it follows.',
+      },
+      vision: {
+        title: 'Vision & OCR',
+        description: 'How images and scanned documents become readable text.',
+      },
+      voice: {
+        title: 'Voice & speech',
+        description:
+          'Dictation, read-aloud, corrections and how long recordings are kept.',
+      },
+      language: {
+        title: 'Language learning',
+        description:
+          'The language you are studying and the level you start at.',
+      },
+      files: {
+        title: 'Files & storage',
+        description:
+          'Upload limits, quota, trash retention and what is in use.',
+      },
+      jobs: {
+        title: 'Background jobs',
+        description:
+          'The indexing queue behind every upload, and what to do when one fails.',
+      },
+      access: {
+        title: 'Access & integrations',
+        description:
+          'Keys for scripts, session lifetime and outbound webhooks.',
+      },
+      appearance: {
+        title: 'Appearance',
+        description:
+          'The name this instance shows and the language this browser uses.',
+      },
+      other: {
+        title: 'Other',
+        description:
+          'Settings this version does not categorise yet. They still work.',
+      },
+    },
   },
   notFound: {
     title: 'Page not found',
