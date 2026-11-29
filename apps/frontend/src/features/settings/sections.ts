@@ -23,8 +23,16 @@ export type SectionId =
   | 'appearance'
   | 'other';
 
+/**
+ * Rail grouping. The rail is scanned top-down, so groups follow the order a
+ * person asks the questions in: what the instance *is* (workspace), what it
+ * *teaches* (learning), how it *looks and speaks* (interface).
+ */
+export type NavGroup = 'workspace' | 'learning' | 'interface';
+
 export interface SectionDef {
   id: SectionId;
+  navGroup: NavGroup;
   /** Catalogue keys (`settings.sections.<id>.title/description`). */
   titleKey: string;
   descriptionKey: string;
@@ -40,6 +48,7 @@ export interface SectionDef {
 export const SECTIONS: readonly SectionDef[] = [
   {
     id: 'models',
+    navGroup: 'workspace',
     titleKey: 'settings.sections.models.title',
     descriptionKey: 'settings.sections.models.description',
     // Chat provider, embeddings provider and the optional helper models.
@@ -49,6 +58,7 @@ export const SECTIONS: readonly SectionDef[] = [
   },
   {
     id: 'retrieval',
+    navGroup: 'learning',
     titleKey: 'settings.sections.retrieval.title',
     descriptionKey: 'settings.sections.retrieval.description',
     matches: ['rag.', 'retrieval.'],
@@ -57,6 +67,7 @@ export const SECTIONS: readonly SectionDef[] = [
   },
   {
     id: 'tutor',
+    navGroup: 'learning',
     titleKey: 'settings.sections.tutor.title',
     descriptionKey: 'settings.sections.tutor.description',
     matches: ['chat.', 'prompt.'],
@@ -64,6 +75,7 @@ export const SECTIONS: readonly SectionDef[] = [
   },
   {
     id: 'vision',
+    navGroup: 'learning',
     titleKey: 'settings.sections.vision.title',
     descriptionKey: 'settings.sections.vision.description',
     matches: ['vision.'],
@@ -71,6 +83,7 @@ export const SECTIONS: readonly SectionDef[] = [
   },
   {
     id: 'voice',
+    navGroup: 'learning',
     titleKey: 'settings.sections.voice.title',
     descriptionKey: 'settings.sections.voice.description',
     matches: ['voice.'],
@@ -79,6 +92,7 @@ export const SECTIONS: readonly SectionDef[] = [
   },
   {
     id: 'language',
+    navGroup: 'learning',
     titleKey: 'settings.sections.language.title',
     descriptionKey: 'settings.sections.language.description',
     matches: ['language.'],
@@ -87,6 +101,7 @@ export const SECTIONS: readonly SectionDef[] = [
   },
   {
     id: 'files',
+    navGroup: 'workspace',
     titleKey: 'settings.sections.files.title',
     descriptionKey: 'settings.sections.files.description',
     matches: ['server.', 'storage.'],
@@ -95,6 +110,7 @@ export const SECTIONS: readonly SectionDef[] = [
   },
   {
     id: 'jobs',
+    navGroup: 'workspace',
     titleKey: 'settings.sections.jobs.title',
     descriptionKey: 'settings.sections.jobs.description',
     matches: [],
@@ -103,6 +119,7 @@ export const SECTIONS: readonly SectionDef[] = [
   },
   {
     id: 'access',
+    navGroup: 'workspace',
     titleKey: 'settings.sections.access.title',
     descriptionKey: 'settings.sections.access.description',
     matches: ['auth.'],
@@ -111,6 +128,7 @@ export const SECTIONS: readonly SectionDef[] = [
   },
   {
     id: 'appearance',
+    navGroup: 'interface',
     titleKey: 'settings.sections.appearance.title',
     descriptionKey: 'settings.sections.appearance.description',
     matches: ['ui.'],
@@ -119,6 +137,7 @@ export const SECTIONS: readonly SectionDef[] = [
   },
   {
     id: 'other',
+    navGroup: 'interface',
     titleKey: 'settings.sections.other.title',
     descriptionKey: 'settings.sections.other.description',
     matches: [],
@@ -127,6 +146,16 @@ export const SECTIONS: readonly SectionDef[] = [
 ];
 
 const OTHER: SectionDef = SECTIONS[SECTIONS.length - 1]!;
+
+/** Rail groups in display order, with the catalogue key for their label. */
+export const NAV_GROUPS: ReadonlyArray<{
+  id: NavGroup;
+  labelKey: string;
+}> = [
+  { id: 'workspace', labelKey: 'settings.navGroups.workspace' },
+  { id: 'learning', labelKey: 'settings.navGroups.learning' },
+  { id: 'interface', labelKey: 'settings.navGroups.interface' },
+];
 
 /** Which section owns a setting key. Unclaimed keys land in `other`. */
 export function sectionFor(key: string): SectionId {

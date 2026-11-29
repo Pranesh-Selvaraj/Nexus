@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import type { UserDTO } from '@nexus/contracts';
 
 import { NexusLogo } from '../components/NexusLogo';
+import { IconMenu } from '../components/Icons';
 import { fetchMe } from '../lib/auth';
 import {
   applyDocumentLocale,
@@ -71,7 +72,7 @@ export default function App() {
   useEffect(() => {
     // Keep the runtime title identical to the static one in `index.html`; the
     // em dash and the positioning line are part of the brand kit.
-    document.title = `${appName} — grounded learning workspace`;
+    document.title = `${appName} · grounded learning workspace`;
   }, [appName]);
 
   // `<html lang dir>` follows the interface language (issue #105). The packs are
@@ -83,6 +84,19 @@ export default function App() {
   useEffect(() => {
     applyDocumentLocale(currentLocale());
   }, [i18n.resolvedLanguage]);
+
+  // Ctrl/Cmd + , opens Settings — the shortcut the account menu shows.
+  useEffect(() => {
+    if (gate.status !== 'authenticated') return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === ',') {
+        event.preventDefault();
+        navigate({ name: 'settings' });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [gate.status, navigate]);
 
   useEffect(() => onUnauthorized(() => setGate({ status: 'anonymous' })), []);
 
@@ -235,16 +249,18 @@ export default function App() {
       )}
 
       <main className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center gap-2 border-b border-zinc-800/80 px-3 py-2 md:hidden">
+        <div className="flex items-center gap-2 border-b border-white/[0.06] bg-[#0a0a0b] px-3 py-2 md:hidden">
           <button
             onClick={() => setSidebarOpen(true)}
-            className="rounded-lg border border-zinc-800 px-2.5 py-1.5 text-sm text-zinc-300"
+            className="rounded-lg border border-white/10 p-1.5 text-zinc-300"
             aria-label={t('nav.openMenu')}
           >
-            ☰
+            <IconMenu className="h-4 w-4" />
           </button>
-          <span className="flex items-center gap-1.5 text-sm font-semibold">
-            <NexusLogo className="h-3.5 w-8 text-nexus-400" />
+          <span className="flex items-center gap-2 text-[13px] font-semibold text-zinc-100">
+            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-white/[0.05] ring-1 ring-inset ring-white/[0.08]">
+              <NexusLogo className="h-2.5 w-[19px] text-nexus-400" />
+            </span>
             {appName}
           </span>
         </div>
@@ -324,7 +340,9 @@ export default function App() {
                 onBackHome={() => navigate({ name: 'home' })}
               />
             ))}
-          {route.name === 'settings' && <SettingsPanel />}
+          {route.name === 'settings' && (
+            <SettingsPanel onBack={() => navigate({ name: 'home' })} />
+          )}
           {route.name === 'notFound' && (
             <MissingRoute
               title={t('notFound.title')}

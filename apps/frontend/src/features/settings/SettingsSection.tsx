@@ -32,7 +32,7 @@ export function SettingsSection({
         <div className="flex min-w-0 items-start gap-2.5">
           <span
             aria-hidden
-            className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-nexus-600/15 text-nexus-300"
+            className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white/[0.05] text-nexus-300 ring-1 ring-inset ring-white/[0.06]"
           >
             <SectionIcon id={id} />
           </span>
@@ -71,12 +71,12 @@ export function SettingsCard({
     <div
       className={`overflow-hidden rounded-xl border ${
         tone === 'muted'
-          ? 'border-zinc-800/60 bg-zinc-900/20'
-          : 'border-zinc-800 bg-zinc-900/40'
+          ? 'border-white/[0.05] bg-white/[0.015]'
+          : 'border-white/[0.07] bg-white/[0.025]'
       }`}
     >
       {(title || description) && (
-        <div className="border-b border-zinc-800/70 px-5 py-3">
+        <div className="border-b border-white/[0.06] px-5 py-2.5">
           {title && (
             <h3 className="text-xs font-semibold text-zinc-200">{title}</h3>
           )}

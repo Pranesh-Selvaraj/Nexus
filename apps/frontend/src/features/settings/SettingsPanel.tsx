@@ -4,14 +4,22 @@ import type { ReactNode } from 'react';
 import { useAvailableLocales, useTranslation } from '../../i18n';
 import { LocaleToggle } from '../../components/LocaleToggle';
 import { trpc } from '../../platform/trpc';
+import { useMediaQuery } from '../../platform/useMediaQuery';
+import { IconArrowLeft } from '../../components/Icons';
 import { ApiKeysCard } from './ApiKeysCard';
 import { JobsCard } from './JobsCard';
 import { StorageCard } from './StorageCard';
 import { WebhooksCard } from './WebhooksCard';
-import { SettingsNav, SettingsTabs, type NavItem } from './SettingsNav';
+import {
+  SettingsNav,
+  SettingsTabs,
+  type NavGroupBlock,
+  type NavItem,
+} from './SettingsNav';
 import { SettingsCard, SettingsSection } from './SettingsSection';
 import {
   groupSettings,
+  NAV_GROUPS,
   SECTIONS,
   sectionMatches,
   type SectionId,
@@ -27,7 +35,7 @@ import {
  * because several settings are only valid together (chunk overlap < chunk
  * size) and the server validates the batch.
  */
-export function SettingsPanel() {
+export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
   const { t } = useTranslation();
   const packs = useAvailableLocales();
   const utils = trpc.useUtils();
@@ -48,6 +56,8 @@ export function SettingsPanel() {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState<SectionId>('models');
   const [resetArmed, setResetArmed] = useState(false);
+  // One search box, two homes: the rail on wide screens, the header below `lg`.
+  const wide = useMediaQuery('(min-width: 1024px)');
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const data = useMemo(() => settings.data ?? [], [settings.data]);
@@ -263,7 +273,7 @@ export function SettingsPanel() {
    */
   function fields(keys: readonly string[]): ReactNode {
     return (
-      <div className="divide-y divide-zinc-800/60">
+      <div className="divide-y divide-white/[0.05]">
         {keys.map((key) => renderField(key))}
       </div>
     );
@@ -313,6 +323,53 @@ export function SettingsPanel() {
     title: entry.title,
     count: entry.settings.length,
   }));
+
+  // Rail groups. A group with no surviving section is dropped entirely, so
+  // search never leaves an empty heading behind.
+  const navGroups: NavGroupBlock[] = NAV_GROUPS.map((group) => ({
+    id: group.id,
+    title: t(group.labelKey),
+    items: sections
+      .filter((entry) => entry.section.navGroup === group.id)
+      .map((entry) => ({
+        id: entry.section.id,
+        title: entry.title,
+        count: entry.settings.length,
+      })),
+  })).filter((group) => group.items.length > 0);
+
+  const searchBox = (
+    <div className="relative">
+      <SearchIcon />
+      <input
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder={t('settings.search')}
+        aria-label={t('settings.search')}
+        className="w-full rounded-lg border border-white/10 bg-white/[0.04] py-1.5 pe-8 ps-8 text-[12px] text-zinc-200 outline-none transition-colors placeholder:text-zinc-600 focus:border-nexus-500"
+      />
+      {query && (
+        <button
+          type="button"
+          onClick={() => setQuery('')}
+          aria-label={t('settings.searchClear')}
+          className="absolute end-1 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-500 transition-colors hover:text-zinc-200"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="h-3.5 w-3.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            aria-hidden
+          >
+            <path d="m6 6 12 12M18 6 6 18" />
+          </svg>
+        </button>
+      )}
+    </div>
+  );
 
   // Scroll-spy: the highlighted category is the last section whose heading has
   // passed the top of the scroll area.
@@ -393,20 +450,29 @@ export function SettingsPanel() {
 
   return (
     <div className="flex min-h-0 flex-1 overflow-hidden">
-      <aside className="hidden w-60 shrink-0 overflow-y-auto border-e border-zinc-800/80 bg-zinc-950/40 lg:block">
-        <div className="px-4 py-4">
-          <h1 className="text-sm font-semibold text-zinc-100">
+      <aside className="hidden w-[248px] shrink-0 flex-col border-e border-white/[0.06] bg-[#0a0a0b] lg:flex">
+        <div className="shrink-0 space-y-2 px-3 py-3">
+          <h1 className="text-[13px] font-semibold text-zinc-100">
             {t('settings.title')}
           </h1>
-          <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
-            {t('settings.subtitle')}
-          </p>
+          {onBack && (
+            <button
+              onClick={onBack}
+              className="flex items-center gap-2 text-[12px] text-zinc-400 transition-colors hover:text-zinc-100"
+            >
+              <IconArrowLeft className="h-3.5 w-3.5 rtl:-scale-x-100" />
+              {t('settings.back')}
+            </button>
+          )}
+          {wide ? searchBox : null}
         </div>
-        <SettingsNav
-          items={navItems}
-          active={active}
-          onSelect={scrollToSection}
-        />
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <SettingsNav
+            groups={navGroups}
+            active={active}
+            onSelect={scrollToSection}
+          />
+        </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -416,36 +482,7 @@ export function SettingsPanel() {
               <h1 className="shrink-0 text-sm font-semibold text-zinc-100 lg:hidden">
                 {t('settings.title')}
               </h1>
-              <div className="relative min-w-0 flex-1 sm:max-w-xs">
-                <SearchIcon />
-                <input
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder={t('settings.search')}
-                  aria-label={t('settings.search')}
-                  className="w-full rounded-lg border border-zinc-800 bg-zinc-900/70 py-1.5 pe-8 ps-8 text-[13px] text-zinc-200 outline-none transition-colors placeholder:text-zinc-600 focus:border-nexus-500"
-                />
-                {query && (
-                  <button
-                    type="button"
-                    onClick={() => setQuery('')}
-                    aria-label={t('settings.searchClear')}
-                    className="absolute end-1 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-500 transition-colors hover:text-zinc-200"
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="h-3.5 w-3.5"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      aria-hidden
-                    >
-                      <path d="m6 6 12 12M18 6 6 18" />
-                    </svg>
-                  </button>
-                )}
-              </div>
+              <div className="min-w-0 flex-1">{wide ? null : searchBox}</div>
             </div>
 
             <div className="flex items-center justify-end gap-2 sm:ms-auto">
@@ -470,7 +507,7 @@ export function SettingsPanel() {
                 className={`rounded-lg border px-3 py-1.5 text-xs transition-colors disabled:opacity-40 ${
                   resetArmed
                     ? 'border-red-800 bg-red-950/40 text-red-300 hover:bg-red-950/60'
-                    : 'border-zinc-800 text-zinc-400 hover:bg-zinc-800'
+                    : 'border-zinc-800 text-zinc-400 hover:bg-white/[0.06]'
                 }`}
               >
                 {resetArmed ? t('settings.resetConfirm') : t('settings.reset')}
@@ -536,7 +573,7 @@ export function SettingsPanel() {
                   </p>
                   <button
                     onClick={() => setQuery('')}
-                    className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-400 hover:bg-zinc-800"
+                    className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-zinc-400 hover:bg-white/[0.06]"
                   >
                     {t('settings.searchClear')}
                   </button>
@@ -555,7 +592,7 @@ export function SettingsPanel() {
                     <button
                       onClick={() => testOpenAI.mutate()}
                       disabled={testOpenAI.isPending}
-                      className="rounded-lg border border-zinc-800 px-3 py-1.5 text-xs text-zinc-400 transition-colors hover:bg-zinc-800 disabled:opacity-40"
+                      className="rounded-lg border border-white/[0.07] px-3 py-1.5 text-xs text-zinc-400 transition-colors hover:bg-white/[0.06] disabled:opacity-40"
                     >
                       {testOpenAI.isPending
                         ? t('settings.testing')
@@ -579,7 +616,7 @@ export function SettingsPanel() {
                       {renderField('openai.baseUrl')}
                       {renderField('openai.apiKey')}
                       {renderField('openai.model')}
-                      <div className="border-t border-zinc-800/60 px-5 py-4">
+                      <div className="border-t border-white/[0.06] px-5 py-4">
                         <ModelPickerRow
                           label="Fetch models from this endpoint"
                           onFetch={() => listModels.mutate()}
@@ -606,7 +643,7 @@ export function SettingsPanel() {
                       {renderField('openai.embeddingBaseUrl')}
                       {renderField('openai.embeddingApiKey')}
                       {renderField('openai.embeddingModel')}
-                      <div className="border-t border-zinc-800/60 px-5 py-4">
+                      <div className="border-t border-white/[0.06] px-5 py-4">
                         <ModelPickerRow
                           label="Fetch models from this endpoint"
                           onFetch={() => listEmbeddingModels.mutate()}
@@ -893,7 +930,7 @@ function ProviderPane({
   children,
 }: ProviderPaneProps) {
   return (
-    <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+    <div className="overflow-hidden rounded-xl border border-white/[0.07] bg-white/[0.025]">
       <div className="px-5 py-4">
         <h3 className="text-xs font-semibold text-zinc-200">{title}</h3>
         <p dir="auto" className="mt-1 text-xs text-zinc-500">
@@ -911,7 +948,7 @@ function ProviderPane({
                 className={`rounded-lg border px-3 py-1.5 text-xs transition-colors disabled:opacity-40 ${
                   active
                     ? 'border-nexus-500 bg-nexus-600/20 text-nexus-300'
-                    : 'border-zinc-700 text-zinc-300 hover:border-nexus-500 hover:text-nexus-300'
+                    : 'border-white/10 text-zinc-300 hover:border-nexus-500 hover:text-nexus-300'
                 }`}
               >
                 {preset.label}
@@ -924,7 +961,7 @@ function ProviderPane({
           endpoint below. Click a fetched model to select it.
         </p>
       </div>
-      <div className="divide-y divide-zinc-800/60 border-t border-zinc-800">
+      <div className="divide-y divide-white/[0.05] border-t border-white/[0.06]">
         {children}
       </div>
     </div>
@@ -955,7 +992,7 @@ function ModelPickerRow({
         <button
           onClick={onFetch}
           disabled={pending}
-          className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300 transition-colors hover:bg-zinc-800 disabled:opacity-40"
+          className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-zinc-300 transition-colors hover:bg-white/[0.06] disabled:opacity-40"
         >
           {pending ? 'Fetching...' : label}
         </button>
@@ -983,7 +1020,7 @@ function ModelPickerRow({
                   className={`rounded px-2 py-1 font-mono text-[11px] transition-colors ${
                     active
                       ? 'bg-nexus-600/40 text-nexus-200'
-                      : 'bg-zinc-800 text-zinc-300 hover:bg-nexus-600/30'
+                      : 'bg-white/[0.06] text-zinc-300 hover:bg-nexus-600/30'
                   }`}
                 >
                   {model}
@@ -1023,6 +1060,72 @@ interface FieldProps {
   onToggleSecret: () => void;
 }
 
+const INPUT_CLASS =
+  'w-full rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[13px] text-zinc-100 outline-none transition-colors placeholder:text-zinc-600 focus:border-nexus-500';
+
+/** Label + "env" provenance badge, shared by every control type. */
+function FieldLabel({ setting }: { setting: FieldProps['setting'] }) {
+  return (
+    <>
+      <p
+        dir="auto"
+        className="flex items-center gap-2 text-[13px] font-medium text-zinc-200"
+      >
+        {setting.def.label}
+        {setting.source === 'env' && (
+          <span className="rounded bg-white/[0.07] px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-zinc-500">
+            env
+          </span>
+        )}
+      </p>
+      <p
+        dir="auto"
+        className="mt-0.5 text-[11px] leading-relaxed text-zinc-500"
+      >
+        {setting.def.description}
+      </p>
+    </>
+  );
+}
+
+/** On/off switch — a checkbox reads as a form control, a switch reads as a setting. */
+function Switch({
+  checked,
+  onChange,
+  disabled,
+  label,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  disabled?: boolean;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={`relative h-[22px] w-[38px] shrink-0 rounded-full transition-colors disabled:opacity-40 ${
+        checked ? 'bg-nexus-600' : 'bg-white/[0.12]'
+      }`}
+    >
+      <span
+        className={`absolute top-[3px] h-4 w-4 rounded-full bg-white transition-all ${
+          checked ? 'start-[19px]' : 'start-[3px]'
+        }`}
+      />
+    </button>
+  );
+}
+
+/**
+ * One setting. Label and explanation on the left, control on the right — the
+ * shape settings pages converge on, because the eye scans a column of labels
+ * instead of a column of inputs. Textareas get the full width underneath.
+ */
 function Field({
   setting,
   draft,
@@ -1033,142 +1136,131 @@ function Field({
   onToggleSecret,
 }: FieldProps) {
   const { def } = setting;
+  const value = draft === '' ? setting.value : draft;
 
   if (def.type === 'secret') {
     return (
-      <div className="px-5 py-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <p dir="auto" className="text-sm font-medium">
-              {def.label}
-              {setting.source === 'env' && (
-                <span className="ms-2 rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-zinc-500">
-                  env
-                </span>
-              )}
-            </p>
-            <p dir="auto" className="mt-0.5 text-xs text-zinc-500">
-              {def.description}
-            </p>
-          </div>
-          {!secretMode &&
-            (setting.displayValue || setting.decryptionFailed) && (
+      <div className="flex flex-col gap-2 px-5 py-3.5 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
+        <div className="min-w-0">
+          <FieldLabel setting={setting} />
+        </div>
+        <div className="flex min-w-0 items-center gap-2 sm:w-[280px] sm:shrink-0">
+          {secretMode ? (
+            <>
+              <input
+                type="password"
+                value={secretDraft}
+                onChange={(event) => onSecretChange(event.target.value)}
+                placeholder={setting.displayValue || 'New value'}
+                autoFocus
+                className={INPUT_CLASS}
+              />
               <button
                 onClick={onToggleSecret}
-                className="shrink-0 rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-400 hover:bg-zinc-800"
+                className="shrink-0 rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] text-zinc-400 transition-colors hover:bg-white/[0.06]"
               >
-                {setting.decryptionFailed ? 'Re-enter' : 'Change'}
+                Done
               </button>
-            )}
+            </>
+          ) : (
+            <>
+              <p
+                className={`min-w-0 flex-1 truncate font-mono text-[12px] ${
+                  setting.decryptionFailed ? 'text-red-400' : 'text-zinc-400'
+                }`}
+              >
+                {setting.decryptionFailed
+                  ? 'cannot decrypt — re-enter'
+                  : setting.displayValue || 'unset'}
+              </p>
+              {(setting.displayValue || setting.decryptionFailed) && (
+                <button
+                  onClick={onToggleSecret}
+                  className="shrink-0 rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] text-zinc-400 transition-colors hover:bg-white/[0.06]"
+                >
+                  {setting.decryptionFailed ? 'Re-enter' : 'Change'}
+                </button>
+              )}
+            </>
+          )}
         </div>
-        {secretMode ? (
-          <div className="mt-2 flex items-center gap-2">
-            <input
-              type="password"
-              value={secretDraft}
-              onChange={(e) => onSecretChange(e.target.value)}
-              placeholder={setting.displayValue || 'New value'}
-              autoFocus
-              className="flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm outline-none focus:border-nexus-500"
-            />
-            <button
-              onClick={onToggleSecret}
-              className="rounded-lg border border-zinc-700 px-3 py-2 text-xs text-zinc-400 hover:bg-zinc-800"
-            >
-              Done
-            </button>
-          </div>
-        ) : (
-          <p
-            className={`mt-1 font-mono text-sm ${
-              setting.decryptionFailed ? 'text-red-400' : 'text-zinc-400'
-            }`}
-          >
-            {setting.decryptionFailed
-              ? 'cannot decrypt — re-enter this key'
-              : setting.displayValue || 'unset'}
-          </p>
-        )}
       </div>
     );
   }
 
-  const isNumber = def.type === 'number' || def.type === 'slider';
+  if (def.type === 'textarea') {
+    return (
+      <div className="px-5 py-3.5">
+        <FieldLabel setting={setting} />
+        <textarea
+          value={draft}
+          placeholder={setting.value || 'Built-in default prompt'}
+          onChange={(event) => onChange(event.target.value)}
+          rows={4}
+          className={`${INPUT_CLASS} mt-2 max-w-2xl`}
+        />
+      </div>
+    );
+  }
 
   return (
-    <div className="px-5 py-4">
-      <p dir="auto" className="text-sm font-medium">
-        {def.label}
-        {setting.source === 'env' && (
-          <span className="ms-2 rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-zinc-500">
-            env
-          </span>
-        )}
-      </p>
-      <p dir="auto" className="mt-0.5 text-xs text-zinc-500">
-        {def.description}
-      </p>
-      <div className="mt-2">
+    <div className="flex flex-col gap-2 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+      <div className="min-w-0">
+        <FieldLabel setting={setting} />
+      </div>
+      <div className="sm:w-[280px] sm:shrink-0">
         {def.type === 'slider' ? (
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <input
               type="range"
               min={def.min}
               max={def.max}
               step={def.step ?? 1}
-              value={draft === '' ? setting.value : draft}
-              onChange={(e) => onChange(e.target.value)}
-              className="flex-1 accent-nexus-600"
+              value={value}
+              onChange={(event) => onChange(event.target.value)}
+              className="min-w-0 flex-1 accent-nexus-600"
             />
             <input
               type="number"
               min={def.min}
               max={def.max}
               step={def.step ?? 1}
-              value={draft === '' ? setting.value : draft}
-              onChange={(e) => onChange(e.target.value)}
-              className="w-20 rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-end text-sm outline-none focus:border-nexus-500"
+              value={value}
+              onChange={(event) => onChange(event.target.value)}
+              className={`${INPUT_CLASS} w-16 text-end`}
             />
           </div>
-        ) : def.type === 'textarea' ? (
-          <textarea
-            value={draft}
-            placeholder={setting.value || 'Built-in default prompt'}
-            onChange={(e) => onChange(e.target.value)}
-            rows={4}
-            className="w-full max-w-lg rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm outline-none focus:border-nexus-500"
-          />
         ) : def.type === 'select' ? (
           <select
-            value={draft === '' ? setting.value : draft}
-            onChange={(e) => onChange(e.target.value)}
-            className="w-full max-w-xs rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm outline-none focus:border-nexus-500"
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            className={INPUT_CLASS}
           >
-            {(def.options ?? []).map((opt) => (
-              <option key={opt} value={opt}>
-                {opt}
+            {(def.options ?? []).map((option) => (
+              <option key={option} value={option}>
+                {option}
               </option>
             ))}
           </select>
         ) : def.type === 'boolean' ? (
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-zinc-300">
-            <input
-              type="checkbox"
-              checked={(draft === '' ? setting.value : draft) === 'true'}
-              onChange={(e) => onChange(e.target.checked ? 'true' : 'false')}
-              className="h-4 w-4 accent-nexus-600"
+          <div className="flex sm:justify-end">
+            <Switch
+              checked={value === 'true'}
+              onChange={(next) => onChange(next ? 'true' : 'false')}
+              label={def.label}
             />
-            Enabled
-          </label>
+          </div>
         ) : (
           <input
-            type={isNumber ? 'number' : 'text'}
+            type={
+              def.type === 'number' || def.type === 'slider' ? 'number' : 'text'
+            }
             min={def.min}
             max={def.max}
             value={draft}
             placeholder={def.placeholder ?? setting.value}
-            onChange={(e) => onChange(e.target.value)}
-            className="w-full max-w-xs rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm outline-none focus:border-nexus-500"
+            onChange={(event) => onChange(event.target.value)}
+            className={INPUT_CLASS}
           />
         )}
       </div>

@@ -89,8 +89,8 @@ export function InvitePage({ token, onAccepted }: Props) {
 
       <div className="relative w-full max-w-sm">
         <div className="mb-7 flex flex-col items-center text-center">
-          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-[13px] bg-gradient-to-br from-nexus-500 to-nexus-700 shadow-lg shadow-nexus-900/40">
-            <NexusLogo className="h-4 w-[30px] text-white" />
+          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-[13px] border border-white/10 bg-[#0a0a0b] shadow-lg shadow-black/50">
+            <NexusLogo className="h-4 w-[30px] text-nexus-400" />
           </div>
           <h1 className="text-xl font-semibold tracking-tight">
             {t('invite.title')}

@@ -28,6 +28,7 @@ export const en = {
     topics: 'Topics',
     settings: 'Settings',
     signOut: 'Sign out',
+    account: 'Account',
     yourTopics: 'Your topics',
     openMenu: 'Open menu',
     mainNavigation: 'Main',
@@ -131,6 +132,7 @@ export const en = {
   settings: {
     title: 'Settings',
     subtitle: 'Everything that shapes how Nexus answers, stores and speaks.',
+    back: 'Back to app',
     search: 'Search settings',
     searchClear: 'Clear search',
     noResults: 'No settings match "{{query}}".',
@@ -145,6 +147,11 @@ export const en = {
     languageCard: 'Language and direction',
     languageCardHint:
       'Language packs installed on this instance. Choose the one this browser should use; a pack that declares a right-to-left script mirrors the layout.',
+    navGroups: {
+      workspace: 'Workspace',
+      learning: 'Learning',
+      interface: 'Interface',
+    },
     sections: {
       models: {
         title: 'Models & providers',
