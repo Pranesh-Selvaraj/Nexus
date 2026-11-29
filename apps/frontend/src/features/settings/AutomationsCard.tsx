@@ -90,20 +90,20 @@ export function AutomationsCard() {
       </p>
 
       {open ? (
-        <div className="space-y-2 rounded-xl border border-white/10 bg-white/[0.02] p-3">
+        <div className="space-y-2 rounded-xl border border-line bg-surface p-3">
           <div className="flex flex-wrap gap-2">
             <input
               value={name}
               onChange={(event) => setName(event.target.value)}
               placeholder="Rule name"
               aria-label="Rule name"
-              className="min-w-40 flex-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[12px] text-zinc-100 outline-none focus:border-nexus-500"
+              className="min-w-40 flex-1 rounded-lg border border-line bg-surface-hover px-2.5 py-1.5 text-[12px] text-zinc-100 outline-none focus:border-nexus-500"
             />
             <select
               value={workspaceId || topics.data?.[0]?.id || ''}
               onChange={(event) => setWorkspaceId(event.target.value)}
               aria-label="Topic"
-              className="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[12px] text-zinc-200 outline-none focus:border-nexus-500"
+              className="rounded-lg border border-line bg-surface-hover px-2.5 py-1.5 text-[12px] text-zinc-200 outline-none focus:border-nexus-500"
             >
               {(topics.data ?? []).map((topic) => (
                 <option key={topic.id} value={topic.id}>
@@ -120,7 +120,7 @@ export function AutomationsCard() {
                 setTrigger(event.target.value as AutomationTrigger)
               }
               aria-label="Trigger"
-              className="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[12px] text-zinc-200 outline-none focus:border-nexus-500"
+              className="rounded-lg border border-line bg-surface-hover px-2.5 py-1.5 text-[12px] text-zinc-200 outline-none focus:border-nexus-500"
             >
               <option value="document.indexed">
                 When a document is indexed
@@ -134,7 +134,7 @@ export function AutomationsCard() {
                 setActionType(event.target.value as typeof actionType)
               }
               aria-label="Action"
-              className="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[12px] text-zinc-200 outline-none focus:border-nexus-500"
+              className="rounded-lg border border-line bg-surface-hover px-2.5 py-1.5 text-[12px] text-zinc-200 outline-none focus:border-nexus-500"
             >
               <option value="note.append">Append a line to a note</option>
               <option value="webhook.deliver">POST to a URL</option>
@@ -148,14 +148,14 @@ export function AutomationsCard() {
                 onChange={(event) => setNoteTitle(event.target.value)}
                 placeholder="Note title"
                 aria-label="Note title"
-                className="w-full rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[12px] text-zinc-100 outline-none focus:border-nexus-500"
+                className="w-full rounded-lg border border-line bg-surface-hover px-2.5 py-1.5 text-[12px] text-zinc-100 outline-none focus:border-nexus-500"
               />
               <input
                 value={text}
                 onChange={(event) => setText(event.target.value)}
                 placeholder="Line to append — supports {{title}}, {{chunkCount}}"
                 aria-label="Line to append"
-                className="w-full rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[12px] text-zinc-100 outline-none focus:border-nexus-500"
+                className="w-full rounded-lg border border-line bg-surface-hover px-2.5 py-1.5 text-[12px] text-zinc-100 outline-none focus:border-nexus-500"
               />
             </div>
           ) : (
@@ -165,14 +165,14 @@ export function AutomationsCard() {
                 onChange={(event) => setUrl(event.target.value)}
                 placeholder="https://example.com/hooks/nexus"
                 aria-label="Delivery URL"
-                className="w-full rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[12px] text-zinc-100 outline-none focus:border-nexus-500"
+                className="w-full rounded-lg border border-line bg-surface-hover px-2.5 py-1.5 text-[12px] text-zinc-100 outline-none focus:border-nexus-500"
               />
               <input
                 value={secret}
                 onChange={(event) => setSecret(event.target.value)}
                 placeholder="Signing secret (optional)"
                 aria-label="Signing secret"
-                className="w-full rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[12px] text-zinc-100 outline-none focus:border-nexus-500"
+                className="w-full rounded-lg border border-line bg-surface-hover px-2.5 py-1.5 text-[12px] text-zinc-100 outline-none focus:border-nexus-500"
               />
             </div>
           )}
@@ -187,7 +187,7 @@ export function AutomationsCard() {
             </button>
             <button
               onClick={() => setOpen(false)}
-              className="rounded-lg border border-white/10 px-3 py-1.5 text-[11px] text-zinc-400 hover:bg-white/[0.06]"
+              className="rounded-lg border border-line px-3 py-1.5 text-[11px] text-zinc-400 hover:bg-surface-hover"
             >
               Cancel
             </button>
@@ -196,7 +196,7 @@ export function AutomationsCard() {
       ) : (
         <button
           onClick={() => setOpen(true)}
-          className="rounded-lg border border-white/10 px-3 py-1.5 text-[11px] text-zinc-300 transition-colors hover:bg-white/[0.06]"
+          className="rounded-lg border border-line px-3 py-1.5 text-[11px] text-zinc-300 transition-colors hover:bg-surface-hover"
         >
           New automation
         </button>
@@ -212,7 +212,7 @@ export function AutomationsCard() {
           {(rules.data ?? []).map((rule) => (
             <li
               key={rule.id}
-              className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-2.5"
+              className="rounded-xl border border-line bg-surface p-2.5"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
@@ -238,7 +238,7 @@ export function AutomationsCard() {
                     className={`rounded px-2 py-1 text-[10px] font-medium ${
                       rule.enabled
                         ? 'bg-emerald-500/15 text-emerald-300'
-                        : 'bg-white/[0.06] text-zinc-400'
+                        : 'bg-surface-hover text-zinc-400'
                     }`}
                   >
                     {rule.enabled ? 'Enabled' : 'Paused'}
@@ -247,7 +247,7 @@ export function AutomationsCard() {
                     onClick={() =>
                       setExpanded(expanded === rule.id ? null : rule.id)
                     }
-                    className="rounded border border-white/10 px-2 py-1 text-[10px] text-zinc-400 hover:bg-white/[0.06]"
+                    className="rounded border border-line px-2 py-1 text-[10px] text-zinc-400 hover:bg-surface-hover"
                   >
                     Runs
                   </button>
@@ -261,7 +261,7 @@ export function AutomationsCard() {
               </div>
 
               {expanded === rule.id && (
-                <div className="mt-2 border-t border-white/[0.06] pt-2">
+                <div className="mt-2 border-t border-line pt-2">
                   {runs.isLoading && (
                     <p className="text-[10px] text-zinc-600">Loading runs…</p>
                   )}

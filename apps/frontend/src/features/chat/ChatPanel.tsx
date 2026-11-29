@@ -1146,13 +1146,13 @@ export function ChatPanel({
                   <div
                     role="listbox"
                     aria-label="Model"
-                    className="absolute bottom-[calc(100%+6px)] start-0 z-30 max-h-72 w-80 overflow-y-auto rounded-xl border border-white/10 bg-[#141416] p-1 shadow-2xl shadow-black/60"
+                    className="absolute bottom-[calc(100%+6px)] start-0 z-30 max-h-72 w-80 overflow-y-auto rounded-xl border border-line bg-popover p-1 shadow-2xl shadow-black/60"
                   >
                     <button
                       role="option"
                       aria-selected={model === ''}
                       onClick={() => chooseModel('')}
-                      className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-start text-[12px] text-zinc-300 hover:bg-white/[0.06]"
+                      className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-start text-[12px] text-zinc-300 hover:bg-surface-hover"
                     >
                       <span>Instance default</span>
                       {model === '' && (
@@ -1170,7 +1170,7 @@ export function ChatPanel({
                             option.reasoning?.default ?? '',
                           )
                         }
-                        className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-start text-[12px] text-zinc-300 hover:bg-white/[0.06]"
+                        className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-start text-[12px] text-zinc-300 hover:bg-surface-hover"
                       >
                         <span className="min-w-0 truncate font-mono">
                           {option.label ?? option.id}
@@ -1208,7 +1208,7 @@ export function ChatPanel({
                     className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] transition-colors ${
                       temporary
                         ? 'border-amber-700/60 bg-amber-950/40 text-amber-300'
-                        : 'border-zinc-800 text-zinc-400 hover:bg-white/[0.05]'
+                        : 'border-zinc-800 text-zinc-400 hover:bg-surface-hover'
                     }`}
                   >
                     <IconEyeOff className="h-3.5 w-3.5" />
@@ -1222,7 +1222,7 @@ export function ChatPanel({
                       aria-label="Model"
                       aria-haspopup="listbox"
                       aria-expanded={modelPickerOpen}
-                      className="flex max-w-[16rem] items-center gap-1.5 rounded-lg border border-zinc-800 px-2 py-1 text-[11px] text-zinc-300 transition-colors hover:bg-white/[0.05]"
+                      className="flex max-w-[16rem] items-center gap-1.5 rounded-lg border border-zinc-800 px-2 py-1 text-[11px] text-zinc-300 transition-colors hover:bg-surface-hover"
                     >
                       <IconCpu className="h-3.5 w-3.5 text-zinc-500" />
                       <span className="truncate font-mono">
@@ -1246,7 +1246,7 @@ export function ChatPanel({
                           aria-pressed={effectiveEffort === value}
                           className={`rounded-md px-1.5 py-0.5 text-[10px] transition-colors ${
                             effectiveEffort === value
-                              ? 'bg-white/[0.09] text-zinc-100'
+                              ? 'bg-surface-hover text-zinc-100'
                               : 'text-zinc-500 hover:text-zinc-300'
                           }`}
                         >

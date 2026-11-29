@@ -13,6 +13,93 @@
   --color-nexus-900: #312e81;
 }
 
+/* ---------------------------------------------------------------------------
+   Theme tokens (issue #140).
+
+   Components never name a colour for chrome: they use `bg-surface`,
+   `border-line`, `bg-rail`, `bg-popover` and the zinc/nexus/state scales. The
+   dark values live in `@theme` below; the light theme redefines the *same*
+   variables, so one attribute on `<html>` flips every surface coherently
+   instead of hunting for inverted copies of each class.
+   --------------------------------------------------------------------------- */
+@theme {
+  --color-rail: #0a0a0b;
+  --color-popover: #141416;
+  --color-surface: rgb(255 255 255 / 0.025);
+  --color-surface-hover: rgb(255 255 255 / 0.06);
+  --color-line: rgb(255 255 255 / 0.08);
+}
+
+/* Light theme: the zinc scale is *role*-mapped (950 = page, 100 = primary
+   text), so light mode maps 950 to the lightest surface and 100 to the darkest
+   text. State colours shift to their 600/700 variants for contrast on white. */
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --color-rail: #ffffff;
+  --color-popover: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-hover: #f1f3f7;
+  --color-line: #dfe3ea;
+
+  --color-zinc-950: #f6f7f9;
+  --color-zinc-900: #eef0f4;
+  --color-zinc-800: #e2e6ec;
+  --color-zinc-700: #cfd5df;
+  --color-zinc-600: #98a0ad;
+  --color-zinc-500: #6b7280;
+  --color-zinc-400: #4b5563;
+  --color-zinc-300: #374151;
+  --color-zinc-200: #1f2430;
+  --color-zinc-100: #111318;
+
+  --color-nexus-100: #312e81;
+  --color-nexus-200: #3730a3;
+  --color-nexus-300: #4338ca;
+  --color-nexus-400: #4f46e5;
+
+  --color-emerald-300: #047857;
+  --color-emerald-400: #059669;
+  --color-amber-300: #b45309;
+  --color-amber-400: #d97706;
+  --color-red-300: #b91c1c;
+  --color-red-400: #dc2626;
+}
+
+/* highlight.js ships one dark stylesheet (imported in Markdown.tsx). On a light
+   code block its palette is unreadable, so the tokens are restated here with the
+   conventional light values instead of loading a second stylesheet. */
+:root[data-theme='light'] .hljs {
+  color: #24292f;
+}
+:root[data-theme='light'] .hljs-keyword,
+:root[data-theme='light'] .hljs-selector-tag,
+:root[data-theme='light'] .hljs-literal {
+  color: #cf222e;
+}
+:root[data-theme='light'] .hljs-string,
+:root[data-theme='light'] .hljs-attr {
+  color: #0a3069;
+}
+:root[data-theme='light'] .hljs-title,
+:root[data-theme='light'] .hljs-function,
+:root[data-theme='light'] .hljs-section {
+  color: #8250df;
+}
+:root[data-theme='light'] .hljs-number,
+:root[data-theme='light'] .hljs-built_in {
+  color: #0550ae;
+}
+:root[data-theme='light'] .hljs-comment,
+:root[data-theme='light'] .hljs-quote {
+  color: #6e7781;
+}
+:root[data-theme='light'] .hljs-variable,
+:root[data-theme='light'] .hljs-template-variable,
+:root[data-theme='light'] .hljs-tag {
+  color: #116329;
+}
+
 html,
 body,
 #root {

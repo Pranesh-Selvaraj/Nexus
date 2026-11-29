@@ -74,15 +74,15 @@ export function Sidebar({
   const navItemCompact = (active: boolean) =>
     `flex w-full items-center justify-center rounded-lg py-2 transition-colors ${
       active
-        ? 'bg-white/[0.07] text-zinc-100'
-        : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
+        ? 'bg-surface-hover text-zinc-100'
+        : 'text-zinc-400 hover:bg-surface-hover hover:text-zinc-100'
     }`;
 
   const navItem = (active: boolean) =>
     `flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-start text-[13px] transition-colors ${
       active
-        ? 'bg-white/[0.07] text-zinc-100'
-        : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
+        ? 'bg-surface-hover text-zinc-100'
+        : 'text-zinc-400 hover:bg-surface-hover hover:text-zinc-100'
     }`;
 
   const displayName = user.name ?? user.email;
@@ -115,7 +115,7 @@ export function Sidebar({
 
   return (
     <aside
-      className={`flex h-full shrink-0 flex-col border-e border-white/[0.06] bg-[#0a0a0b] transition-[width] duration-150 ${
+      className={`flex h-full shrink-0 flex-col border-e border-line bg-rail transition-[width] duration-150 ${
         collapsed ? 'w-[56px]' : 'w-[248px]'
       }`}
     >
@@ -128,7 +128,7 @@ export function Sidebar({
           className="flex min-w-0 items-center gap-2.5 rounded-lg py-0.5 text-zinc-100"
           aria-label={appName}
         >
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.05] ring-1 ring-inset ring-white/[0.08]">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-surface-hover ring-1 ring-inset ring-line">
             <NexusLogo className="h-3 w-[22px] text-nexus-400" />
           </span>
           {!collapsed && (
@@ -140,7 +140,7 @@ export function Sidebar({
         {onClose ? (
           <button
             onClick={onClose}
-            className="rounded-lg border border-white/10 px-2 py-1 text-[11px] text-zinc-400 md:hidden"
+            className="rounded-lg border border-line px-2 py-1 text-[11px] text-zinc-400 md:hidden"
           >
             {t('common.close')}
           </button>
@@ -154,7 +154,7 @@ export function Sidebar({
             title={
               collapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')
             }
-            className="rounded-md p-1.5 text-zinc-500 transition-colors hover:bg-white/[0.06] hover:text-zinc-200"
+            className="rounded-md p-1.5 text-zinc-500 transition-colors hover:bg-surface-hover hover:text-zinc-200"
           >
             <IconPanelLeft
               className={`h-4 w-4 transition-transform ${collapsed ? 'rotate-180' : ''}`}
@@ -228,7 +228,7 @@ export function Sidebar({
       )}
 
       {/* Account */}
-      <div className="border-t border-white/[0.06] p-2">
+      <div className="border-t border-line p-2">
         <PopoverMenu
           items={menuItems}
           header={
@@ -258,9 +258,9 @@ export function Sidebar({
                 collapsed
                   ? 'w-full justify-center p-1.5'
                   : 'w-full gap-2 px-1.5 py-1.5'
-              } ${open ? 'bg-white/[0.07]' : 'hover:bg-white/[0.04]'}`}
+              } ${open ? 'bg-surface-hover' : 'hover:bg-surface-hover'}`}
             >
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-[11px] font-semibold text-zinc-300">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-hover text-[11px] font-semibold text-zinc-300">
                 {displayName[0]?.toUpperCase()}
               </span>
               {!collapsed && (

@@ -46,8 +46,8 @@ export function SettingsNav({
                 aria-current={isActive ? 'true' : undefined}
                 className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-[7px] text-start text-[13px] transition-colors ${
                   isActive
-                    ? 'bg-white/[0.07] text-zinc-100'
-                    : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
+                    ? 'bg-surface-hover text-zinc-100'
+                    : 'text-zinc-400 hover:bg-surface-hover hover:text-zinc-100'
                 }`}
               >
                 <span className={isActive ? 'text-nexus-300' : 'text-zinc-500'}>
@@ -98,8 +98,8 @@ export function SettingsTabs({
             onClick={() => onSelect(item.id)}
             className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs transition-colors ${
               isActive
-                ? 'bg-white/[0.09] text-zinc-100'
-                : 'bg-white/[0.03] text-zinc-400'
+                ? 'bg-surface-hover text-zinc-100'
+                : 'bg-surface-hover text-zinc-400'
             }`}
           >
             {item.title}

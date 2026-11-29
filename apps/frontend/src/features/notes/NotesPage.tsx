@@ -156,7 +156,7 @@ export function NotesPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="border-b border-white/[0.06] px-4 py-3 lg:px-6">
+      <header className="border-b border-line px-4 py-3 lg:px-6">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="me-2 text-[15px] font-semibold text-zinc-100">
             Notes
@@ -168,7 +168,7 @@ export function NotesPage() {
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search every note"
               aria-label="Search notes"
-              className="w-full rounded-lg border border-white/10 bg-white/[0.04] py-1.5 pe-3 ps-8 text-[13px] text-zinc-200 outline-none transition-colors placeholder:text-zinc-600 focus:border-nexus-500"
+              className="w-full rounded-lg border border-line bg-surface-hover py-1.5 pe-3 ps-8 text-[13px] text-zinc-200 outline-none transition-colors placeholder:text-zinc-600 focus:border-nexus-500"
             />
           </div>
           <button
@@ -192,7 +192,7 @@ export function NotesPage() {
 
       <div className="flex min-h-0 flex-1">
         {/* List */}
-        <div className="w-72 shrink-0 overflow-y-auto border-e border-white/[0.06] p-2">
+        <div className="w-72 shrink-0 overflow-y-auto border-e border-line p-2">
           {notes.isLoading && (
             <p className="px-2 py-1 text-[11px] text-zinc-600">
               Loading notes…
@@ -216,8 +216,8 @@ export function NotesPage() {
                   onClick={() => setSelectedId(note.id)}
                   className={`block w-full rounded-lg px-2.5 py-1.5 text-start transition-colors ${
                     note.id === selectedId
-                      ? 'bg-white/[0.07]'
-                      : 'hover:bg-white/[0.04]'
+                      ? 'bg-surface-hover'
+                      : 'hover:bg-surface-hover'
                   }`}
                 >
                   <span className="block truncate text-[13px] text-zinc-200">
@@ -256,12 +256,12 @@ export function NotesPage() {
                     scheduleSave(event.target.value, draftBody);
                   }}
                   aria-label="Note title"
-                  className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-1 py-1 text-[15px] font-semibold text-zinc-100 outline-none transition-colors hover:border-white/10 focus:border-nexus-500"
+                  className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-1 py-1 text-[15px] font-semibold text-zinc-100 outline-none transition-colors hover:border-line focus:border-nexus-500"
                 />
                 <button
                   onClick={() => setPreview((on) => !on)}
                   aria-pressed={preview}
-                  className="rounded-lg border border-white/10 px-2.5 py-1 text-[11px] text-zinc-400 transition-colors hover:bg-white/[0.06]"
+                  className="rounded-lg border border-line px-2.5 py-1 text-[11px] text-zinc-400 transition-colors hover:bg-surface-hover"
                 >
                   {preview ? 'Edit' : 'Preview'}
                 </button>
@@ -276,7 +276,7 @@ export function NotesPage() {
                   className={`rounded-lg border px-2.5 py-1 text-[11px] transition-colors ${
                     confirmDelete
                       ? 'border-red-800 bg-red-950/40 text-red-300'
-                      : 'border-white/10 text-zinc-400 hover:bg-white/[0.06]'
+                      : 'border-line text-zinc-400 hover:bg-surface-hover'
                   }`}
                 >
                   {confirmDelete ? 'Delete?' : 'Delete'}
@@ -299,7 +299,7 @@ export function NotesPage() {
 
               <div className="mt-3">
                 {preview ? (
-                  <div className="markdown-body rounded-xl border border-white/[0.07] bg-white/[0.02] p-4">
+                  <div className="markdown-body rounded-xl border border-line bg-surface p-4">
                     <Markdown content={draftBody || '_Empty note_'} />
                   </div>
                 ) : (
@@ -313,7 +313,7 @@ export function NotesPage() {
                     dir="auto"
                     placeholder="Write in Markdown — headings, lists, quotes, code."
                     rows={18}
-                    className="w-full rounded-xl border border-white/[0.07] bg-white/[0.02] px-4 py-3 text-[13px] leading-relaxed text-zinc-200 outline-none transition-colors placeholder:text-zinc-600 focus:border-nexus-500"
+                    className="w-full rounded-xl border border-line bg-surface px-4 py-3 text-[13px] leading-relaxed text-zinc-200 outline-none transition-colors placeholder:text-zinc-600 focus:border-nexus-500"
                   />
                 )}
               </div>

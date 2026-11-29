@@ -93,14 +93,12 @@ export function PopoverMenu({
           ref={panelRef}
           role="menu"
           aria-label="Account"
-          className={`absolute bottom-[calc(100%+6px)] z-50 w-56 overflow-hidden rounded-xl border border-white/10 bg-[#141416] p-1 shadow-2xl shadow-black/60 ${
+          className={`absolute bottom-[calc(100%+6px)] z-50 w-56 overflow-hidden rounded-xl border border-line bg-popover p-1 shadow-2xl shadow-black/60 ${
             align === 'end' ? 'end-0' : 'start-0'
           }`}
         >
           {header && (
-            <div className="border-b border-white/[0.06] px-2.5 py-2">
-              {header}
-            </div>
+            <div className="border-b border-line px-2.5 py-2">{header}</div>
           )}
           {items.map((item, index) => (
             <button
@@ -108,7 +106,7 @@ export function PopoverMenu({
               role="menuitem"
               type="button"
               onClick={() => select(item)}
-              className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-start text-[13px] transition-colors hover:bg-white/[0.06] focus:bg-white/[0.06] focus:outline-none ${
+              className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-start text-[13px] transition-colors hover:bg-surface-hover focus:bg-surface-hover focus:outline-none ${
                 item.tone === 'danger' ? 'text-red-400' : 'text-zinc-300'
               } ${index === 0 && !header ? 'mt-0.5' : ''}`}
             >

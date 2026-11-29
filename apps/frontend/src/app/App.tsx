@@ -269,16 +269,16 @@ export default function App() {
       )}
 
       <main className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center gap-2 border-b border-white/[0.06] bg-[#0a0a0b] px-3 py-2 md:hidden">
+        <div className="flex items-center gap-2 border-b border-line bg-rail px-3 py-2 md:hidden">
           <button
             onClick={() => setSidebarOpen(true)}
-            className="rounded-lg border border-white/10 p-1.5 text-zinc-300"
+            className="rounded-lg border border-line p-1.5 text-zinc-300"
             aria-label={t('nav.openMenu')}
           >
             <IconMenu className="h-4 w-4" />
           </button>
           <span className="flex items-center gap-2 text-[13px] font-semibold text-zinc-100">
-            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-white/[0.05] ring-1 ring-inset ring-white/[0.08]">
+            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-surface-hover ring-1 ring-inset ring-line">
               <NexusLogo className="h-2.5 w-[19px] text-nexus-400" />
             </span>
             {appName}
