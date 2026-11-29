@@ -561,7 +561,10 @@ export function ChatPanel({
                         : 'text-zinc-300 hover:bg-zinc-800'
                     }`}
                   >
-                    <span className="block truncate text-sm font-medium">
+                    <span
+                      dir="auto"
+                      className="block truncate text-sm font-medium"
+                    >
                       {conversation.title}
                     </span>
                     <span className="text-[11px] text-zinc-500">
@@ -598,6 +601,7 @@ export function ChatPanel({
           <div className="flex items-start justify-between gap-3 border-b border-zinc-800 px-4 py-3 md:px-6 md:py-4">
             <div className="min-w-0 flex-1">
               <h1
+                dir="auto"
                 className="truncate text-base font-bold md:text-lg"
                 title={activeTitle ?? workspaceName}
               >
@@ -655,7 +659,7 @@ export function ChatPanel({
           >
             <div className="mx-auto max-w-3xl px-3 py-4 md:px-6 md:py-6">
               {messages.length === 0 && !streaming && (
-                <div className="mt-16 text-center text-zinc-500">
+                <div className="mt-16 text-center text-zinc-500" dir="auto">
                   <p className="text-sm">
                     {activeConversationId
                       ? 'This conversation is empty.'
@@ -1066,6 +1070,9 @@ export function ChatPanel({
                   onKeyDown={handleKeyDown}
                   rows={2}
                   aria-label="Message"
+                  // `dir="auto"` keeps an English placeholder (and an English
+                  // question) left-to-right inside an RTL interface.
+                  dir="auto"
                   placeholder={`Ask about the documents in "${workspaceName}"...`}
                   className="max-h-40 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-zinc-600"
                 />

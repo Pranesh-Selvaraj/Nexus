@@ -10,6 +10,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { ToastProvider } from '../components/Toast';
+import '../i18n';
 import { createTrpcClient, trpc } from '../platform/trpc';
 import { emitUnauthorized, isUnauthorizedError } from '../platform/session';
 import '../styles/globals.css';

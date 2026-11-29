@@ -8,6 +8,8 @@ import { Button } from '../../ui/Button';
 import { Field } from '../../ui/Field';
 import { Panel } from '../../ui/Panel';
 import { acceptInvite, fetchInvitePreview } from '../../lib/invites';
+import { useTranslation } from '../../i18n';
+import { LocaleToggle } from '../../components/LocaleToggle';
 
 interface Props {
   token: string;
@@ -23,6 +25,7 @@ const labelClass = 'mb-1 block text-xs font-medium text-zinc-400';
  * confirms the existing account's) and is signed in and added on submit.
  */
 export function InvitePage({ token, onAccepted }: Props) {
+  const { t, i18n } = useTranslation();
   const [preview, setPreview] = useState<InvitationPreview | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [password, setPassword] = useState('');
@@ -37,7 +40,9 @@ export function InvitePage({ token, onAccepted }: Props) {
     void fetchInvitePreview(token).then((result) => {
       if (cancelled) return;
       if (result.preview) setPreview(result.preview);
-      else setLoadError(result.error ?? 'This invitation link is not valid');
+      // Store a key (or the server's message) and translate at render, so the
+      // fetch effect does not depend on the current language.
+      else setLoadError(result.error ?? 'invite.invalid');
     });
     return () => {
       cancelled = true;
@@ -59,16 +64,16 @@ export function InvitePage({ token, onAccepted }: Props) {
       return;
     }
     setBusy(false);
-    setError(result.error ?? 'Could not accept this invitation.');
+    setError(result.error ?? t('login.fallbackError'));
   }
 
   const unusable =
     preview != null && preview.status !== 'pending'
       ? preview.status === 'expired'
-        ? 'This invitation link has expired. Ask the topic owner for a new one.'
+        ? t('invite.expired')
         : preview.status === 'revoked'
-          ? 'This invitation was revoked by the topic owner.'
-          : 'This invitation has already been used. Sign in instead.'
+          ? t('invite.revoked')
+          : t('invite.used')
       : null;
 
   return (
@@ -88,18 +93,21 @@ export function InvitePage({ token, onAccepted }: Props) {
             <NexusLogo className="h-4 w-[30px] text-white" />
           </div>
           <h1 className="text-xl font-semibold tracking-tight">
-            Join a Nexus topic
+            {t('invite.title')}
           </h1>
           <p className="mt-1 text-xs text-zinc-500">
             {preview
-              ? `You were invited to “${preview.workspaceName}” as a ${preview.role}`
-              : 'Checking your invitation…'}
+              ? t('invite.invitedAs', {
+                  workspace: preview.workspaceName,
+                  role: preview.role,
+                })
+              : t('invite.checking')}
           </p>
         </div>
 
         <Panel className="p-6">
           {!preview && !loadError && (
-            <p className="text-xs text-zinc-500">Checking the link…</p>
+            <p className="text-xs text-zinc-500">{t('invite.checking')}</p>
           )}
 
           {loadError && (
@@ -107,7 +115,7 @@ export function InvitePage({ token, onAccepted }: Props) {
               role="alert"
               className="rounded-lg border border-red-900/60 bg-red-950/40 px-3 py-2 text-xs text-red-300"
             >
-              {loadError}
+              {t(loadError)}
             </p>
           )}
 
@@ -129,7 +137,7 @@ export function InvitePage({ token, onAccepted }: Props) {
             <form onSubmit={handleSubmit} className="space-y-4" noValidate>
               <div className="rounded-lg border border-zinc-800 bg-zinc-950/60 px-3 py-2">
                 <p className="text-[11px] uppercase tracking-wider text-zinc-500">
-                  Invited address
+                  {t('invite.invitedAddress')}
                 </p>
                 <p className="mt-0.5 break-all text-sm text-zinc-200">
                   {preview.email}
@@ -141,8 +149,10 @@ export function InvitePage({ token, onAccepted }: Props) {
                   id="name"
                   label={
                     <>
-                      Your name{' '}
-                      <span className="text-zinc-600">(optional)</span>
+                      {t('invite.yourName')}{' '}
+                      <span className="text-zinc-600">
+                        ({t('login.optional')})
+                      </span>
                     </>
                   }
                   autoComplete="name"
@@ -161,7 +171,7 @@ export function InvitePage({ token, onAccepted }: Props) {
                       : 'Choose a password'}
                   </label>
                   <span className="mb-1 text-[11px] text-zinc-600">
-                    at least 8 characters
+                    {t('login.passwordHint')}
                   </span>
                 </div>
                 <div className="relative">
@@ -191,13 +201,13 @@ export function InvitePage({ token, onAccepted }: Props) {
                     aria-pressed={showPassword}
                     className="absolute inset-y-0 right-2 my-auto h-6 rounded px-2 text-[11px] font-medium text-zinc-500 transition-colors hover:text-zinc-200"
                   >
-                    {showPassword ? 'Hide' : 'Show'}
+                    {showPassword ? t('common.hide') : t('common.show')}
                   </button>
                 </div>
                 <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-600">
                   {preview.accountExists
-                    ? 'This address already has an account. Enter its password to join the topic with it.'
-                    : 'This creates your account and adds you to the topic in one step.'}
+                    ? t('invite.existingAccountHint')
+                    : t('invite.newAccountHint')}
                 </p>
               </div>
 
@@ -218,28 +228,35 @@ export function InvitePage({ token, onAccepted }: Props) {
                 className="w-full"
               >
                 {busy
-                  ? 'Joining…'
+                  ? t('invite.joining')
                   : preview.accountExists
-                    ? 'Join this topic'
-                    : 'Create account and join'}
+                    ? t('invite.join')
+                    : t('invite.createAndJoin')}
               </Button>
             </form>
           )}
         </Panel>
 
-        <p className="mt-4 text-center text-[11px] text-zinc-600">
-          Invitation expires {preview ? formatDate(preview.expiresAt) : '—'}
-        </p>
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <p className="text-[11px] text-zinc-600">
+            {t('invite.expires', {
+              date: preview
+                ? formatDate(preview.expiresAt, i18n.language)
+                : '—',
+            })}
+          </p>
+          <LocaleToggle />
+        </div>
       </div>
     </div>
   );
 }
 
-function formatDate(iso: string): string {
+function formatDate(iso: string, locale: string): string {
   const date = new Date(iso);
   return Number.isNaN(date.getTime())
     ? iso
-    : date.toLocaleDateString(undefined, {
+    : date.toLocaleDateString(locale, {
         month: 'short',
         day: 'numeric',
         year: 'numeric',

@@ -32,7 +32,10 @@ export function LanguagePanel({ workspaceId, config }: Props) {
   const [tab, setTab] = useState<Tab>('vocabulary');
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    // Still-English panel (translated in 11d): dir="auto" keeps the copy LTR
+    // inside an RTL document; the first strong character flips it once the
+    // copy is Arabic.
+    <div dir="auto" className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-1 overflow-x-auto border-b border-zinc-800 px-3 py-2">
         {TABS.map((item) => (
           <button

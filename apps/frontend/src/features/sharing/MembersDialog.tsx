@@ -110,6 +110,7 @@ export function MembersDialog({ workspaceId, isOwner, onClose }: Props) {
       onClick={onClose}
     >
       <div
+        dir="auto"
         className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-zinc-700 bg-zinc-900 p-5 sm:rounded-2xl"
         onClick={(event) => event.stopPropagation()}
       >
