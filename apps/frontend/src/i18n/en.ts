@@ -29,6 +29,8 @@ export const en = {
     settings: 'Settings',
     signOut: 'Sign out',
     account: 'Account',
+    collapseSidebar: 'Collapse sidebar',
+    expandSidebar: 'Expand sidebar',
     yourTopics: 'Your topics',
     openMenu: 'Open menu',
     mainNavigation: 'Main',

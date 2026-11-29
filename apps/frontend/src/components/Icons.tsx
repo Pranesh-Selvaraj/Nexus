@@ -88,6 +88,13 @@ export const IconMenu = ({ className }: { className?: string }) => (
   </Svg>
 );
 
+export const IconPanelLeft = ({ className }: { className?: string }) => (
+  <Svg className={className}>
+    <rect x="3" y="4" width="18" height="16" rx="2.5" />
+    <path d="M9.5 4v16" />
+  </Svg>
+);
+
 export const IconLanguage = ({ className }: { className?: string }) => (
   <Svg className={className}>
     <circle cx="12" cy="12" r="8.5" />
