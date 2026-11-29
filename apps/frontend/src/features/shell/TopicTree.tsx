@@ -26,7 +26,7 @@ export function TopicTree({
   topicId,
   onOpenTopic,
 }: {
-  page: 'home' | 'topics' | 'notes' | 'topic' | 'settings';
+  page: 'home' | 'topics' | 'notes' | 'calendar' | 'topic' | 'settings';
   topicId: string | null;
   onOpenTopic: (id: string) => void;
 }) {

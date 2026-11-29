@@ -27,6 +27,7 @@ export const en = {
     home: 'Home',
     topics: 'Topics',
     notes: 'Notes',
+    calendar: 'Calendar',
     settings: 'Settings',
     signOut: 'Sign out',
     account: 'Account',
@@ -87,6 +88,7 @@ export const en = {
   },
   home: {
     eyebrow: 'Learning portal',
+    weekTitle: 'The week ahead',
     title: 'What do you want to learn today?',
     subtitle:
       'Bring a book, a lecture, a web page or a picture. Ask questions, practise with exercises, and review what you want to remember — technology, languages, art, anything.',
@@ -131,6 +133,20 @@ export const en = {
     delete: 'Delete',
     sourceCount_one: '{{count}} source',
     sourceCount_other: '{{count}} sources',
+  },
+  calendar: {
+    title: 'Calendar',
+    previousMonth: 'Previous month',
+    nextMonth: 'Next month',
+    today: 'Today',
+    topicFilter: 'Topic',
+    allTopics: 'All topics',
+    legendDue: 'due to review',
+    legendReviewed: 'reviewed',
+    totals: '{{due}} due · {{reviewed}} reviewed this view',
+    dayEmpty: 'Nothing scheduled and nothing reviewed on this day.',
+    topicCounts: '{{due}} due · {{reviewed}} reviewed',
+    review: 'Start review',
   },
   settings: {
     title: 'Settings',

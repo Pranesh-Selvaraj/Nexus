@@ -26,6 +26,7 @@ export type Route =
     }
   | { name: 'conversation'; id: string }
   | { name: 'notes' }
+  | { name: 'calendar' }
   | { name: 'settings' }
   | { name: 'share'; token: string }
   | { name: 'invite'; token: string }
@@ -82,6 +83,8 @@ export function parsePath(pathname: string): Route {
 
   if (root === 'notes' && rest.length === 0) return { name: 'notes' };
 
+  if (root === 'calendar' && rest.length === 0) return { name: 'calendar' };
+
   if (root === 'settings' && rest.length === 0) return { name: 'settings' };
 
   if (root === 'share' && rest.length === 1) {
@@ -111,6 +114,8 @@ export function pathFor(route: Route): string {
       return `/conversations/${route.id}`;
     case 'notes':
       return '/notes';
+    case 'calendar':
+      return '/calendar';
     case 'settings':
       return '/settings';
     case 'share':
@@ -125,7 +130,7 @@ export function pathFor(route: Route): string {
 /** Sidebar highlight for a route (public routes have no sidebar). */
 export function portalPageFor(
   route: Route,
-): 'home' | 'topics' | 'notes' | 'topic' | 'settings' {
+): 'home' | 'topics' | 'notes' | 'calendar' | 'topic' | 'settings' {
   switch (route.name) {
     case 'topics':
       return 'topics';
@@ -134,6 +139,8 @@ export function portalPageFor(
       return 'topic';
     case 'notes':
       return 'notes';
+    case 'calendar':
+      return 'calendar';
     case 'settings':
       return 'settings';
     default:

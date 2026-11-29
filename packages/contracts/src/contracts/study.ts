@@ -191,3 +191,59 @@ export const updateHighlightInputSchema = z.object({
 export const highlightIdSchema = z.object({
   highlightId: z.string().uuid(),
 });
+
+/**
+ * Calendar of due work and recorded reviews (issue #138).
+ *
+ * Day buckets are computed in the caller's time zone, not UTC: "due today" in
+ * UTC+5:30 must not start at 05:30 local. The client sends its IANA zone and
+ * the server buckets with `AT TIME ZONE`, which also handles DST edges.
+ */
+export const calendarRangeInputSchema = z.object({
+  /** First day, inclusive, as `YYYY-MM-DD`. */
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  /** Last day, inclusive, as `YYYY-MM-DD`. Absent means `from`. */
+  to: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+  workspaceId: z.string().uuid().optional(),
+  /** IANA zone, e.g. `Europe/Berlin`. Invalid values fall back to UTC. */
+  timeZone: z.string().max(64).optional(),
+});
+export type CalendarRangeInput = z.infer<typeof calendarRangeInputSchema>;
+
+export const calendarDaySchema = z.object({
+  date: z.string(),
+  /** Cards whose next review falls on this day. */
+  due: z.number().int().nonnegative(),
+  /** Reviews actually recorded on this day. */
+  reviewed: z.number().int().nonnegative(),
+});
+export type CalendarDay = z.infer<typeof calendarDaySchema>;
+
+export const calendarMonthSchema = z.object({
+  days: z.array(calendarDaySchema),
+  totals: z.object({
+    due: z.number().int().nonnegative(),
+    reviewed: z.number().int().nonnegative(),
+  }),
+  /** Zone actually used (the fallback is visible, not silent). */
+  timeZone: z.string(),
+});
+export type CalendarMonth = z.infer<typeof calendarMonthSchema>;
+
+/** Per-topic breakdown for one day. */
+export const calendarDayDetailSchema = z.object({
+  date: z.string(),
+  timeZone: z.string(),
+  topics: z.array(
+    z.object({
+      workspaceId: z.string().uuid(),
+      workspaceName: z.string(),
+      due: z.number().int().nonnegative(),
+      reviewed: z.number().int().nonnegative(),
+    }),
+  ),
+});
+export type CalendarDayDetail = z.infer<typeof calendarDayDetailSchema>;

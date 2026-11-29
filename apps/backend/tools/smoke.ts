@@ -886,6 +886,38 @@ try {
     progress.body?.result?.data,
   );
 
+  // Calendar read model (issue #138): three cards are scheduled and one review
+  // was recorded, so the month view must report both, bucketed by local day.
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const calendarMonth = await fetchJson(
+    `/trpc/calendar.month?input=${encodeURIComponent(
+      JSON.stringify({ from: todayIso, to: todayIso, timeZone: 'UTC' }),
+    )}`,
+    { method: 'GET' },
+  );
+  const todayEntry = (calendarMonth.body?.result?.data?.days ?? []).find(
+    (day: any) => day.date === todayIso,
+  );
+  print(
+    'calendar.month buckets due cards and reviews by day',
+    todayEntry?.due >= 1 && todayEntry?.reviewed === 1,
+    { todayEntry, totals: calendarMonth.body?.result?.data?.totals },
+  );
+  const calendarDetail = await fetchJson(
+    `/trpc/calendar.day?input=${encodeURIComponent(
+      JSON.stringify({ date: todayIso, timeZone: 'UTC' }),
+    )}`,
+    { method: 'GET' },
+  );
+  const studyTopicOnDay = (
+    calendarDetail.body?.result?.data?.topics ?? []
+  ).find((topic: any) => topic.workspaceId === studyWsId);
+  print(
+    'calendar.day attributes the day to its topic',
+    studyTopicOnDay?.due >= 1 && studyTopicOnDay?.reviewed === 1,
+    studyTopicOnDay,
+  );
+
   const exportCsv = await fetchJson(
     `/trpc/study.cards.exportCsv?input=${encodeURIComponent(JSON.stringify({ workspaceId: studyWsId }))}`,
     { method: 'GET' },
