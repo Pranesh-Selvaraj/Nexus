@@ -64,6 +64,9 @@ export const auditActionSchema = z.enum([
   'invitation.created',
   'invitation.revoked',
   'invitation.accepted',
+  'automation.created',
+  'automation.updated',
+  'automation.deleted',
 ]);
 export type AuditAction = z.infer<typeof auditActionSchema>;
 

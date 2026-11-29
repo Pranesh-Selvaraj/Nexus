@@ -13,6 +13,7 @@ export function SettingsSection({
   title,
   description,
   scope,
+  readOnly,
   children,
   aside,
 }: {
@@ -21,6 +22,8 @@ export function SettingsSection({
   description: string;
   /** `instance` settings apply to everyone; `personal` ones to this browser. */
   scope?: 'instance' | 'personal';
+  /** Owner-only section seen by a member: explain it instead of hiding it. */
+  readOnly?: boolean;
   children: ReactNode;
   /** Optional right-aligned action in the header (e.g. "Test connection"). */
   aside?: ReactNode;
@@ -57,6 +60,11 @@ export function SettingsSection({
                   }`}
                 >
                   {scope === 'personal' ? 'this device' : 'this instance'}
+                </span>
+              )}
+              {readOnly && (
+                <span className="ms-2 text-[10px] text-amber-400/90">
+                  only the instance owner can change these
                 </span>
               )}
             </p>

@@ -315,6 +315,19 @@ worker.on('failed', async (job, err) => {
           error: sanitizeForLog(err.message),
         },
       });
+
+      // Automations get the same event (#139): a rule can notify or log when
+      // indexing gives up. Errors are recorded per rule, never propagated.
+      await runAutomations({
+        trigger: 'document.failed',
+        workspaceId: owner.workspaceId,
+        userId: owner.ownerId,
+        data: {
+          documentId: job.data.documentId,
+          workspaceId: owner.workspaceId,
+          error: sanitizeForLog(err.message),
+        },
+      });
     }
   }
 

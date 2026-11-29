@@ -86,6 +86,9 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
     });
   }
 
+  const permissions = trpc.settings.permissions.useQuery(undefined);
+  const canEditInstance = permissions.data?.canEditInstance ?? true;
+
   const dirtyCount = useMemo(
     () =>
       data.filter((s) => {
@@ -255,6 +258,7 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
       <Field
         key={s.key}
         setting={s}
+        disabled={s.def.group !== 'ui' ? !canEditInstance : false}
         draft={drafts[s.key] ?? ''}
         secretDraft={secretDrafts[s.key] ?? ''}
         secretMode={secretMode[s.key] ?? false}
@@ -496,7 +500,7 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
               )}
               <button
                 onClick={() => void saveAll()}
-                disabled={saving || dirtyCount === 0}
+                disabled={saving || dirtyCount === 0 || !canEditInstance}
                 className="rounded-lg bg-nexus-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-nexus-500 disabled:opacity-40"
               >
                 {saving ? t('settings.saving') : t('settings.save')}
@@ -591,6 +595,7 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                 title={title}
                 description={description}
                 scope={section.scope}
+                readOnly={section.scope === 'instance' && !canEditInstance}
                 aside={
                   section.id === 'models' ? (
                     <button
@@ -1091,6 +1096,8 @@ interface FieldProps {
   draft: string;
   secretDraft: string;
   secretMode: boolean;
+  /** Instance settings are owner-only; a member sees them read-only. */
+  disabled?: boolean;
   onChange: (value: string) => void;
   onSecretChange: (value: string) => void;
   onToggleSecret: () => void;
@@ -1167,6 +1174,7 @@ function Field({
   draft,
   secretDraft,
   secretMode,
+  disabled = false,
   onChange,
   onSecretChange,
   onToggleSecret,
@@ -1189,6 +1197,7 @@ function Field({
                 onChange={(event) => onSecretChange(event.target.value)}
                 placeholder={setting.displayValue || 'New value'}
                 autoFocus
+                disabled={disabled}
                 className={INPUT_CLASS}
               />
               <button
@@ -1230,6 +1239,7 @@ function Field({
         <FieldLabel setting={setting} />
         <textarea
           value={draft}
+          disabled={disabled}
           placeholder={setting.value || 'Built-in default prompt'}
           onChange={(event) => onChange(event.target.value)}
           rows={4}
@@ -1249,6 +1259,7 @@ function Field({
           <div className="flex items-center gap-2.5">
             <input
               type="range"
+              disabled={disabled}
               min={def.min}
               max={def.max}
               step={def.step ?? 1}
@@ -1258,6 +1269,7 @@ function Field({
             />
             <input
               type="number"
+              disabled={disabled}
               min={def.min}
               max={def.max}
               step={def.step ?? 1}
@@ -1269,6 +1281,7 @@ function Field({
         ) : def.type === 'select' ? (
           <select
             value={value}
+            disabled={disabled}
             onChange={(event) => onChange(event.target.value)}
             className={INPUT_CLASS}
           >
@@ -1281,6 +1294,7 @@ function Field({
         ) : def.type === 'boolean' ? (
           <div className="flex sm:justify-end">
             <Switch
+              disabled={disabled}
               checked={value === 'true'}
               onChange={(next) => onChange(next ? 'true' : 'false')}
               label={def.label}

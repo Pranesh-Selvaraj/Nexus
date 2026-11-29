@@ -2,7 +2,12 @@ import OpenAI from 'openai';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 
-import { protectedProcedure, t } from '../../platform/auth/context.js';
+import {
+  isInstanceOwner,
+  ownerProcedure,
+  protectedProcedure,
+  t,
+} from '../../platform/auth/context.js';
 import {
   assertSecretsAvailable,
   isSecretSetting,
@@ -80,10 +85,19 @@ export const settingsRouter = t.router({
   }),
 
   /**
+   * What this account may do here. Instance settings are owner-only (they hold
+   * provider keys and deployment limits); the UI reads this instead of offering
+   * buttons the server will reject.
+   */
+  permissions: protectedProcedure.query(({ ctx }) => ({
+    canEditInstance: isInstanceOwner(ctx.user),
+  })),
+
+  /**
    * Update a single setting. An empty value resets it to the default
    * (env var or registry default). Secret keys require SETTINGS_SECRET.
    */
-  update: protectedProcedure
+  update: ownerProcedure
     .input(
       settingKeySchema.extend({
         value: z.string().max(4000),
@@ -123,7 +137,7 @@ export const settingsRouter = t.router({
    * cross-field invariants (chunk overlap < chunk size) are checked against
    * the final state rather than per-field save order.
    */
-  updateMany: protectedProcedure
+  updateMany: ownerProcedure
     .input(z.object({ values: settingValuesSchema }))
     .mutation(async ({ input }): Promise<SettingView[]> => {
       if (touchesSecrets(input.values)) {

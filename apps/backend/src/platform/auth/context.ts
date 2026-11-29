@@ -116,3 +116,27 @@ export const protectedProcedure = t.procedure.use(({ ctx, next }) => {
   }
   return next({ ctx: { ...ctx, user: ctx.user } });
 });
+
+/**
+ * Is this account the instance owner? In a single-user install the local
+ * account *is* the owner; with auth on, that account is still the one that
+ * configures the instance (SECURITY.md: "there is no separate admin login").
+ *
+ * Used to gate instance-wide settings and the queue admin, which any signed-in
+ * member could otherwise change — membership gives access to a workspace, not
+ * to the deployment's provider keys and limits.
+ */
+export function isInstanceOwner(user: { email: string }): boolean {
+  return user.email.trim().toLowerCase() === LOCAL_USER_EMAIL.toLowerCase();
+}
+
+/** `protectedProcedure` variant that only the instance owner may call. */
+export const ownerProcedure = protectedProcedure.use(({ ctx, next }) => {
+  if (!isInstanceOwner(ctx.user)) {
+    throw new TRPCError({
+      code: 'FORBIDDEN',
+      message: 'Only the instance owner can change this',
+    });
+  }
+  return next({ ctx });
+});
