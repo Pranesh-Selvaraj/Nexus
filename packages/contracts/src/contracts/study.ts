@@ -135,6 +135,26 @@ export const updateNoteInputSchema = z.object({
 
 export const noteIdSchema = z.object({ noteId: z.string().uuid() });
 
+/**
+ * Cross-topic notes surface (issue #136). Notes already belong to a workspace;
+ * this is the query a reader needs to find their own thinking without
+ * remembering which topic it was written in.
+ */
+export const allNotesInputSchema = z.object({
+  /** Case-insensitive substring over the title and body. */
+  query: z.string().trim().max(200).optional(),
+  /** Restrict to one topic ("workspace" in the data model). */
+  workspaceId: z.string().uuid().optional(),
+  limit: z.number().int().min(1).max(500).default(200),
+});
+export type AllNotesInput = z.infer<typeof allNotesInputSchema>;
+
+export const noteWithWorkspaceSchema = noteDTOSchema.extend({
+  /** The topic this note belongs to, for grouping and navigation. */
+  workspaceName: z.string(),
+});
+export type NoteWithWorkspace = z.infer<typeof noteWithWorkspaceSchema>;
+
 export const highlightDTOSchema = z.object({
   id: z.string().uuid(),
   workspaceId: z.string().uuid(),

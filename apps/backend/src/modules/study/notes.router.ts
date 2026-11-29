@@ -1,7 +1,12 @@
 import { TRPCError } from '@trpc/server';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, ilike, or } from 'drizzle-orm';
 
-import type { HighlightDTO, NoteDTO } from '@nexus/contracts';
+import {
+  allNotesInputSchema,
+  type HighlightDTO,
+  type NoteDTO,
+  type NoteWithWorkspace,
+} from '@nexus/contracts';
 import {
   createHighlightInputSchema,
   createNoteInputSchema,
@@ -136,6 +141,47 @@ async function assertTargetsInWorkspace(input: {
 
 export const notesRouter = t.router({
   notes: t.router({
+    /**
+     * Every note the caller can read, across topics (issue #136). Ownership is
+     * enforced by the workspace join, not by filtering client-side, and the
+     * search runs in SQL so a large library does not ship to the browser.
+     */
+    all: protectedProcedure
+      .input(allNotesInputSchema)
+      .query(async ({ ctx, input }): Promise<NoteWithWorkspace[]> => {
+        const filters = [workspaceAccessPredicate(ctx.user.id)];
+        if (input.workspaceId) {
+          filters.push(eq(notes.workspaceId, input.workspaceId));
+        }
+        if (input.query) {
+          // `%` and `_` are wildcards in LIKE; escape them so a search for
+          // "100%" stays a search for the literal text.
+          const term = `%${input.query.replace(/[\\%_]/g, (match) => `\\${match}`)}%`;
+          filters.push(
+            or(ilike(notes.title, term), ilike(notes.contentMd, term))!,
+          );
+        }
+        const rows = await db
+          .select({
+            note: notes,
+            workspaceName: workspaces.name,
+          })
+          .from(notes)
+          .innerJoin(workspaces, eq(workspaces.id, notes.workspaceId))
+          .where(and(...filters))
+          .orderBy(desc(notes.updatedAt))
+          .limit(input.limit);
+        const counts = await commentCounts(
+          undefined,
+          'note',
+          rows.map((row) => row.note.id),
+        );
+        return rows.map((row) => ({
+          ...toNoteDTO(row.note, counts),
+          workspaceName: row.workspaceName,
+        }));
+      }),
+
     list: protectedProcedure
       .input(workspaceIdSchema)
       .query(async ({ ctx, input }): Promise<NoteDTO[]> => {

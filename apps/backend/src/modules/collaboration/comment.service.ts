@@ -184,7 +184,8 @@ export async function deleteComment(
  * panel can show a badge without an N+1 request per row.
  */
 export async function commentCounts(
-  workspaceId: string,
+  /** Omit for a cross-workspace query: ids are UUIDs, so the filter is optional. */
+  workspaceId: string | undefined,
   targetKind: CommentTargetKind,
   targetIds: string[],
 ): Promise<Record<string, number>> {
@@ -197,7 +198,7 @@ export async function commentCounts(
     .from(comments)
     .where(
       and(
-        eq(comments.workspaceId, workspaceId),
+        workspaceId ? eq(comments.workspaceId, workspaceId) : undefined,
         eq(comments.targetKind, targetKind),
         inArray(comments.targetId, targetIds),
       ),

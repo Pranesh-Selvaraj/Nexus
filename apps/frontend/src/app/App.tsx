@@ -31,6 +31,12 @@ const TopicPage = lazy(() =>
     default: m.TopicPage,
   })),
 );
+const NotesPage = lazy(() =>
+  import('../features/notes/NotesPage').then((m) => ({
+    default: m.NotesPage,
+  })),
+);
+
 const SettingsPanel = lazy(() =>
   import('../features/settings/SettingsPanel').then((m) => ({
     default: m.SettingsPanel,
@@ -221,11 +227,13 @@ export default function App() {
           ? { name: 'home' }
           : next === 'topics'
             ? { name: 'topics' }
-            : next === 'settings'
-              ? { name: 'settings' }
-              : route.name === 'topic'
-                ? route
-                : { name: 'topics' },
+            : next === 'notes'
+              ? { name: 'notes' }
+              : next === 'settings'
+                ? { name: 'settings' }
+                : route.name === 'topic'
+                  ? route
+                  : { name: 'topics' },
       );
       setSidebarOpen(false);
     },
@@ -347,6 +355,7 @@ export default function App() {
                 onBackHome={() => navigate({ name: 'home' })}
               />
             ))}
+          {route.name === 'notes' && <NotesPage />}
           {route.name === 'settings' && (
             <SettingsPanel onBack={() => navigate({ name: 'home' })} />
           )}

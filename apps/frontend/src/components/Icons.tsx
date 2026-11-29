@@ -43,6 +43,13 @@ export const IconTopics = ({ className }: { className?: string }) => (
   </Svg>
 );
 
+export const IconNotes = ({ className }: { className?: string }) => (
+  <Svg className={className}>
+    <path d="M5 4.5h9.5L19 9v10.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1Z" />
+    <path d="M14 4.5V9h4.5M8 13h8M8 16.5h5" />
+  </Svg>
+);
+
 export const IconSettings = ({ className }: { className?: string }) => (
   <Svg className={className}>
     <circle cx="12" cy="12" r="3" />

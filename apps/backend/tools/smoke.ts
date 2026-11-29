@@ -861,6 +861,41 @@ try {
       highlightsList.body?.result?.data?.length === 1,
   );
 
+  // Cross-topic notes surface (issue #136): the global query returns the note
+  // with its topic name, filters on body text in SQL, and never leaks a note
+  // from a workspace the caller cannot read.
+  const allNotes = await fetchJson(
+    `/trpc/notes.notes.all?input=${encodeURIComponent(JSON.stringify({ query: 'hello' }))}`,
+    { method: 'GET' },
+  );
+  const globalNote = (allNotes.body?.result?.data ?? []).find(
+    (note: any) => note.id === createdNote.body?.result?.data?.id,
+  );
+  print(
+    'notes.notes.all finds a note across topics with its topic name',
+    Boolean(globalNote) &&
+      globalNote.workspaceName === 'Study Smoke' &&
+      globalNote.workspaceId === studyWsId,
+  );
+  const allNotesMiss = await fetchJson(
+    `/trpc/notes.notes.all?input=${encodeURIComponent(JSON.stringify({ query: 'zzz-no-such-text' }))}`,
+    { method: 'GET' },
+  );
+  print(
+    'notes.notes.all filters on body text',
+    (allNotesMiss.body?.result?.data ?? []).length === 0,
+  );
+  const allNotesScoped = await fetchJson(
+    `/trpc/notes.notes.all?input=${encodeURIComponent(JSON.stringify({ workspaceId: studyWsId }))}`,
+    { method: 'GET' },
+  );
+  print(
+    'notes.notes.all honours a topic filter',
+    (allNotesScoped.body?.result?.data ?? []).every(
+      (note: any) => note.workspaceId === studyWsId,
+    ) && (allNotesScoped.body?.result?.data ?? []).length === 1,
+  );
+
   await fetchJson('/trpc/workspace.delete', {
     method: 'POST',
     body: JSON.stringify({ workspaceId: studyWsId }),

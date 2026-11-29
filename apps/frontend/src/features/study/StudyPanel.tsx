@@ -47,10 +47,16 @@ export function StudyPanel({ workspaceId, initialTab }: Props) {
             : `Syncing ${pending} offline review${pending === 1 ? '' : 's'}…`}
         </div>
       )}
-      <div className="flex items-center gap-1 overflow-x-auto border-b border-zinc-800 px-3 py-2">
+      <div
+        role="tablist"
+        aria-label="Practice"
+        className="flex items-center gap-1 overflow-x-auto border-b border-zinc-800 px-3 py-2"
+      >
         {TABS.map((item) => (
           <button
             key={item.id}
+            role="tab"
+            aria-selected={tab === item.id}
             onClick={() => setTab(item.id)}
             className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
               tab === item.id

@@ -30,7 +30,7 @@ test('deep links: topic, mode, study sub-view and Back/Forward', async ({
   ).toBeVisible();
   // Practice is the active mode, so the study tabs are on screen.
   await expect(
-    page.getByRole('button', { name: 'Dashboard', exact: true }),
+    page.getByRole('tab', { name: 'Dashboard', exact: true }),
   ).toBeVisible();
 
   await page.reload({ waitUntil: 'networkidle' });
@@ -38,7 +38,7 @@ test('deep links: topic, mode, study sub-view and Back/Forward', async ({
     page.getByRole('heading', { name: workspaceName }),
   ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Dashboard', exact: true }),
+    page.getByRole('tab', { name: 'Dashboard', exact: true }),
   ).toBeVisible();
 
   // --- a study sub-view deep link opens that view ------------------------
