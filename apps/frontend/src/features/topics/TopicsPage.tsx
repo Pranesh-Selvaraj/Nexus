@@ -5,6 +5,11 @@ import type { WorkspaceArchive } from '@nexus/contracts';
 
 import { useToast } from '../../components/Toast';
 import { trpc } from '../../platform/trpc';
+import {
+  TOPIC_KIND_LABELS,
+  topicKindSchema,
+  type TopicKind,
+} from '@nexus/contracts';
 
 interface Props {
   onOpenTopic: (topicId: string) => void;
@@ -25,6 +30,8 @@ export function TopicsPage({ onOpenTopic, autoCreate = false }: Props) {
   const [creating, setCreating] = useState(autoCreate);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  // What the topic is decides which features exist for it (issue #150).
+  const [kind, setKind] = useState<TopicKind>('general');
   const fileInput = useRef<HTMLInputElement | null>(null);
   const [importing, setImporting] = useState(false);
 
@@ -66,6 +73,7 @@ export function TopicsPage({ onOpenTopic, autoCreate = false }: Props) {
     event.preventDefault();
     if (!name.trim()) return;
     create.mutate({
+      kind,
       name: name.trim(),
       description: description.trim() || undefined,
     });
@@ -163,7 +171,34 @@ export function TopicsPage({ onOpenTopic, autoCreate = false }: Props) {
             className="mt-5 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4"
           >
             <h2 className="text-sm font-semibold text-zinc-200">New topic</h2>
-            <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+            <fieldset className="mt-3">
+              <legend className="text-[11px] text-zinc-500">
+                What kind of topic is this?
+              </legend>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {topicKindSchema.options.map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    onClick={() => setKind(option)}
+                    aria-pressed={kind === option}
+                    title={TOPIC_KIND_LABELS[option].hint}
+                    className={`rounded-lg border px-3 py-1.5 text-xs transition-colors ${
+                      kind === option
+                        ? 'border-nexus-500 bg-nexus-600/20 text-nexus-200'
+                        : 'border-line text-zinc-400 hover:bg-surface-hover'
+                    }`}
+                  >
+                    {TOPIC_KIND_LABELS[option].label}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1 text-[11px] text-zinc-600">
+                {TOPIC_KIND_LABELS[kind].hint}
+              </p>
+            </fieldset>
+
+            <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
               <label className="text-[11px] text-zinc-500">
                 Topic name
                 <input

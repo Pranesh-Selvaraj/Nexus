@@ -23,6 +23,12 @@ export const workspaces = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     description: text('description'),
+    /**
+     * What this topic is (issue #150). Stored rather than derived from the pack
+     * metadata, so a hand-made topic has one too and the value survives a pack
+     * being removed.
+     */
+    kind: text('kind').notNull().default('general'),
     // Presentation/onboarding metadata: installed domain pack, icon, plan and
     // starter prompts. Null for ordinary topics.
     metadata: jsonb('metadata').$type<WorkspaceMetadata | null>(),

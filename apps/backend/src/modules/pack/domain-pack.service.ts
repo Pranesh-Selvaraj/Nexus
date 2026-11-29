@@ -1,4 +1,8 @@
-import type { PacksOverview, WorkspaceDTO } from '@nexus/contracts';
+import {
+  capabilitiesForKind,
+  type PacksOverview,
+  type WorkspaceDTO,
+} from '@nexus/contracts';
 
 import { db } from '../../platform/db/index.js';
 import { workspaceAccessPredicate } from '../workspaces/access.service.js';
@@ -126,6 +130,8 @@ export async function installPack(
     id: workspace.id,
     name: workspace.name,
     description: workspace.description,
+    kind: workspace.kind as WorkspaceDTO['kind'],
+    capabilities: capabilitiesForKind(workspace.kind),
     documentCount: 0,
     createdAt: new Date(workspace.createdAt).toISOString(),
     metadata: workspace.metadata ?? null,

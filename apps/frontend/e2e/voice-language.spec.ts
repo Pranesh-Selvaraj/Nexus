@@ -36,6 +36,9 @@ test('voice & language: read-aloud, mining, drills, CEFR and voice chat', async 
   await page
     .getByPlaceholder('e.g. Spanish B1, Linear algebra, Art history')
     .fill('Voice Language E2E');
+  // Voice and language drills exist only for a language topic (issue #150);
+  // picking the kind here also exercises the picker.
+  await page.getByRole('button', { name: 'Language', exact: true }).click();
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: 'Voice Language E2E' }).first(),

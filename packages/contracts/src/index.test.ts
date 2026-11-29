@@ -15,9 +15,17 @@ describe('workspace schemas', () => {
     expect(createWorkspaceInputSchema.safeParse({ name: '' }).success).toBe(
       false,
     );
+    // `kind` defaults to general, so every topic has one from creation.
     expect(
       createWorkspaceInputSchema.safeParse({ name: '  Research  ' }).data,
-    ).toEqual({ name: 'Research' });
+    ).toEqual({ name: 'Research', kind: 'general' });
+  });
+
+  it('rejects an unknown topic kind', () => {
+    expect(
+      createWorkspaceInputSchema.safeParse({ name: 'ok', kind: 'astrology' })
+        .success,
+    ).toBe(false);
   });
 
   it('enforces length bounds', () => {
@@ -35,7 +43,7 @@ describe('workspace schemas', () => {
         name: 'ok',
         description: '  trimmed  ',
       }).data,
-    ).toEqual({ name: 'ok', description: 'trimmed' });
+    ).toEqual({ name: 'ok', description: 'trimmed', kind: 'general' });
   });
 
   it('update schema requires a workspaceId uuid and allows partial fields', () => {

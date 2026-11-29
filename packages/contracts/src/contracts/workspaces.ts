@@ -37,6 +37,121 @@ export const removeWorkspaceMemberInputSchema = z.object({
   userId: z.string().uuid(),
 });
 
+/**
+ * What a topic *is*. The kind decides which features exist for it: a Python
+ * topic has no pronunciation drills, a Spanish topic has no CEFR-free zone.
+ * Chosen when the topic is created and changeable by its owner (issue #150).
+ */
+export const topicKindSchema = z.enum([
+  'language',
+  'technology',
+  'science',
+  'art',
+  'music',
+  'general',
+]);
+export type TopicKind = z.infer<typeof topicKindSchema>;
+
+/**
+ * Feature set for one kind. One source of truth: the server refuses an endpoint
+ * a kind does not have, and the UI does not render it, from the same map.
+ *
+ * `chat`, `practice` and `notes` are on for every kind — grounded questions,
+ * spaced repetition and writing things down are the product, not a specialty.
+ * The rest are genuinely language-specific: a vocabulary miner or a CEFR
+ * estimate has no meaning for a music-theory topic.
+ */
+export const topicCapabilitiesSchema = z.object({
+  /** Ask grounded questions with citations. */
+  chat: z.boolean(),
+  /** Flashcards, quizzes, studio artifacts and review scheduling. */
+  practice: z.boolean(),
+  /** Notes and highlights. */
+  notes: z.boolean(),
+  /** Read an answer aloud (TTS) — useful for every subject. */
+  readAloud: z.boolean(),
+  /** Push-to-talk tutor with spoken corrections. */
+  voiceTutor: z.boolean(),
+  /** Word mining into a vocabulary list. */
+  vocabulary: z.boolean(),
+  /** Speech-to-text drills. */
+  dictation: z.boolean(),
+  /** Pronunciation scoring. */
+  pronunciation: z.boolean(),
+  /** CEFR level estimate and progress. */
+  cefr: z.boolean(),
+});
+export type TopicCapabilities = z.infer<typeof topicCapabilitiesSchema>;
+
+const BASE: TopicCapabilities = {
+  chat: true,
+  practice: true,
+  notes: true,
+  readAloud: true,
+  voiceTutor: false,
+  vocabulary: false,
+  dictation: false,
+  pronunciation: false,
+  cefr: false,
+};
+
+export const TOPIC_CAPABILITIES: Record<TopicKind, TopicCapabilities> = {
+  language: {
+    ...BASE,
+    voiceTutor: true,
+    vocabulary: true,
+    dictation: true,
+    pronunciation: true,
+    cefr: true,
+  },
+  technology: BASE,
+  science: BASE,
+  art: BASE,
+  music: BASE,
+  general: BASE,
+};
+
+/** Capabilities for a kind, tolerant of an unknown stored value. */
+export function capabilitiesForKind(
+  kind: string | null | undefined,
+): TopicCapabilities {
+  return (
+    TOPIC_CAPABILITIES[(kind ?? 'general') as TopicKind] ??
+    TOPIC_CAPABILITIES.general
+  );
+}
+
+/** Human labels for the picker, in the interface's language-neutral order. */
+export const TOPIC_KIND_LABELS: Record<
+  TopicKind,
+  { label: string; hint: string }
+> = {
+  language: {
+    label: 'Language',
+    hint: 'Vocabulary, dictation, pronunciation and CEFR progress',
+  },
+  technology: {
+    label: 'Technology',
+    hint: 'Code, systems and tooling — chat, practice and notes',
+  },
+  science: {
+    label: 'Science',
+    hint: 'Papers, textbooks and concepts — chat, practice and notes',
+  },
+  art: {
+    label: 'Art',
+    hint: 'Looking practice and visual analysis — chat, practice and notes',
+  },
+  music: {
+    label: 'Music',
+    hint: 'Theory, listening and scores — chat, practice and notes',
+  },
+  general: {
+    label: 'General',
+    hint: 'Anything else — chat, practice and notes',
+  },
+};
+
 export const workspaceMetadataSchema = z.object({
   packId: z.string().optional(),
   icon: z.string().optional(),
@@ -50,6 +165,10 @@ export const workspaceDTOSchema = z.object({
   id: z.string().uuid(),
   name: z.string(),
   description: z.string().nullable(),
+  /** What this topic is; decides which features exist for it. */
+  kind: topicKindSchema,
+  /** Derived from `kind` on the server, so a client cannot drift. */
+  capabilities: topicCapabilitiesSchema,
   documentCount: z.number().int().nonnegative(),
   createdAt: z.string(),
   /** Present for topics installed from a domain pack. */
@@ -62,6 +181,13 @@ export type WorkspaceDTO = z.infer<typeof workspaceDTOSchema>;
 export const createWorkspaceInputSchema = z.object({
   name: z.string().trim().min(1).max(80),
   description: z.string().trim().max(240).optional(),
+  /** Defaults to `general`; the picker asks, the API does not guess a subject. */
+  kind: topicKindSchema.default('general'),
+});
+
+export const setWorkspaceKindInputSchema = z.object({
+  workspaceId: z.string().uuid(),
+  kind: topicKindSchema,
 });
 export type CreateWorkspaceInput = z.infer<typeof createWorkspaceInputSchema>;
 
