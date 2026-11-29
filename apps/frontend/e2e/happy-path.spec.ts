@@ -102,14 +102,14 @@ test('workspace -> upload -> index -> streamed chat answer', async ({
 
   // --- study loop: generate cards, review one, save a highlight --------
   await page.getByRole('button', { name: 'Practice' }).click();
-  await page.getByRole('button', { name: 'Decks' }).click();
+  await page.getByRole('tab', { name: 'Decks' }).click();
   await page.getByLabel('Document', { exact: true }).selectOption({ index: 1 });
   await page.getByRole('button', { name: 'Generate' }).click();
   await expect(page.getByText(/Created 3 flashcards/)).toBeVisible({
     timeout: 15_000,
   });
 
-  await page.getByRole('button', { name: 'Dashboard' }).click();
+  await page.getByRole('tab', { name: 'Dashboard' }).click();
   await page.getByRole('button', { name: /Start review/ }).click();
   await expect(
     page.getByText('What does Nexus combine for retrieval?'),
@@ -141,7 +141,7 @@ test('workspace -> upload -> index -> streamed chat answer', async ({
   );
 
   await page.getByRole('button', { name: 'Practice' }).click();
-  await page.getByRole('button', { name: 'Quizzes' }).click();
+  await page.getByRole('tab', { name: 'Quizzes' }).click();
   await page
     .getByLabel('Quiz document', { exact: true })
     .selectOption({ index: 1 });
@@ -159,7 +159,7 @@ test('workspace -> upload -> index -> streamed chat answer', async ({
   });
   await page.getByRole('button', { name: 'Back to quizzes' }).click();
 
-  await page.getByRole('button', { name: 'Artifacts' }).click();
+  await page.getByRole('tab', { name: 'Artifacts' }).click();
   await expect(page.getByText('Generate a study artifact')).toBeVisible({
     timeout: 10_000,
   });

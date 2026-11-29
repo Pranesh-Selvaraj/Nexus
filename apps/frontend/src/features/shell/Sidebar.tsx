@@ -8,6 +8,7 @@ import { IconPanelLeft } from '../../components/Icons';
 import {
   IconChevronUpDown,
   IconHome,
+  IconNotes,
   IconLanguage,
   IconLogout,
   IconSettings,
@@ -19,7 +20,7 @@ import { useTranslation } from '../../i18n';
 import { trpc } from '../../platform/trpc';
 import { useSidebarCollapsed } from './useSidebarCollapsed';
 
-export type PortalPage = 'home' | 'topics' | 'topic' | 'settings';
+export type PortalPage = 'home' | 'topics' | 'notes' | 'topic' | 'settings';
 
 interface Props {
   appName: string;
@@ -188,6 +189,19 @@ export function Sidebar({
         >
           <IconTopics />
           {!collapsed && t('nav.topics')}
+        </button>
+        <button
+          className={
+            collapsed
+              ? navItemCompact(page === 'notes')
+              : navItem(page === 'notes')
+          }
+          onClick={() => onNavigate('notes')}
+          aria-label={t('nav.notes')}
+          title={collapsed ? t('nav.notes') : undefined}
+        >
+          <IconNotes />
+          {!collapsed && t('nav.notes')}
         </button>
       </nav>
 

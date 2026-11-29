@@ -53,14 +53,14 @@ test('packs: install a domain pack and start learning from it', async ({
 
   // Practice -> Notes holds the plan; Decks holds the starter deck.
   await page.getByRole('button', { name: 'Practice' }).click();
-  await page.getByRole('button', { name: 'Notes', exact: true }).click();
+  await page.getByRole('tab', { name: 'Notes', exact: true }).click();
   await expect(
     page.getByText('A week of Python fundamentals').first(),
   ).toBeVisible({
     timeout: 20_000,
   });
 
-  await page.getByRole('button', { name: 'Decks' }).click();
+  await page.getByRole('tab', { name: 'Decks' }).click();
   await expect(page.getByText('Python foundations · starter deck')).toBeVisible(
     {
       timeout: 20_000,

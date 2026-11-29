@@ -40,6 +40,8 @@ export function LanguagePanel({ workspaceId, config }: Props) {
         {TABS.map((item) => (
           <button
             key={item.id}
+            role="tab"
+            aria-selected={tab === item.id}
             type="button"
             onClick={() => setTab(item.id)}
             className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${

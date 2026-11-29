@@ -75,7 +75,7 @@ test('voice & language: read-aloud, mining, drills, CEFR and voice chat', async 
   await expect(page.getByText('recuperación')).toBeVisible();
 
   // --- dictation diff scoring -------------------------------------------
-  await page.getByRole('button', { name: 'Dictation', exact: true }).click();
+  await page.getByRole('tab', { name: 'Dictation', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Dictation' })).toBeVisible();
   const target = await page.getByLabel('Sentence').inputValue();
   await page.getByLabel('Your transcription').fill(target);
@@ -86,9 +86,7 @@ test('voice & language: read-aloud, mining, drills, CEFR and voice chat', async 
   await expect(page.getByText(/words correct/)).toBeVisible();
 
   // --- pronunciation scoring (server transcription of a fake recording) --
-  await page
-    .getByRole('button', { name: 'Pronunciation', exact: true })
-    .click();
+  await page.getByRole('tab', { name: 'Pronunciation', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: 'Pronunciation' }),
   ).toBeVisible();
@@ -105,7 +103,7 @@ test('voice & language: read-aloud, mining, drills, CEFR and voice chat', async 
   });
 
   // --- CEFR progress -----------------------------------------------------
-  await page.getByRole('button', { name: 'Progress', exact: true }).click();
+  await page.getByRole('tab', { name: 'Progress', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: 'Language level' }),
   ).toBeVisible();

@@ -10,6 +10,7 @@ describe('parsePath', () => {
   it('maps the portal screens', () => {
     expect(parsePath('/')).toEqual({ name: 'home' });
     expect(parsePath('/topics')).toEqual({ name: 'topics' });
+    expect(parsePath('/notes')).toEqual({ name: 'notes' });
     expect(parsePath('/settings')).toEqual({ name: 'settings' });
   });
 
@@ -98,6 +99,7 @@ describe('pathFor', () => {
     { name: 'topic', id: 'abc', tab: 'practice', studyTab: 'review' },
     { name: 'topic', id: 'abc', tab: 'voice' },
     { name: 'conversation', id: 'conv-1' },
+    { name: 'notes' },
     { name: 'settings' },
     { name: 'share', token: 'nxs_abc' },
     { name: 'invite', token: 'nxi_abc' },
@@ -117,6 +119,7 @@ describe('portalPageFor', () => {
       'topic',
     );
     expect(portalPageFor({ name: 'conversation', id: 'c' })).toBe('topic');
+    expect(portalPageFor({ name: 'notes' })).toBe('notes');
     expect(portalPageFor({ name: 'settings' })).toBe('settings');
     expect(portalPageFor({ name: 'home' })).toBe('home');
   });

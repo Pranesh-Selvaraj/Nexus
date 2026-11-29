@@ -25,6 +25,7 @@ export type Route =
       studyTab?: StudyTab;
     }
   | { name: 'conversation'; id: string }
+  | { name: 'notes' }
   | { name: 'settings' }
   | { name: 'share'; token: string }
   | { name: 'invite'; token: string }
@@ -79,6 +80,8 @@ export function parsePath(pathname: string): Route {
     return { name: 'conversation', id: rest[0] ?? '' };
   }
 
+  if (root === 'notes' && rest.length === 0) return { name: 'notes' };
+
   if (root === 'settings' && rest.length === 0) return { name: 'settings' };
 
   if (root === 'share' && rest.length === 1) {
@@ -106,6 +109,8 @@ export function pathFor(route: Route): string {
           : `/topics/${route.id}/${route.tab}`;
     case 'conversation':
       return `/conversations/${route.id}`;
+    case 'notes':
+      return '/notes';
     case 'settings':
       return '/settings';
     case 'share':
@@ -120,13 +125,15 @@ export function pathFor(route: Route): string {
 /** Sidebar highlight for a route (public routes have no sidebar). */
 export function portalPageFor(
   route: Route,
-): 'home' | 'topics' | 'topic' | 'settings' {
+): 'home' | 'topics' | 'notes' | 'topic' | 'settings' {
   switch (route.name) {
     case 'topics':
       return 'topics';
     case 'topic':
     case 'conversation':
       return 'topic';
+    case 'notes':
+      return 'notes';
     case 'settings':
       return 'settings';
     default:

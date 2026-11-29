@@ -26,6 +26,7 @@ export const en = {
   nav: {
     home: 'Home',
     topics: 'Topics',
+    notes: 'Notes',
     settings: 'Settings',
     signOut: 'Sign out',
     account: 'Account',
