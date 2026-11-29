@@ -4,6 +4,12 @@ import type { UserDTO } from '@nexus/contracts';
 
 import { NexusLogo } from '../components/NexusLogo';
 import { fetchMe } from '../lib/auth';
+import {
+  applyDocumentLocale,
+  currentLocale,
+  initLocales,
+  useTranslation,
+} from '../i18n';
 import { onUnauthorized } from '../platform/session';
 import { trpc } from '../platform/trpc';
 import { Sidebar, type PortalPage } from '../features/shell/Sidebar';
@@ -56,6 +62,7 @@ export default function App() {
   // Navigation lives in the URL (ADR 0009): every screen is linkable and a
   // refresh keeps the learner where they were.
   const { route, navigate } = useRoute();
+  const { t, i18n } = useTranslation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [topicsAutoCreate, setTopicsAutoCreate] = useState(false);
 
@@ -66,6 +73,16 @@ export default function App() {
     // em dash and the positioning line are part of the brand kit.
     document.title = `${appName} — grounded learning workspace`;
   }, [appName]);
+
+  // `<html lang dir>` follows the interface language (issue #105). The packs are
+  // discovered once; a language without a pack is never offered or applied.
+  useEffect(() => {
+    void initLocales();
+  }, []);
+
+  useEffect(() => {
+    applyDocumentLocale(currentLocale());
+  }, [i18n.resolvedLanguage]);
 
   useEffect(() => onUnauthorized(() => setGate({ status: 'anonymous' })), []);
 
@@ -222,7 +239,7 @@ export default function App() {
           <button
             onClick={() => setSidebarOpen(true)}
             className="rounded-lg border border-zinc-800 px-2.5 py-1.5 text-sm text-zinc-300"
-            aria-label="Open menu"
+            aria-label={t('nav.openMenu')}
           >
             ☰
           </button>
@@ -235,7 +252,9 @@ export default function App() {
         <Suspense
           fallback={
             <div className="flex flex-1 items-center justify-center text-zinc-500">
-              <span className="animate-pulse text-sm">Loading...</span>
+              <span className="animate-pulse text-sm">
+                {t('common.loading')}
+              </span>
             </div>
           }
         >
@@ -300,16 +319,16 @@ export default function App() {
               <BootSplash />
             ) : (
               <MissingRoute
-                title="This conversation is not available"
-                detail="It may have been deleted, or it belongs to a topic you cannot open."
+                title={t('notFound.conversationTitle')}
+                detail={t('notFound.conversationDetail')}
                 onBackHome={() => navigate({ name: 'home' })}
               />
             ))}
           {route.name === 'settings' && <SettingsPanel />}
           {route.name === 'notFound' && (
             <MissingRoute
-              title="Page not found"
-              detail={`Nothing lives at ${route.path}.`}
+              title={t('notFound.title')}
+              detail={t('notFound.detail', { path: route.path })}
               onBackHome={() => navigate({ name: 'home' })}
             />
           )}
@@ -328,6 +347,8 @@ function MissingRoute({
   detail: string;
   onBackHome: () => void;
 }) {
+  const { t } = useTranslation();
+  const backLabel = t('notFound.backHome');
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
       <h1 className="text-lg font-semibold text-zinc-200">{title}</h1>
@@ -336,7 +357,7 @@ function MissingRoute({
         onClick={onBackHome}
         className="rounded-lg bg-nexus-600 px-3 py-2 text-xs font-semibold text-white hover:bg-nexus-500"
       >
-        Back to Home
+        {backLabel}
       </button>
     </div>
   );

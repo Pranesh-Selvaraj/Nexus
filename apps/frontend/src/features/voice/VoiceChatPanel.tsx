@@ -196,7 +196,10 @@ export function VoiceChatPanel({ workspaceId, config, onOpenChat }: Props) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="border-b border-zinc-800 px-4 py-2">
-        <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-3 text-xs text-zinc-500">
+        <div
+          dir="ltr"
+          className="mx-auto flex max-w-3xl flex-wrap items-center gap-3 text-xs text-zinc-500"
+        >
           <span className="font-semibold uppercase tracking-wider text-zinc-400">
             Voice chat
           </span>
@@ -227,7 +230,10 @@ export function VoiceChatPanel({ workspaceId, config, onOpenChat }: Props) {
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6">
         <div className="mx-auto max-w-3xl space-y-4">
           {turns.length === 0 && (
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-6 text-center text-sm text-zinc-500">
+            <div
+              dir="auto"
+              className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-6 text-center text-sm text-zinc-500"
+            >
               <p className="text-base text-zinc-300">Talk to your tutor</p>
               <p className="mt-2">
                 Hold the microphone to ask a question; release to send. Nexus
@@ -284,7 +290,7 @@ export function VoiceChatPanel({ workspaceId, config, onOpenChat }: Props) {
             onTranscript={handleTranscript}
             disabled={busy}
           />
-          <p className="text-xs text-zinc-500">
+          <p dir="auto" className="text-xs text-zinc-500">
             {busy
               ? 'Answering…'
               : 'Click to toggle, or hold to talk. Released audio is transcribed and answered.'}

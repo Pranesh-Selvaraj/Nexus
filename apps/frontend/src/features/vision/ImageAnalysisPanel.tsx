@@ -46,7 +46,10 @@ export function ImageAnalysisPanel({ workspaceId, doc, onClose }: Props) {
       aria-modal="true"
       aria-label={`Analyse ${doc.title}`}
     >
-      <div className="flex max-h-full w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-zinc-800 bg-zinc-950 shadow-2xl sm:rounded-2xl">
+      <div
+        className="flex max-h-full w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-zinc-800 bg-zinc-950 shadow-2xl sm:rounded-2xl"
+        dir="auto"
+      >
         <div className="flex items-start justify-between gap-3 border-b border-zinc-800 px-4 py-3">
           <div className="min-w-0">
             <h2 className="truncate text-sm font-semibold text-zinc-100">
