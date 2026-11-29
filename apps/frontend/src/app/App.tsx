@@ -14,6 +14,7 @@ import {
 import { onUnauthorized } from '../platform/session';
 import { trpc } from '../platform/trpc';
 import { Sidebar, type PortalPage } from '../features/shell/Sidebar';
+import { useSidebarCollapsed } from '../features/shell/useSidebarCollapsed';
 import { portalPageFor } from './routes';
 import { useRoute } from './use-route';
 
@@ -63,6 +64,7 @@ export default function App() {
   // Navigation lives in the URL (ADR 0009): every screen is linkable and a
   // refresh keeps the learner where they were.
   const { route, navigate } = useRoute();
+  const [, toggleSidebar] = useSidebarCollapsed();
   const { t, i18n } = useTranslation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [topicsAutoCreate, setTopicsAutoCreate] = useState(false);
@@ -85,7 +87,8 @@ export default function App() {
     applyDocumentLocale(currentLocale());
   }, [i18n.resolvedLanguage]);
 
-  // Ctrl/Cmd + , opens Settings — the shortcut the account menu shows.
+  // Ctrl/Cmd + , opens Settings (the shortcut the account menu shows);
+  // Ctrl/Cmd + B collapses the navigation rail.
   useEffect(() => {
     if (gate.status !== 'authenticated') return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -93,10 +96,14 @@ export default function App() {
         event.preventDefault();
         navigate({ name: 'settings' });
       }
+      if ((event.ctrlKey || event.metaKey) && event.key === 'b') {
+        event.preventDefault();
+        toggleSidebar();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [gate.status, navigate]);
+  }, [gate.status, navigate, toggleSidebar]);
 
   useEffect(() => onUnauthorized(() => setGate({ status: 'anonymous' })), []);
 
