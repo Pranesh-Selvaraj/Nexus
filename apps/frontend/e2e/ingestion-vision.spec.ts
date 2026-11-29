@@ -61,6 +61,21 @@ test.afterAll(async () => {
 test('image ingestion, vision analysis, vision chat and url import', async ({
   page,
 }) => {
+  // Vision must be configured for this suite: with a fresh database the
+  // defaults have it off, and an image then indexes to zero chunks. The mock
+  // provider serves the same endpoint, so the settings point at it.
+  const apiPort = process.env.E2E_API_PORT ?? '3000';
+  const api = `http://127.0.0.1:${apiPort}`;
+  for (const [key, value] of [
+    ['vision.enabled', 'true'],
+    ['vision.model', 'gpt-4o-mini'],
+    ['vision.baseUrl', ''],
+  ] as const) {
+    await page.request.post(`${api}/trpc/settings.update`, {
+      data: { key, value },
+    });
+  }
+
   await page.goto('/');
 
   // --- workspace --------------------------------------------------------
@@ -75,13 +90,16 @@ test('image ingestion, vision analysis, vision chat and url import', async ({
 
   // --- image upload: format comes from the bytes ------------------------
   const dropzoneInput = page.locator('input[type="file"][accept*=".png"]');
+  // Target the exact file name: `.last()` on a prefix matched leftovers from an
+  // earlier run in the same database, which is a flaky test, not a product bug.
+  const imageName = `diagram-${Date.now()}.png`;
   await dropzoneInput.setInputFiles({
-    name: `diagram-${Date.now()}.png`,
+    name: imageName,
     mimeType: 'image/png',
     buffer: TINY_PNG,
   });
 
-  const imageRow = page.locator('li', { hasText: 'diagram-' }).last();
+  const imageRow = page.locator('li', { hasText: imageName }).last();
   await expect(imageRow).toBeVisible();
   // The card shows the detected format badge and its thumbnail.
   await expect(imageRow.getByText('PNG', { exact: true })).toBeVisible();

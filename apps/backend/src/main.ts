@@ -20,7 +20,22 @@ import { storage } from './platform/storage/index.js';
 const MIGRATIONS_DIR = fileURLToPath(new URL('../drizzle', import.meta.url));
 const WS_PATH = '/ws';
 
+/**
+ * Log the database this process actually talks to. A DATABASE_URL that
+ * silently resolves to the development database has cost real debugging time
+ * (test runs writing into dev data); host + database name is not a secret.
+ */
+function databaseTarget(): string {
+  try {
+    const url = new URL(process.env.DATABASE_URL ?? '');
+    return `${url.host}${url.pathname}`;
+  } catch {
+    return 'unknown';
+  }
+}
+
 async function waitForDatabase(): Promise<void> {
+  console.log(`[boot] database: ${databaseTarget()}`);
   const deadline = Date.now() + 60_000;
   for (;;) {
     try {

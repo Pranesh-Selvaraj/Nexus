@@ -17,8 +17,8 @@ import {
 import { availableLocales } from '../../i18n';
 import { logout } from '../../lib/auth';
 import { useTranslation } from '../../i18n';
-import { trpc } from '../../platform/trpc';
 import { useSidebarCollapsed } from './useSidebarCollapsed';
+import { TopicTree } from './TopicTree';
 
 export type PortalPage = 'home' | 'topics' | 'notes' | 'topic' | 'settings';
 
@@ -54,7 +54,6 @@ export function Sidebar({
   onClose,
 }: Props) {
   const { t } = useTranslation();
-  const workspaces = trpc.workspace.list.useQuery(undefined);
   const [signingOut, setSigningOut] = useState(false);
   // The drawer always shows labels; only the desktop rail collapses.
   const [collapsedState, toggleCollapsed] = useSidebarCollapsed();
@@ -205,50 +204,13 @@ export function Sidebar({
         </button>
       </nav>
 
-      {/* Topic list */}
-      <div
-        className={`mt-5 flex min-h-0 flex-1 flex-col ${collapsed ? 'hidden' : ''}`}
-      >
-        <div className="px-3">
-          <span className="text-[11px] font-medium text-zinc-500">
-            {t('nav.yourTopics')}
-          </span>
+      {/* Topics, organised into the user's folders (#137). Hidden when the
+          rail is collapsed — the tree is what you unfold to see. */}
+      {!collapsed && (
+        <div className="mt-5 flex min-h-0 flex-1 flex-col">
+          <TopicTree page={page} topicId={topicId} onOpenTopic={onOpenTopic} />
         </div>
-
-        <div className="mt-1.5 min-h-0 flex-1 space-y-px overflow-y-auto px-2 pb-2">
-          {workspaces.isLoading && (
-            <p className="px-2 py-1 text-[11px] text-zinc-600">
-              {t('common.loading')}
-            </p>
-          )}
-          {workspaces.data?.map((workspace) => {
-            const active = page === 'topic' && topicId === workspace.id;
-            return (
-              <button
-                key={workspace.id}
-                onClick={() => onOpenTopic(workspace.id)}
-                className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-[13px] transition-colors ${
-                  active
-                    ? 'bg-white/[0.07] text-zinc-100'
-                    : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
-                }`}
-              >
-                <span dir="auto" className="min-w-0 flex-1 truncate">
-                  {workspace.name}
-                </span>
-                <span className="shrink-0 text-[10px] tabular-nums text-zinc-600">
-                  {workspace.documentCount}
-                </span>
-              </button>
-            );
-          })}
-          {workspaces.data?.length === 0 && (
-            <p className="px-2 py-1 text-[11px] leading-relaxed text-zinc-600">
-              No topics yet. Create one to start learning.
-            </p>
-          )}
-        </div>
-      </div>
+      )}
 
       {/* Account */}
       <div className="border-t border-white/[0.06] p-2">

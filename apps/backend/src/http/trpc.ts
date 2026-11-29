@@ -18,6 +18,7 @@ import { visionRouter } from '../modules/vision/router.js';
 import { voiceRouter } from '../modules/voice/router.js';
 import { webhookRouter } from '../modules/webhooks/router.js';
 import { workspaceRouter } from '../modules/workspaces/router.js';
+import { foldersRouter } from '../modules/workspaces/folders.router.js';
 import { t } from '../platform/auth/context.js';
 import { visionConfig } from '../modules/ingestion/vision.service.js';
 import { getSetting } from '../modules/settings/settings.service.js';
@@ -47,6 +48,7 @@ export const appRouter = t.router({
   comments: commentsRouter,
   pack: packRouter,
   workspace: workspaceRouter,
+  folders: foldersRouter,
   document: documentRouter,
   chat: chatRouter,
   study: studyRouter,

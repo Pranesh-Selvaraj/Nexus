@@ -169,6 +169,13 @@
       "tag": "0023_chat_conversation_overrides",
       "breakpoints": true,
       "when": 1795914600000
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795959425741,
+      "tag": "0024_topic_folders",
+      "breakpoints": true
     }
   ]
 }
