@@ -2,6 +2,7 @@ import { adminRouter } from '../modules/settings/admin.router.js';
 import { apiKeyRouter } from '../modules/api-keys/router.js';
 import { artifactsRouter } from '../modules/study/artifacts.router.js';
 import { chatRouter } from '../modules/chat/router.js';
+import { commentsRouter } from '../modules/collaboration/comments.router.js';
 import { dashboardRouter } from '../modules/dashboard/router.js';
 import { documentRouter } from '../modules/documents/router.js';
 import { languageRouter } from '../modules/language/router.js';
@@ -43,6 +44,7 @@ export const appRouter = t.router({
   share: shareRouter,
   dashboard: dashboardRouter,
   members: membersRouter,
+  comments: commentsRouter,
   pack: packRouter,
   workspace: workspaceRouter,
   document: documentRouter,

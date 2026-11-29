@@ -4,9 +4,63 @@ All notable changes to Nexus are documented here. The format is based on [Keep a
 
 Releases are listed newest first. Every release uses the same layout: a `## [X.Y.Z] - YYYY-MM-DD` heading, an emoji on each section, and one emoji-prefixed, single-line entry per change. The release workflow extracts the section matching the pushed tag and publishes it verbatim as the GitHub Release body. Nexus is pre-1.0: the line continues in small, contained steps (`0.3.1 → 0.4.0 → … → 0.4.5`), and a feature-heavy release gets a patch bump rather than a new major.
 
-## [Unreleased]
+## [0.4.17] - 2026-11-29
 
-The codebase is now organised by feature instead of by layer. The backend boots from a 12-line entrypoint instead of a 1025-line file, every feature lives in one module folder, the environment is validated once at boot, and the 1435-line contract package is split by domain. The frontend keeps its two biggest components from owning a third of the code, and the repository has a written architecture, runbooks and an enforced boundary rule. No user-facing behaviour changed: same routes, same payloads, same database schema, same screens.
+Nexus is now translatable without shipping a translation. English remains the only catalogue in the repository and the source of truth; any other language is a locale pack an operator drops next to the bundle, validated against the English keys when it loads. A pack that is incomplete falls back to English string by string, so one can be published half-done and keeps working after every future release, and a pack that declares `dir: "rtl"` mirrors the entire document — sidebar, header, tabs, composer — with no code change. With no pack installed the interface is simply English and the switcher is not rendered at all.
+
+The direction work is language-independent and lands now rather than later: the shell uses logical spacing, and every surface that is still English carries an explicit direction so it is not re-ordered by the bidi algorithm inside a right-to-left page.
+
+### ✨ Added
+
+- 🗂️ **User-supplied locale packs.** `locales/index.json` lists `{ code, name, dir }` and `locales/<code>.json` carries the messages with the same keys as `apps/frontend/src/i18n/en.ts`. Packs are fetched at runtime, registered with i18next and applied to `<html lang dir>`. The directory is mounted read-only into the `frontend` container by `docker-compose.prod.yml` (`./locales`), so adding a language needs no rebuild, and it is gitignored: translations are operator data, not product code. A missing manifest is not an error — it means "English only", whether that is a 404 from nginx or a malformed file.
+- 🔍 **Validation that reports instead of rejecting.** `validatePack()` flattens both catalogues and returns the strings the pack supplies, the keys it is missing (these fall back to English) and the keys English does not have (warned about in the console, because they are almost always typos and can never be displayed). Non-string and empty leaves are dropped one at a time, so a malformed line costs that line, not the language; a pack that disappears after being remembered leaves the interface in English rather than fetching a 404 forever.
+- 🎛️ **A switcher that only exists when there is something to switch to.** The login screen, the invite page and Settings show English plus every installed pack, each labelled in its own script; with no pack installed the control and the Settings language card are not rendered, so there is no dead option in an English-only instance.
+- 🧱 **ADR 0010** records the model — one shipped catalogue, packs as user data, direction as a pack field rather than a hardcoded language list, the ordered slice, and the interim `dir="auto"` policy for surfaces that are still English. `nginx.conf` gains a dedicated `/locales/` location (JSON only, `no-cache`, 404 instead of the SPA fallback for a missing pack) and `README.md` documents the three-line install.
+
+### 🔧 Changed
+
+- 🈯 **The shell, login, invite, home dashboard, topic chrome and document list read from the English catalogue.** Sidebar and mobile drawer, header actions, mode tabs and sub-tabs, back link, role badge, source count, stat labels, empty states and loading text hold no interface strings of their own, so a pack has a stable key set to translate.
+- 📐 **The shell uses logical utilities** (`text-start`, `border-e`, `ms-*`/`me-*`) instead of `pl-3`/`border-r`/`text-left`, so a right-to-left pack produces the same layout mirrored rather than English spacing around foreign words.
+- 🔤 **User- and provider-supplied text is direction-agnostic.** Topic names, conversation titles, document titles and the chat composer carry `dir="auto"`, so an English name inside an RTL page is not re-ordered by the bidi algorithm.
+
+### 🐛 Fixed
+
+- ↔️ **English text inside a right-to-left document was laid out as an RTL run.** The bidi algorithm folds a Latin sentence into the surrounding RTL paragraph, so the full stop moved to the left edge ("Review your due cards…" rendered as ".Review your due cards…"), quoted hints scrambled into `Try: "Summarize…`, and the voice header's `TTFT: —` became `— :TTFT`. Surfaces that are not translated yet — study, language and voice panels, the vision sheet, the share and members dialogs, the chat empty state, the document rows, and every server-provided settings label and hint — now carry `dir="auto"`, which derives direction from the first strong character: left-to-right today, right-to-left by itself once the surface is translated.
+- ✂️ **The language switch was clipped on the invite page.** The `inline-flex` group was compressed by its `justify-between` row and cut the second button to a sliver; it now refuses to shrink, and each language is labelled with its own name rather than a single glyph, which was unusable on the screen where someone is trying to sign in.
+- ♻️ **The invite page re-fetched its preview on every language change.** The load error was translated inside the fetch effect, which made the current language an unlisted dependency (and the reload pointless); it is stored as a key and translated at render, which also cleared the last lint warning in the workspace.
+
+### 📝 Notes
+
+- 🧪 **Verification:** typecheck, lint (0 warnings), formatting, **333 unit tests**, build, **10/10 Playwright suites** and the smoke suite at **204/204** against real Postgres/Redis with the mock provider; `pnpm audit --prod` clean; `nginx -t` and `docker compose config` valid. 70 screenshots at 1440×900 and 390×844, with six right-to-left captures taken through a gitignored fixture pack — no language ships in the repository.
+- ⚠️ **No translation is included, deliberately.** The interface is translatable; which languages exist is decided by whoever runs the instance. Chat, study, language, voice, the settings body and the dialogs are still English strings and render left-to-right inside an RTL shell — extracting and translating them is the next slice of #105.
+- ⏳ **Also not included:** a pack management UI or completeness scoring, an account-level (rather than per-device) language preference, a code-based server error contract, locale-aware number and time formatting, and cross-tab synchronisation.
+
+## [0.4.16] - 2026-11-27
+
+The portal now navigates on URLs instead of React state. Every screen — a topic in any of its four modes, a Practice sub-view, a conversation, Settings — has a real address, so a refresh, an installed-app relaunch, a bookmark or a pasted link lands where the learner expects, and Back/Forward walk the history. Conversation links carry only the conversation id, and the topic plus the ownership check are resolved server-side.
+
+### ✨ Added
+
+- 🧭 **Every screen has a URL.** `/topics/:id`, `/topics/:id/practice`, `/topics/:id/practice/review` (and the other Practice sub-views), `/topics/:id/voice`, `/topics/:id/language`, `/conversations/:id`, `/settings` and `/topics` are real addresses. A pure route table converts both ways, and the shell derives the sidebar highlight, the mobile drawer and the public share/invite pages from the same route instead of three hand-rolled pathname regexes.
+- 🔗 **Conversations are linkable on their own.** `/conversations/:id` carries only the conversation id: `chat.byId` resolves it to its topic and re-applies the ownership predicate, so a foreign or deleted id is a `404` and the UI explains it instead of opening an empty chat. The sidebar's History list writes that URL when a conversation is opened.
+- 📝 **ADR 0009** records the navigation model — one pure route table, `history.pushState` for real Back/Forward, `replaceState` for redirects that must not be returned into, controlled mode props, and conversation links resolved server-side — plus the rejected alternatives (`react-router`, hash routing, state with a sync effect, `/topics/:id/conversations/:id`).
+- 🧪 **A deep-link test suite.** Eight route-table unit tests round-trip every route the shell can produce (including a trailing slash, an unknown mode, a sub-view outside Practice and the public tokens), and a Playwright spec reloads a topic deep link, opens `/practice/notes`, checks that mode clicks rewrite the URL, walks Back/Forward, reloads Home and Settings in place, and asserts both unknown-path screens.
+
+### 🐛 Fixed
+
+- ♻️ **A refresh always dropped the learner back on Home.** Navigation lived in React state, so reloading during a review, re-opening the installed app or sharing a link lost the context. The URL is now the source of truth; a mode segment that no longer exists falls back to Learn instead of dead-ending, and the chat page is keyed by topic so a mode switch (or moving between a conversation link and a mode URL) does not remount a running answer.
+- 🗂️ **An unknown path rendered a blank page.** `/nope/nowhere` now explains that nothing lives there and offers a way home, and the sidebar/home entry is highlighted correctly for topic and conversation routes.
+
+### 📝 Notes
+
+- 🧪 **Verification:** typecheck, lint, formatting, 320 unit tests, forced build, 8/8 Playwright suites and the smoke suite at **204/204** against real Postgres/Redis with the mock provider; `pnpm audit --prod` clean. 64 screenshots at desktop and mobile, including the deep link before and after a reload and the not-found screen.
+- ⏳ **Deliberately not included:** a dedicated cross-topic library mode (the optional half of #106, which stays open), a copy-link affordance in the topic header, URL state for in-session Practice sub-tab switching, and i18n/RTL (#105) which is the next slice.
+
+## [0.4.15] - 2026-11-27
+
+This release makes a shared topic genuinely collaborative and fixes the study model underneath it. Members can discuss a specific note or highlight in place, the owner can see who added, demoted or removed whom, and someone without an account can be invited with a single-use link that creates the account and the membership. Study state moved from the card to the member, so one person's reviews no longer move everybody's due dates, streaks, retention or language level.
+
+The codebase is also now organised by feature instead of by layer. The backend boots from a 12-line entrypoint instead of a 1025-line file, every feature lives in one module folder, the environment is validated once at boot, and the 1435-line contract package is split by domain. The frontend keeps its two biggest components from owning a third of the code, and the repository has a written architecture, runbooks and an enforced boundary rule. Routes, payloads and screens are unchanged by that restructuring.
 
 ### 🔧 Changed
 
@@ -22,6 +76,9 @@ The codebase is now organised by feature instead of by layer. The backend boots 
 - 📦 **The contract package is split and renamed.** `packages/shared-types` (`@nexus/shared-types`, 1435 lines in one file) is now `packages/contracts` (`@nexus/contracts`) with eighteen domain files behind a 19-line barrel; cross-domain references are explicit imports.
 - 🏷️ **Naming follows one legend.** `LoginScreen` → `LoginPage`, `PortalNav` → `Sidebar`, `MicButton` → `MicControl`, and the `packs` namespace became `pack`, so module, folder and tRPC namespace share one singular domain noun.
 - 🛠️ **The CLI is separated from the harness.** `src/cli/{cli,mcp,backup,storage-selftest}.ts` are typechecked, linted and compiled into the image; `tools/{smoke,load-test,mock-openai}.ts` stay development-only.
+- 👥 **The Members dialog now manages three things instead of one.** It lists members with their roles, adds an existing account, invites a new one (with the one-time link state when no mail server is configured), lists pending invitations with a revoke action, and shows the recent membership activity to the owner.
+- 🗂️ **Discussion lives where the material is.** Both the notes and the highlights lists carry a comment badge, and a thread expands under the row it belongs to instead of opening a separate view.
+- 🗃️ **Scheduling moved off the card.** The FSRS columns left `flashcards` for `card_states(user_id, card_id)`; `suspended` stays on the card because it is an editorial decision, and a missing state row means "new card, due now" so browsing a shared deck writes nothing.
 
 ### ✨ Added
 
@@ -31,6 +88,12 @@ The codebase is now organised by feature instead of by layer. The backend boots 
 - 📚 **Architecture, runbook and API documentation.** `docs/architecture/` (processes, module map, every request path, feature recipe), `docs/runbooks/` (restore, rotate each secret, stuck queue, health), `docs/api/` (REST v1 scopes, routes, curl examples) — linked from the README.
 - 🚀 **`pnpm release:prepare <version>`** verifies the changelog section, bumps all four package versions, supports `--dry-run`, and prints the tag commands without committing or pushing.
 - 🧾 **CONTRIBUTING documents branch prefixes** (`feat/ fix/ refactor/ docs/ chore/ ci/ release/`) and the full commit-type vocabulary, and every package declares `engines.node >= 22`.
+- 💬 **Comments on notes and highlights.** Any member can discuss a specific note or highlight in place: each comment carries its author and time, the notes panel shows a comment count on every row, and a thread expands inline. Readers can post (a comment changes no material); only the author edits, and the author or the topic owner can delete. The anchor is resolved inside the caller's workspace before anything is stored, so a guessed id from another topic is a `404`.
+- 🧾 **An append-only membership audit log.** Adding a member, changing a role, removing someone, and creating, revoking or accepting an invitation each write one row to `workspace_audit_events` — inside the same transaction as the change. Postgres itself rejects updates and any delete except the cascade that removes a deleted topic, and actor/target labels are captured as text at write time so deleting an account never rewrites history. Owners read the recent activity in the Members dialog; editors and readers get `403`.
+- ✉️ **Email invitations for people who have no account yet.** The Members dialog can invite an address: a single-use `/invite/nxi_…` link (7 days by default, 1–30 configurable) creates the account, adds the membership with the invited role and signs the person in. Pending invitations are listed and revocable, a replay returns `409`, a revoked link `410`, and at most one invitation per address can be pending. Mail is optional: with `SMTP_URL` unset the one-time link is shown to the owner for manual hand-over, and with SMTP configured it is emailed and never returned by the API. New settings: `SMTP_URL`, `MAIL_FROM`, `APP_BASE_URL`, `INVITE_TTL_DAYS`.
+- 📅 **Per-member study state.** Flashcards keep the shared content (deck, front, back, source and the shared `suspended` flag) while FSRS scheduling moved to `card_states(user_id, card_id)` and reviews are attributed with a `NOT NULL` `card_reviews.user_id`. Due lists, interval previews, deck counts, the cross-topic dashboard, progress numbers, streaks, retention and the "still due" counter are computed from the caller's own state, and the CEFR reading/writing/listening/speaking aggregates filter on the caller, so a shared topic no longer blends one member's practice into another's progress view.
+- 📝 **ADR 0007 and ADR 0008** record the collaboration model (why comments hang off `(kind, id)`, why the audit log stores labels instead of foreign keys, why an invitation may create an account) and the per-member scheduling split with its migration rule.
+- 🧪 **Tests for every new behaviour.** Nine unit tests for the invitation lifecycle and token shape, three pinning the per-member card projection, three for request-log token redaction, four for the mail and invitation configuration, and five component tests for the invite page. The smoke suite gained twelve checks covering the comment permission matrix and counts, per-member scheduling, progress/CEFR/dashboard, the audit actions and the invite create/preview/accept/replay/revoke/list flow.
 
 ### 🐛 Fixed
 
@@ -39,11 +102,19 @@ The codebase is now organised by feature instead of by layer. The backend boots 
 - 🧪 **The UI had no tests below Playwright.** The login flow, the primitives and the chat formatting helpers are covered by unit tests, so a regression fails in seconds rather than in a browser run.
 - 🔁 **The release version could drift.** Four `package.json` files were bumped by hand and a tag could be pushed without its changelog section; the release script now refuses both.
 - 🧹 **The smoke harness was never typechecked and the CLI was never built.** The CLI is compiled and typechecked with the API; the harness remains intentionally excluded and is documented as such.
+- 🙈 **A shared topic leaked study state between members.** Scheduling lived on the card row, so any member's review rescheduled everyone, one member's suspend hid the card for the whole workspace, and the dashboard, retention, streak and CEFR figures blended every member's answers. Fixed by the `card_states` split, attributed reviews and per-caller filters in every study, dashboard and language query. A two-member smoke scenario pins it: the owner's `good` review leaves the co-member's card new and due, and the card ends with exactly one state row per member.
+- 🪵 **Share and invitation tokens were written to the access log.** Request logging now masks the token segment of `/api/share/nxs_…` and `/api/invites/nxi_…` URLs, so a capability that lives in the URL cannot be replayed by anyone who can read logs.
+- 🧷 **The append-only audit log conflicted with deleting an account or a topic.** The first design used `ON DELETE SET NULL` foreign keys, which Postgres implements as an `UPDATE` that the trigger rightly refuses, so deleting a user failed; and a blanket "no delete" trigger blocked the workspace cascade. Actor and target labels are now stored as text (no foreign keys) and the trigger rejects a delete only while the topic still exists, so history is immutable, accounts delete cleanly and deleting a topic still removes its history.
+- ⏱️ **A freshly created card could be hidden from the due list.** The first per-member predicate compared `COALESCE(due_at, now())` against a client timestamp, which could place a new card a fraction of a second in the future; it is now `due_at IS NULL OR due_at <= now()`.
+- 🔁 **Two simultaneous invitation accepts could both succeed.** The invitation is claimed with a conditional `UPDATE … WHERE accepted_at IS NULL` inside the transaction that adds the membership, so the loser gets `409` and nothing is granted.
 
 ### 📝 Notes
 
-- 🧪 **Verification:** typecheck, lint, formatting, 291 unit tests, forced build, 6/6 Playwright suites and the integration smoke suite at **176/176** on a clean database with a dedicated Redis, after every commit. `drizzle-kit generate` reports no schema changes; the public tRPC and REST surfaces are unchanged.
-- ⏳ **Deliberately not included:** OpenAPI generation from the contract schemas (the API doc is the canonical route list until then), typing the JS smoke harness, and merging `quiz`/`artifacts`/`notes` into the `study` namespace (they are documented as sanctioned sub-namespaces).
+- 🧪 **Verification:** typecheck, lint, formatting, 312 unit tests, forced build, 6/6 Playwright suites, the integration smoke suite at **202/202** against real Postgres/Redis with the mock provider, and `pnpm audit --prod` clean. Migration 0022 was applied to the live database and the append-only trigger asserted by attempting an `UPDATE`.
+- ⏳ **Deliberately not included:** comment notifications and mentions (#125), audit export and a retention policy (#126), "sign in to accept" for an address that already has an account (#124), i18n and an RTL locale (#105), deep links and a dedicated library mode (#106), OpenAPI generation from the contract schemas, typing the JS smoke harness, and merging `quiz`/`artifacts`/`notes` into the `study` namespace (they are documented as sanctioned sub-namespaces).
+- 🗃️ **Migration `0022_phase11_collaboration` moves existing scheduling to the topic creator.** On a topic that already had several members, the pre-split review history is attributed to the creator (the only member whose reviews produced it under the old model) rather than dropped. The copy runs before the FSRS columns leave `flashcards`, and `card_reviews.user_id` is backfilled before it becomes `NOT NULL`.
+- 🔑 **Invitation acceptance bypasses `ALLOW_REGISTRATION` on purpose.** An explicit invitation from an owner is a narrower permission than open sign-up; an invited address that already has an account must supply that account's password, which proves mailbox ownership before the membership is granted.
+- 🚪 **On an instance without `AUTH_PASSWORD` every request is the local owner**, so invitations only become useful once authentication is enabled.
 
 ## [0.4.14] - 2026-11-11
 

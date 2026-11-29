@@ -1,4 +1,4 @@
-import { and, asc, eq, getTableColumns, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm';
 
 import type { DueCard, FlashcardDTO, ReviewRating } from '@nexus/contracts';
 
@@ -6,6 +6,7 @@ import { db } from '../../platform/db/index.js';
 import { workspaceAccessPredicate } from '../workspaces/access.service.js';
 import {
   cardReviews,
+  cardStates,
   decks,
   flashcards,
   progressEvents,
@@ -13,6 +14,7 @@ import {
 } from '../../platform/db/schema/index.js';
 import { ApiError } from '../../platform/errors.js';
 import {
+  emptySchedule,
   previewIntervals,
   scheduleReview,
   type FlashcardSchedule,
@@ -26,41 +28,56 @@ const RATING_VALUE: Record<ReviewRating, number> = {
 };
 
 type CardRow = typeof flashcards.$inferSelect;
+type CardStateRow = typeof cardStates.$inferSelect;
 
-function scheduleFromRow(row: CardRow): FlashcardSchedule {
+/**
+ * Scheduling shown to the caller: their own `card_states` row, or the default
+ * "new card, due now" schedule when they have never touched the card. Missing
+ * rows are never materialised on read, so browsing a shared deck does not write
+ * a thousand rows per member.
+ */
+function scheduleFromState(
+  state: CardStateRow | null | undefined,
+): FlashcardSchedule {
+  if (!state) return emptySchedule();
   return {
-    dueAt: row.dueAt,
-    stability: row.stability,
-    difficulty: row.difficulty,
-    elapsedDays: row.elapsedDays,
-    scheduledDays: row.scheduledDays,
-    learningSteps: row.learningSteps,
-    reps: row.reps,
-    lapses: row.lapses,
-    state: row.state,
-    lastReviewAt: row.lastReviewAt,
+    dueAt: state.dueAt,
+    stability: state.stability,
+    difficulty: state.difficulty,
+    elapsedDays: state.elapsedDays,
+    scheduledDays: state.scheduledDays,
+    learningSteps: state.learningSteps,
+    reps: state.reps,
+    lapses: state.lapses,
+    state: state.state,
+    lastReviewAt: state.lastReviewAt,
   };
 }
 
-export function toCardDTO(row: CardRow): FlashcardDTO {
+export function toCardDTO(
+  row: CardRow,
+  state?: CardStateRow | null,
+): FlashcardDTO {
+  const schedule = scheduleFromState(state);
   return {
     id: row.id,
     deckId: row.deckId,
     kind: row.kind === 'cloze' ? 'cloze' : 'qa',
     front: row.front,
     back: row.back,
-    dueAt: new Date(row.dueAt).toISOString(),
-    state: row.state,
-    reps: row.reps,
-    lapses: row.lapses,
+    dueAt: new Date(schedule.dueAt).toISOString(),
+    state: schedule.state,
+    reps: schedule.reps,
+    lapses: schedule.lapses,
     suspended: row.suspended,
     createdAt: new Date(row.createdAt).toISOString(),
   };
 }
 
 /**
- * Due cards with the four FSRS interval previews, scoped to a workspace the
- * caller owns. Shared by the study UI and `GET /api/v1/reviews/due`.
+ * Due cards for one member with the four FSRS interval previews. Shared by the
+ * study UI and `GET /api/v1/reviews/due`; the caller's own state decides what
+ * is due, so two members in one topic never wait on each other.
  */
 export async function listDueCards(params: {
   userId: string;
@@ -80,32 +97,80 @@ export async function listDueCards(params: {
     .limit(1);
   if (!workspace) throw new ApiError('Workspace not found', 404);
 
+  // A card with no state row for this member is due immediately (`state = 0`,
+  // `due_at` defaults to now()), which is exactly what the old schedule did
+  // for newly generated cards.
+  const dueAt = sql`COALESCE(${cardStates.dueAt}, now())`;
+  // `IS NULL` is spelled out rather than folded into COALESCE: a card with no
+  // state row is due now, and comparing `now()` against a client timestamp
+  // would make a freshly created card invisible for a moment.
   const conditions = [
     eq(decks.workspaceId, params.workspaceId),
     eq(flashcards.suspended, false),
-    lte(flashcards.dueAt, new Date()),
+    sql`(${cardStates.dueAt} IS NULL OR ${cardStates.dueAt} <= now())`,
   ];
   if (params.deckId) conditions.push(eq(flashcards.deckId, params.deckId));
 
   const rows = await db
-    .select({ ...getTableColumns(flashcards), deckName: decks.name })
+    .select({
+      ...getTableColumns(flashcards),
+      deckName: decks.name,
+      // A LEFT JOIN without a match yields a row of nulls; the CASE keeps
+      // "no state row" distinguishable from "a row with empty defaults".
+      state_: sql<unknown>`CASE WHEN ${cardStates.userId} IS NULL THEN NULL
+        ELSE to_jsonb(card_states.*) END`,
+    })
     .from(flashcards)
     .innerJoin(decks, eq(decks.id, flashcards.deckId))
+    .leftJoin(
+      cardStates,
+      and(
+        eq(cardStates.cardId, flashcards.id),
+        eq(cardStates.userId, params.userId),
+      ),
+    )
     .where(and(...conditions))
-    .orderBy(asc(flashcards.dueAt), asc(flashcards.createdAt))
+    .orderBy(asc(dueAt), asc(flashcards.createdAt))
     .limit(params.limit);
 
-  return rows.map((row) => ({
-    ...toCardDTO(row),
-    deckName: row.deckName,
-    intervals: previewIntervals(scheduleFromRow(row)),
-  }));
+  return rows.map((row) => {
+    const state = normaliseState(row.state_);
+    return {
+      ...toCardDTO(row, state),
+      deckName: row.deckName,
+      intervals: previewIntervals(scheduleFromState(state)),
+    };
+  });
+}
+
+/** `to_jsonb` returns snake_case keys; map them onto the row shape. */
+function normaliseState(value: unknown): CardStateRow | null {
+  if (!value || typeof value !== 'object') return null;
+  const raw = value as Record<string, unknown>;
+  if (raw.user_id == null || raw.card_id == null) return null;
+  const toDate = (input: unknown): Date | null =>
+    input == null ? null : new Date(String(input));
+  return {
+    userId: String(raw.user_id),
+    cardId: String(raw.card_id),
+    dueAt: toDate(raw.due_at) ?? new Date(),
+    stability: Number(raw.stability ?? 0),
+    difficulty: Number(raw.difficulty ?? 0),
+    elapsedDays: Number(raw.elapsed_days ?? 0),
+    scheduledDays: Number(raw.scheduled_days ?? 0),
+    learningSteps: Number(raw.learning_steps ?? 0),
+    reps: Number(raw.reps ?? 0),
+    lapses: Number(raw.lapses ?? 0),
+    state: Number(raw.state ?? 0),
+    lastReviewAt: toDate(raw.last_review_at),
+    updatedAt: toDate(raw.updated_at) ?? new Date(),
+  };
 }
 
 /**
- * Submit one rating: reschedule the card with FSRS, record the review and a
- * progress event, and report how many cards are still due. Shared by the study
- * UI and `POST /api/v1/reviews`.
+ * Submit one rating for the caller: reschedule their own state with FSRS,
+ * record the review (attributed to them) and a progress event, then report how
+ * many cards are still due *for them*.
  */
 export async function submitCardReview(params: {
   userId: string;
@@ -130,25 +195,43 @@ export async function submitCardReview(params: {
     .limit(1);
   if (!row) throw new ApiError('Card not found', 404);
 
-  const next = scheduleReview(scheduleFromRow(row), params.rating, new Date());
+  const [existing] = await db
+    .select()
+    .from(cardStates)
+    .where(
+      and(eq(cardStates.userId, params.userId), eq(cardStates.cardId, row.id)),
+    )
+    .limit(1);
+
+  const next = scheduleReview(
+    scheduleFromState(existing),
+    params.rating,
+    new Date(),
+  );
+  const stateValues = {
+    dueAt: next.dueAt,
+    stability: next.stability,
+    difficulty: next.difficulty,
+    elapsedDays: next.elapsedDays,
+    scheduledDays: next.scheduledDays,
+    learningSteps: next.learningSteps,
+    reps: next.reps,
+    lapses: next.lapses,
+    state: next.state,
+    lastReviewAt: next.lastReviewAt,
+    updatedAt: new Date(),
+  };
   await db
-    .update(flashcards)
-    .set({
-      dueAt: next.dueAt,
-      stability: next.stability,
-      difficulty: next.difficulty,
-      elapsedDays: next.elapsedDays,
-      scheduledDays: next.scheduledDays,
-      learningSteps: next.learningSteps,
-      reps: next.reps,
-      lapses: next.lapses,
-      state: next.state,
-      lastReviewAt: next.lastReviewAt,
-    })
-    .where(eq(flashcards.id, row.id));
+    .insert(cardStates)
+    .values({ userId: params.userId, cardId: row.id, ...stateValues })
+    .onConflictDoUpdate({
+      target: [cardStates.userId, cardStates.cardId],
+      set: stateValues,
+    });
 
   await db.insert(cardReviews).values({
     cardId: row.id,
+    userId: params.userId,
     rating: RATING_VALUE[params.rating],
     durationMs: params.durationMs ?? null,
   });
@@ -166,9 +249,11 @@ export async function submitCardReview(params: {
       SELECT COUNT(*)::int AS remaining
       FROM flashcards c
       JOIN decks d ON d.id = c.deck_id
+      LEFT JOIN card_states s
+        ON s.card_id = c.id AND s.user_id = ${params.userId}
       WHERE d.workspace_id = ${row.workspaceId}
         AND NOT c.suspended
-        AND c.due_at <= now()
+        AND COALESCE(s.due_at, now()) <= now()
     `,
   );
   const remaining = (

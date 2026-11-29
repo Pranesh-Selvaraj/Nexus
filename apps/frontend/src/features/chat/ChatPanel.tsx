@@ -23,17 +23,25 @@ import type { Message, PendingQuestion } from './types';
 
 interface Props {
   workspaceId: string;
+  /** Deep link (`/conversations/:id`): open this conversation on mount. */
+  initialConversationId?: string | null;
+  /** Ask the shell to put a conversation in the URL. */
+  onOpenConversation?: (conversationId: string) => void;
 }
 
 /** Tokens are flushed to state at most this often while streaming. */
 const TOKEN_FLUSH_MS = 50;
 
-export function ChatPanel({ workspaceId }: Props) {
+export function ChatPanel({
+  workspaceId,
+  initialConversationId = null,
+  onOpenConversation,
+}: Props) {
   const utils = trpc.useUtils();
   const toast = useToast();
   const [activeConversationId, setActiveConversationId] = useState<
     string | null
-  >(null);
+  >(initialConversationId);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [pending, setPending] = useState<PendingQuestion | null>(null);
@@ -538,7 +546,12 @@ export function ChatPanel({ workspaceId }: Props) {
               {conversations.data?.map((conversation) => (
                 <div key={conversation.id} className="group relative">
                   <button
-                    onClick={() => setActiveConversationId(conversation.id)}
+                    onClick={() => {
+                      setActiveConversationId(conversation.id);
+                      // Give the conversation its own URL (ADR 0009) so it can
+                      // be bookmarked without disturbing the mounted stream.
+                      onOpenConversation?.(conversation.id);
+                    }}
                     // Switching mid-stream would show the live answer in the
                     // wrong conversation and invalidate the wrong query.
                     disabled={streaming}
@@ -548,7 +561,10 @@ export function ChatPanel({ workspaceId }: Props) {
                         : 'text-zinc-300 hover:bg-zinc-800'
                     }`}
                   >
-                    <span className="block truncate text-sm font-medium">
+                    <span
+                      dir="auto"
+                      className="block truncate text-sm font-medium"
+                    >
                       {conversation.title}
                     </span>
                     <span className="text-[11px] text-zinc-500">
@@ -585,6 +601,7 @@ export function ChatPanel({ workspaceId }: Props) {
           <div className="flex items-start justify-between gap-3 border-b border-zinc-800 px-4 py-3 md:px-6 md:py-4">
             <div className="min-w-0 flex-1">
               <h1
+                dir="auto"
                 className="truncate text-base font-bold md:text-lg"
                 title={activeTitle ?? workspaceName}
               >
@@ -601,6 +618,9 @@ export function ChatPanel({ workspaceId }: Props) {
                   disabled={streaming}
                   onChange={(event) => {
                     setActiveConversationId(event.target.value || null);
+                    if (event.target.value) {
+                      onOpenConversation?.(event.target.value);
+                    }
                   }}
                   aria-label="Conversation"
                   className="mt-2 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-xs text-zinc-300 outline-none focus:border-nexus-500 disabled:opacity-50 lg:hidden"
@@ -639,7 +659,7 @@ export function ChatPanel({ workspaceId }: Props) {
           >
             <div className="mx-auto max-w-3xl px-3 py-4 md:px-6 md:py-6">
               {messages.length === 0 && !streaming && (
-                <div className="mt-16 text-center text-zinc-500">
+                <div className="mt-16 text-center text-zinc-500" dir="auto">
                   <p className="text-sm">
                     {activeConversationId
                       ? 'This conversation is empty.'
@@ -1050,6 +1070,9 @@ export function ChatPanel({ workspaceId }: Props) {
                   onKeyDown={handleKeyDown}
                   rows={2}
                   aria-label="Message"
+                  // `dir="auto"` keeps an English placeholder (and an English
+                  // question) left-to-right inside an RTL interface.
+                  dir="auto"
                   placeholder={`Ask about the documents in "${workspaceName}"...`}
                   className="max-h-40 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-zinc-600"
                 />

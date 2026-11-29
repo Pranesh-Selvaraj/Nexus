@@ -6,6 +6,8 @@ import { Button } from '../../ui/Button';
 import { Field } from '../../ui/Field';
 import { Panel } from '../../ui/Panel';
 import { fetchAuthConfig, login, register } from '../../lib/auth';
+import { useTranslation } from '../../i18n';
+import { LocaleToggle } from '../../components/LocaleToggle';
 import type { AuthConfig } from '../../lib/auth';
 
 interface Props {
@@ -32,6 +34,7 @@ const labelClass = 'mb-1 block text-xs font-medium text-zinc-400';
  * leaving the visitor to guess an email.
  */
 export function LoginPage({ onAuthed }: Props) {
+  const { t } = useTranslation();
   const [config, setConfig] = useState<AuthConfig>(FALLBACK_CONFIG);
   const [mode, setMode] = useState<Mode>('login');
   const [name, setName] = useState('');
@@ -86,7 +89,7 @@ export function LoginPage({ onAuthed }: Props) {
       return;
     }
     setBusy(false);
-    setError(result.error ?? 'Something went wrong. Try again.');
+    setError(result.error ?? t('login.fallbackError'));
     // Never keep a rejected password in the field.
     if (result.status === 401) setPassword('');
   }
@@ -115,9 +118,7 @@ export function LoginPage({ onAuthed }: Props) {
           </div>
           <h1 className="text-xl font-semibold tracking-tight">Nexus</h1>
           <p className="mt-1 text-xs text-zinc-500">
-            {registering
-              ? 'Create an account to start learning'
-              : 'Sign in to your learning portal'}
+            {registering ? t('login.subtitleRegister') : t('login.subtitle')}
           </p>
         </div>
 
@@ -125,13 +126,13 @@ export function LoginPage({ onAuthed }: Props) {
           {config.registrationEnabled && (
             <div
               role="tablist"
-              aria-label="Sign in or create an account"
+              aria-label={t('login.toggleTabs')}
               className="mb-5 grid grid-cols-2 gap-1 rounded-lg border border-zinc-800 bg-zinc-950/70 p-1"
             >
               {(
                 [
-                  ['login', 'Sign in'],
-                  ['register', 'Create account'],
+                  ['login', t('login.signIn')],
+                  ['register', t('login.createAccount')],
                 ] as const
               ).map(([value, label]) => (
                 <button
@@ -158,20 +159,23 @@ export function LoginPage({ onAuthed }: Props) {
                 id="name"
                 label={
                   <>
-                    Your name <span className="text-zinc-600">(optional)</span>
+                    {t('login.nameOptional')}{' '}
+                    <span className="text-zinc-600">
+                      ({t('login.optional')})
+                    </span>
                   </>
                 }
                 autoComplete="name"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 disabled={busy}
-                placeholder="Alex"
+                placeholder={t('login.namePlaceholder')}
               />
             )}
 
             <Field
               id="email"
-              label="Email"
+              label={t('common.email')}
               inputRef={emailRef}
               type="email"
               required
@@ -180,17 +184,17 @@ export function LoginPage({ onAuthed }: Props) {
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               disabled={busy}
-              placeholder="you@example.com"
+              placeholder={t('login.emailPlaceholder')}
             />
 
             <div>
               <div className="flex items-baseline justify-between">
                 <label htmlFor="password" className={labelClass}>
-                  Password
+                  {t('common.password')}
                 </label>
                 {registering && (
                   <span className="mb-1 text-[11px] text-zinc-600">
-                    at least 8 characters
+                    {t('login.passwordHint')}
                   </span>
                 )}
               </div>
@@ -215,16 +219,18 @@ export function LoginPage({ onAuthed }: Props) {
                 <button
                   type="button"
                   onClick={() => setShowPassword((shown) => !shown)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-label={
+                    showPassword ? t('common.hide') : t('common.show')
+                  }
                   aria-pressed={showPassword}
                   className="absolute inset-y-0 right-2 my-auto h-6 rounded px-2 text-[11px] font-medium text-zinc-500 transition-colors hover:text-zinc-200"
                 >
-                  {showPassword ? 'Hide' : 'Show'}
+                  {showPassword ? t('common.hide') : t('common.show')}
                 </button>
               </div>
               {capsLock && (
                 <p className="mt-1.5 text-[11px] text-amber-400">
-                  Caps Lock is on
+                  {t('login.capsLock')}
                 </p>
               )}
             </div>
@@ -247,46 +253,45 @@ export function LoginPage({ onAuthed }: Props) {
             >
               {busy
                 ? registering
-                  ? 'Creating account…'
-                  : 'Signing in…'
+                  ? t('login.creating')
+                  : t('login.signingIn')
                 : registering
-                  ? 'Create account'
-                  : 'Sign in'}
+                  ? t('login.createAccount')
+                  : t('login.signIn')}
             </Button>
           </form>
 
           <div className="mt-5 space-y-2 border-t border-zinc-800/70 pt-4 text-center text-[11px] leading-relaxed text-zinc-500">
             {config.registrationEnabled ? (
               <p>
-                {registering ? 'Already have an account?' : 'No account yet?'}{' '}
+                {registering
+                  ? t('login.alreadyHaveAccount')
+                  : t('login.noAccount')}{' '}
                 <button
                   type="button"
                   onClick={() => switchMode(registering ? 'login' : 'register')}
                   className="font-medium text-nexus-300 hover:text-nexus-200"
                 >
-                  {registering ? 'Sign in' : 'Create one'}
+                  {registering ? t('login.signIn') : t('login.createOne')}
                 </button>
               </p>
             ) : config.localEmail ? (
               <p>
-                This is a single-user instance.{' '}
+                {t('login.singleUserInstance')}{' '}
                 <button
                   type="button"
                   onClick={useLocalAccount}
                   className="font-medium text-nexus-300 hover:text-nexus-200"
                 >
-                  Use {config.localEmail}
+                  {t('login.useEmail', { email: config.localEmail })}
                 </button>
               </p>
             ) : (
-              <p>
-                Registration is closed on this instance. Ask whoever runs it to
-                add your email.
-              </p>
+              <p>{t('login.registrationClosed')}</p>
             )}
             {!config.registrationEnabled && (
               <p className="text-zinc-600">
-                Owners can open registration with{' '}
+                {t('login.openRegistrationWith')}{' '}
                 <code className="rounded bg-zinc-800/80 px-1 py-0.5 font-mono text-[10px] text-zinc-400">
                   ALLOW_REGISTRATION=true
                 </code>
@@ -295,9 +300,10 @@ export function LoginPage({ onAuthed }: Props) {
           </div>
         </Panel>
 
-        <p className="mt-6 text-center text-[11px] text-zinc-600">
-          Self-hosted · your sources, your data
-        </p>
+        <div className="mt-5 flex items-center justify-between gap-3">
+          <p className="text-[11px] text-zinc-600">{t('login.footer')}</p>
+          <LocaleToggle />
+        </div>
       </div>
     </div>
   );

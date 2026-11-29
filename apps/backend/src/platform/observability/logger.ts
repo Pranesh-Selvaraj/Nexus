@@ -40,6 +40,20 @@ function readRequestId(headers: Record<string, unknown>): string | undefined {
 }
 
 /**
+ * Tokenised paths carry a credential in the URL: a share or invitation link is
+ * a bearer capability, so writing it to the request log would leak it to
+ * anyone who can read logs. Only the token segment is masked.
+ */
+export function redactTokenisedUrl(url: string): string {
+  // Matches the documented token prefixes only, so `/api/invites/accept`
+  // stays readable in the log.
+  return url.replace(
+    /(\/api\/(?:share|invites)\/)(?:nxs|nxi)_[^/?#]+/g,
+    '$1[redacted]',
+  );
+}
+
+/**
  * Request logging with ids. Health checks and metrics scrapes are skipped so
  * the log stays a record of real traffic instead of a heartbeat.
  */
@@ -57,7 +71,7 @@ export const requestLogger: RequestHandler = (req, res, next) => {
     const fields = {
       requestId,
       method: req.method,
-      url: req.originalUrl,
+      url: redactTokenisedUrl(req.originalUrl),
       status: res.statusCode,
       durationMs: Math.round(durationMs),
       remoteAddress: req.ip,

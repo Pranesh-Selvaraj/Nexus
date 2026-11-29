@@ -9,34 +9,44 @@ import { DocumentList } from '../documents/DocumentList';
 import { UploadDropzone } from '../documents/UploadDropzone';
 import { VoiceChatPanel } from '../voice/VoiceChatPanel';
 import { useToast } from '../../components/Toast';
+import { useTranslation } from '../../i18n';
 import { trpc } from '../../platform/trpc';
 
 type Tab = 'learn' | 'practice' | 'voice' | 'language';
+type StudyTab =
+  'dashboard' | 'review' | 'decks' | 'quizzes' | 'artifacts' | 'notes';
 
 interface Props {
   workspaceId: string;
   onBack: () => void;
   onDeleted: () => void;
   onOpenSettings: () => void;
-  initialTab?: Tab;
-  initialStudyTab?: 'dashboard' | 'review';
+  /** The current mode comes from the URL (ADR 0009). */
+  tab: Tab;
+  /** Deep link into one Practice sub-view, applied on mount only. */
+  studyTab?: StudyTab;
+  /** `/conversations/:id` opens this conversation on mount. */
+  initialConversationId?: string | null;
+  onTabChange: (tab: Tab, studyTab?: StudyTab) => void;
+  /** Called when a conversation should become its own URL. */
+  onOpenConversation: (conversationId: string) => void;
 }
 
-const TABS: { id: Tab; label: string; hint: string }[] = [
+const TABS: { id: Tab; labelKey: string; hint: string }[] = [
   {
     id: 'learn',
-    label: 'Learn',
+    labelKey: 'topic.tabs.learn',
     hint: 'Ask questions grounded in your sources',
   },
   {
     id: 'practice',
-    label: 'Practice',
+    labelKey: 'topic.tabs.practice',
     hint: 'Quizzes, flashcards, notes and progress',
   },
-  { id: 'voice', label: 'Voice', hint: 'Talk to your tutor' },
+  { id: 'voice', labelKey: 'topic.tabs.voice', hint: 'Talk to your tutor' },
   {
     id: 'language',
-    label: 'Language',
+    labelKey: 'topic.tabs.language',
     hint: 'Vocabulary, dictation, pronunciation',
   },
 ];
@@ -50,12 +60,16 @@ export function TopicPage({
   onBack,
   onDeleted,
   onOpenSettings,
-  initialTab = 'learn',
-  initialStudyTab,
+  tab,
+  studyTab,
+  initialConversationId = null,
+  onTabChange,
+  onOpenConversation,
 }: Props) {
+  const { t } = useTranslation();
   const toast = useToast();
   const utils = trpc.useUtils();
-  const [tab, setTab] = useState<Tab>(initialTab);
+  const setTab = (next: Tab) => onTabChange(next);
   const [shareOpen, setShareOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
   const workspaces = trpc.workspace.list.useQuery(undefined);
@@ -153,9 +167,12 @@ export function TopicPage({
               onClick={onBack}
               className="text-[11px] text-zinc-500 hover:text-zinc-300"
             >
-              ← All topics
+              ← {t('topic.allTopics')}
             </button>
-            <h1 className="mt-0.5 truncate text-xl font-bold tracking-tight">
+            <h1
+              dir="auto"
+              className="mt-0.5 truncate text-xl font-bold tracking-tight"
+            >
               {workspace.metadata?.icon && (
                 <span className="mr-1.5" aria-hidden>
                   {workspace.metadata.icon}
@@ -164,14 +181,12 @@ export function TopicPage({
               {workspace.name}
             </h1>
             <p className="mt-0.5 line-clamp-1 text-xs text-zinc-500">
-              {workspace.description ??
-                'Ask, practise and review everything in this topic.'}
+              {workspace.description ?? t('topic.descriptionFallback')}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="rounded-full border border-zinc-800 px-2.5 py-1 text-[11px] text-zinc-400">
-              {workspace.documentCount} source
-              {workspace.documentCount === 1 ? '' : 's'}
+              {t('topic.sourceCount', { count: workspace.documentCount })}
             </span>
             <span
               className={`rounded-full px-2.5 py-1 text-[11px] ${
@@ -183,10 +198,10 @@ export function TopicPage({
               }`}
             >
               {role === 'owner'
-                ? 'Owner'
+                ? t('topic.roleOwner')
                 : role === 'editor'
-                  ? 'Editor'
-                  : 'Read only'}
+                  ? t('topic.roleEditor')
+                  : t('topic.roleReadOnly')}
             </span>
             {retrievalStatus.data &&
               retrievalStatus.data.documentsNeedingReindex > 0 && (
@@ -207,14 +222,14 @@ export function TopicPage({
               onClick={() => setMembersOpen(true)}
               className="rounded-lg border border-zinc-700 px-2.5 py-1 text-[11px] text-zinc-300 hover:bg-zinc-800"
             >
-              Members
+              {t('topic.members')}
             </button>
             {isOwner && (
               <button
                 onClick={() => setShareOpen(true)}
                 className="rounded-lg border border-zinc-700 px-2.5 py-1 text-[11px] text-zinc-300 hover:bg-zinc-800"
               >
-                Share
+                {t('topic.share')}
               </button>
             )}
             {canEdit && (
@@ -222,7 +237,7 @@ export function TopicPage({
                 onClick={() => void handleExport()}
                 className="rounded-lg border border-zinc-700 px-2.5 py-1 text-[11px] text-zinc-300 hover:bg-zinc-800"
               >
-                Export
+                {t('topic.export')}
               </button>
             )}
             {isOwner && (
@@ -231,7 +246,7 @@ export function TopicPage({
                 disabled={deleteTopic.isPending}
                 className="rounded-lg border border-red-900/50 px-2.5 py-1 text-[11px] text-red-400 hover:bg-red-950/40 disabled:opacity-40"
               >
-                Delete
+                {t('topic.delete')}
               </button>
             )}
           </div>
@@ -249,7 +264,7 @@ export function TopicPage({
       {/* Learning modes. */}
       <nav
         className="flex items-center gap-1 overflow-x-auto border-b border-zinc-800/80 px-3 py-1.5"
-        aria-label="Learning modes"
+        aria-label={t('topic.learningModes')}
       >
         {TABS.map((item) => (
           <button
@@ -263,7 +278,7 @@ export function TopicPage({
                 : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200'
             }`}
           >
-            {item.label}
+            {t(item.labelKey)}
           </button>
         ))}
       </nav>
@@ -320,11 +335,15 @@ export function TopicPage({
           tab === 'learn' ? 'flex' : 'hidden'
         }`}
       >
-        <ChatPanel workspaceId={workspaceId} />
+        <ChatPanel
+          workspaceId={workspaceId}
+          initialConversationId={initialConversationId}
+          onOpenConversation={onOpenConversation}
+        />
         <aside className="flex max-h-[45vh] w-full shrink-0 flex-col border-t border-zinc-800 bg-zinc-900/30 xl:max-h-none xl:w-80 xl:border-l xl:border-t-0">
           <div className="flex items-center justify-between px-4 pb-1 pt-3">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-              Sources
+              {t('topic.sources')}
             </p>
             <button
               onClick={onOpenSettings}
@@ -349,7 +368,7 @@ export function TopicPage({
 
       {tab === 'practice' && (
         <div className="min-h-0 flex-1 overflow-hidden">
-          <StudyPanel workspaceId={workspaceId} initialTab={initialStudyTab} />
+          <StudyPanel workspaceId={workspaceId} initialTab={studyTab} />
         </div>
       )}
       {tab === 'voice' && (

@@ -4,9 +4,17 @@ import type { UserDTO } from '@nexus/contracts';
 
 import { NexusLogo } from '../components/NexusLogo';
 import { fetchMe } from '../lib/auth';
+import {
+  applyDocumentLocale,
+  currentLocale,
+  initLocales,
+  useTranslation,
+} from '../i18n';
 import { onUnauthorized } from '../platform/session';
 import { trpc } from '../platform/trpc';
 import { Sidebar, type PortalPage } from '../features/shell/Sidebar';
+import { portalPageFor } from './routes';
+import { useRoute } from './use-route';
 
 const HomePage = lazy(() =>
   import('../features/home/HomePage').then((m) => ({ default: m.HomePage })),
@@ -31,6 +39,11 @@ const LoginPage = lazy(() =>
     default: m.LoginPage,
   })),
 );
+const InvitePage = lazy(() =>
+  import('../features/auth/InvitePage').then((m) => ({
+    default: m.InvitePage,
+  })),
+);
 const SharedWorkspacePage = lazy(() =>
   import('../features/sharing/SharedWorkspacePage').then((m) => ({
     default: m.SharedWorkspacePage,
@@ -46,12 +59,10 @@ type GateState =
 
 export default function App() {
   const [gate, setGate] = useState<GateState>({ status: 'checking' });
-  const [page, setPage] = useState<PortalPage>('home');
-  const [topicId, setTopicId] = useState<string | null>(null);
-  const [topicIntent, setTopicIntent] = useState<{
-    tab: 'learn' | 'practice' | 'voice' | 'language';
-    studyTab?: 'dashboard' | 'review';
-  }>({ tab: 'learn' });
+  // Navigation lives in the URL (ADR 0009): every screen is linkable and a
+  // refresh keeps the learner where they were.
+  const { route, navigate } = useRoute();
+  const { t, i18n } = useTranslation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [topicsAutoCreate, setTopicsAutoCreate] = useState(false);
 
@@ -62,6 +73,16 @@ export default function App() {
     // em dash and the positioning line are part of the brand kit.
     document.title = `${appName} — grounded learning workspace`;
   }, [appName]);
+
+  // `<html lang dir>` follows the interface language (issue #105). The packs are
+  // discovered once; a language without a pack is never offered or applied.
+  useEffect(() => {
+    void initLocales();
+  }, []);
+
+  useEffect(() => {
+    applyDocumentLocale(currentLocale());
+  }, [i18n.resolvedLanguage]);
 
   useEffect(() => onUnauthorized(() => setGate({ status: 'anonymous' })), []);
 
@@ -78,14 +99,64 @@ export default function App() {
     };
   }, []);
 
+  // `/conversations/:id` only carries the conversation id; the topic is
+  // resolved server-side (and access-checked) so a deep link cannot open a
+  // conversation from a topic the caller cannot see.
+  const deepLinkedConversation = trpc.chat.byId.useQuery(
+    { conversationId: route.name === 'conversation' ? route.id : '' },
+    {
+      enabled: gate.status === 'authenticated' && route.name === 'conversation',
+    },
+  );
+  const conversationWorkspaceId =
+    route.name === 'conversation'
+      ? (deepLinkedConversation.data?.workspaceId ?? null)
+      : route.name === 'topic'
+        ? route.id
+        : null;
+
+  const topicView =
+    route.name === 'topic'
+      ? {
+          workspaceId: route.id,
+          tab: route.tab,
+          studyTab: route.studyTab,
+          conversationId: null as string | null,
+        }
+      : route.name === 'conversation' && conversationWorkspaceId
+        ? {
+            workspaceId: conversationWorkspaceId,
+            tab: 'learn' as const,
+            studyTab: undefined,
+            conversationId: route.id,
+          }
+        : null;
+
   // Public capability link: the shared page renders outside the auth shell.
-  const shareToken = /^\/share\/([^/]+)\/?$/.exec(
-    window.location.pathname,
-  )?.[1];
-  if (shareToken) {
+  if (route.name === 'share') {
     return (
       <Suspense fallback={<BootSplash />}>
-        <SharedWorkspacePage token={decodeURIComponent(shareToken)} />
+        <SharedWorkspacePage token={route.token} />
+      </Suspense>
+    );
+  }
+
+  // Invitation links are the other public route: the recipient has no account
+  // yet, so the page renders outside the auth gate and signs them in on accept.
+  if (route.name === 'invite') {
+    return (
+      <Suspense fallback={<BootSplash />}>
+        <InvitePage
+          token={route.token}
+          onAccepted={async () => {
+            const user = await fetchMe();
+            if (!user) return;
+            // Replace the invite URL so Back (or a refresh) cannot replay a
+            // spent token.
+            navigate({ name: 'home' }, { replace: true });
+            setGate({ status: 'authenticated', user });
+          }}
+        />
       </Suspense>
     );
   }
@@ -109,31 +180,38 @@ export default function App() {
     );
   }
 
-  function openTopic(
-    id: string,
-    intent: {
-      tab: 'learn' | 'practice' | 'voice' | 'language';
-      studyTab?: 'dashboard' | 'review';
-    } = {
-      tab: 'learn',
-    },
-  ) {
-    setTopicId(id);
-    setTopicIntent(intent);
-    setPage('topic');
+  /** Chat state is not in the URL; this opens a conversation route directly. */
+  const openConversation = (id: string) => {
+    navigate({ name: 'conversation', id });
     setSidebarOpen(false);
-  }
+  };
 
   const navProps = {
     appName,
     user: gate.user,
-    page,
-    topicId,
+    page: portalPageFor(route),
+    topicId:
+      route.name === 'topic' || route.name === 'conversation'
+        ? conversationWorkspaceId
+        : null,
     onNavigate: (next: PortalPage) => {
-      setPage(next);
+      navigate(
+        next === 'home'
+          ? { name: 'home' }
+          : next === 'topics'
+            ? { name: 'topics' }
+            : next === 'settings'
+              ? { name: 'settings' }
+              : route.name === 'topic'
+                ? route
+                : { name: 'topics' },
+      );
       setSidebarOpen(false);
     },
-    onOpenTopic: (id: string) => openTopic(id),
+    onOpenTopic: (id: string) => {
+      navigate({ name: 'topic', id, tab: 'learn' });
+      setSidebarOpen(false);
+    },
     onLoggedOut: () => setGate({ status: 'anonymous' }),
   };
 
@@ -161,7 +239,7 @@ export default function App() {
           <button
             onClick={() => setSidebarOpen(true)}
             className="rounded-lg border border-zinc-800 px-2.5 py-1.5 text-sm text-zinc-300"
-            aria-label="Open menu"
+            aria-label={t('nav.openMenu')}
           >
             ☰
           </button>
@@ -174,49 +252,113 @@ export default function App() {
         <Suspense
           fallback={
             <div className="flex flex-1 items-center justify-center text-zinc-500">
-              <span className="animate-pulse text-sm">Loading...</span>
+              <span className="animate-pulse text-sm">
+                {t('common.loading')}
+              </span>
             </div>
           }
         >
-          {page === 'home' && (
+          {route.name === 'home' && (
             <HomePage
-              onOpenTopic={(id) => openTopic(id)}
+              onOpenTopic={(id) =>
+                navigate({ name: 'topic', id, tab: 'learn' })
+              }
               onStartReview={(id) =>
-                openTopic(id, { tab: 'practice', studyTab: 'review' })
+                navigate({
+                  name: 'topic',
+                  id,
+                  tab: 'practice',
+                  studyTab: 'review',
+                })
               }
               onOpenTopics={() => {
                 setTopicsAutoCreate(false);
-                setPage('topics');
+                navigate({ name: 'topics' });
               }}
               onCreateTopic={() => {
                 setTopicsAutoCreate(true);
-                setPage('topics');
+                navigate({ name: 'topics' });
               }}
             />
           )}
-          {page === 'topics' && (
+          {route.name === 'topics' && (
             <TopicsPage
               autoCreate={topicsAutoCreate}
-              onOpenTopic={(id) => openTopic(id)}
+              onOpenTopic={(id) =>
+                navigate({ name: 'topic', id, tab: 'learn' })
+              }
             />
           )}
-          {page === 'topic' && topicId && (
+          {topicView && (
             <TopicPage
-              key={`${topicId}:${topicIntent.tab}:${topicIntent.studyTab ?? ''}`}
-              workspaceId={topicId}
-              initialTab={topicIntent.tab}
-              initialStudyTab={topicIntent.studyTab}
-              onBack={() => setPage('topics')}
-              onDeleted={() => {
-                setTopicId(null);
-                setPage('topics');
-              }}
-              onOpenSettings={() => setPage('settings')}
+              // Keyed by topic only: a conversation link and a mode switch both
+              // reuse the same mounted page, so the chat (and an in-flight
+              // answer) survive the URL changing under it.
+              key={topicView.workspaceId}
+              workspaceId={topicView.workspaceId}
+              tab={topicView.tab}
+              studyTab={topicView.studyTab}
+              initialConversationId={topicView.conversationId}
+              onTabChange={(tab, studyTab) =>
+                navigate({
+                  name: 'topic',
+                  id: topicView.workspaceId,
+                  tab,
+                  studyTab,
+                })
+              }
+              onOpenConversation={openConversation}
+              onBack={() => navigate({ name: 'topics' })}
+              onDeleted={() => navigate({ name: 'topics' })}
+              onOpenSettings={() => navigate({ name: 'settings' })}
             />
           )}
-          {page === 'settings' && <SettingsPanel />}
+          {route.name === 'conversation' &&
+            !conversationWorkspaceId &&
+            (deepLinkedConversation.isLoading ? (
+              <BootSplash />
+            ) : (
+              <MissingRoute
+                title={t('notFound.conversationTitle')}
+                detail={t('notFound.conversationDetail')}
+                onBackHome={() => navigate({ name: 'home' })}
+              />
+            ))}
+          {route.name === 'settings' && <SettingsPanel />}
+          {route.name === 'notFound' && (
+            <MissingRoute
+              title={t('notFound.title')}
+              detail={t('notFound.detail', { path: route.path })}
+              onBackHome={() => navigate({ name: 'home' })}
+            />
+          )}
         </Suspense>
       </main>
+    </div>
+  );
+}
+
+function MissingRoute({
+  title,
+  detail,
+  onBackHome,
+}: {
+  title: string;
+  detail: string;
+  onBackHome: () => void;
+}) {
+  const { t } = useTranslation();
+  const backLabel = t('notFound.backHome');
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+      <h1 className="text-lg font-semibold text-zinc-200">{title}</h1>
+      <p className="max-w-sm text-sm text-zinc-500">{detail}</p>
+      <button
+        onClick={onBackHome}
+        className="rounded-lg bg-nexus-600 px-3 py-2 text-xs font-semibold text-white hover:bg-nexus-500"
+      >
+        {backLabel}
+      </button>
     </div>
   );
 }

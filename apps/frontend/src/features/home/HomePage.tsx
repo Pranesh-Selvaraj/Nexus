@@ -1,3 +1,4 @@
+import { useTranslation } from '../../i18n';
 import { trpc } from '../../platform/trpc';
 
 interface Props {
@@ -28,14 +29,31 @@ export function HomePage({
   onOpenTopics,
   onCreateTopic,
 }: Props) {
+  const { t } = useTranslation();
   const overview = trpc.dashboard.overview.useQuery(undefined);
   const data = overview.data;
 
   const stats = [
-    ['Topics', data?.totals.topics ?? 0, 'learning spaces'],
-    ['Sources', data?.totals.documents ?? 0, 'documents and pages'],
-    ['Due now', data?.totals.dueCards ?? 0, 'cards to review'],
-    ['Reviewed today', data?.totals.reviewsToday ?? 0, 'cards practised'],
+    [
+      t('home.stats.topics'),
+      data?.totals.topics ?? 0,
+      t('home.stats.topicsHint'),
+    ],
+    [
+      t('home.stats.sources'),
+      data?.totals.documents ?? 0,
+      t('home.stats.sourcesHint'),
+    ],
+    [
+      t('home.stats.dueNow'),
+      data?.totals.dueCards ?? 0,
+      t('home.stats.dueNowHint'),
+    ],
+    [
+      t('home.stats.reviewedToday'),
+      data?.totals.reviewsToday ?? 0,
+      t('home.stats.reviewedTodayHint'),
+    ],
   ] as const;
 
   const nextTopic = data?.topics.find((topic) => topic.dueCount > 0);
@@ -48,28 +66,26 @@ export function HomePage({
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-nexus-300">
-              Learning portal
+              {t('home.eyebrow')}
             </p>
             <h1 className="mt-1 text-3xl font-bold tracking-tight">
-              What do you want to learn today?
+              {t('home.title')}
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-400">
-              Bring a book, a lecture, a web page or a picture. Ask questions,
-              practise with exercises, and review what you want to remember —
-              technology, languages, art, anything.
+              {t('home.subtitle')}
             </p>
           </div>
           <button
             onClick={onCreateTopic}
             className="rounded-xl bg-nexus-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-nexus-500"
           >
-            + New topic
+            + {t('home.newTopic')}
           </button>
         </header>
 
         <section
           className="mt-7 grid grid-cols-2 gap-3 md:grid-cols-4"
-          aria-label="Learning overview"
+          aria-label={t('home.overview')}
         >
           {stats.map(([label, value, hint]) => (
             <div
@@ -88,23 +104,22 @@ export function HomePage({
         </section>
 
         {overview.isLoading && (
-          <p className="mt-8 text-sm text-zinc-500">Loading your learning...</p>
+          <p className="mt-8 text-sm text-zinc-500">{t('home.loading')}</p>
         )}
 
         {data && data.topics.length === 0 && (
           <section className="mt-8 rounded-2xl border border-dashed border-zinc-700 bg-zinc-900/30 p-8 text-center">
             <h2 className="text-lg font-semibold text-zinc-200">
-              Start your first topic
+              {t('home.emptyTitle')}
             </h2>
             <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-zinc-400">
-              A topic is a learning space: add your sources, then chat with
-              them, build flashcards and quizzes, and practise until it sticks.
+              {t('home.emptyBody')}
             </p>
             <button
               onClick={onCreateTopic}
               className="mt-4 rounded-xl bg-nexus-600 px-4 py-2 text-sm font-semibold text-white hover:bg-nexus-500"
             >
-              Create a topic
+              {t('home.createTopic')}
             </button>
           </section>
         )}

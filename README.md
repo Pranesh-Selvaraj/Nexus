@@ -99,6 +99,8 @@ Five first-party packs give a topic a running start — **Spanish for beginners 
 
 Everything is ordinary user data afterwards: rename, edit, delete or add sources to the topic. Packs are curated content shipped with Nexus (no external downloads), and installing one twice is prevented by pointing "Install pack" at the already-installed topic ("Open topic").
 
+- **The interface is translatable, and the language is yours to add.** English ships as the source catalogue; any other language is a locale pack you drop into `apps/frontend/public/locales/` (`index.json` listing `{ code, name, dir }`, then `<code>.json` with the same keys). A pack is validated on load against the English keys: untranslated strings fall back to English, so a partial pack works, and `dir: "rtl"` mirrors the whole document without a code change. A switcher appears on the login screen, the invite page and Settings only when at least one pack is installed — with none, Nexus is simply English, with no dead control. See [ADR 0010](docs/decisions/0010-internationalisation.md) for the contract and a sample pack shape.
+- **Every screen has a URL.** Topics, each mode, a Practice sub-view, conversations and settings are real addresses (`/topics/:id/practice/review`, `/conversations/:id`, `/settings`), so a refresh, a bookmark or a pasted link lands where it should and Back/Forward work. Conversation links carry only the conversation id; the topic and the access check are resolved server-side.
 - **A topic** has four modes: **Learn** (chat with your sources, with a Sources rail for uploads, URLs and the library), **Practice** (study dashboard, flashcards, quizzes, studio artifacts and notes), **Voice** (push-to-talk tutor), and **Language** (vocabulary, dictation, pronunciation, CEFR progress). The topic header keeps Share, Export, re-index and Delete in one place.
 - The shell keeps the sidebar for Home, Topics, a quick topic list, Settings and the signed-in user; mobile gets an off-canvas drawer and a compact header.
 
@@ -234,6 +236,20 @@ docker compose -f docker-compose.prod.yml up -d --build                # rebuild
 
 > 💡 Point `UPLOAD_DIR` at the shared volume if you run the worker on a different host than the API.
 
+### Adding an interface language
+
+English is the only language in the image. Any other language is a **locale pack** you add without rebuilding (ADR 0010):
+
+```bash
+mkdir -p locales
+cat > locales/index.json <<'JSON'
+[{ "code": "ar", "name": "العربية", "dir": "rtl" }]
+JSON
+# locales/ar.json holds the same keys as apps/frontend/src/i18n/en.ts
+```
+
+`./locales` is mounted read-only at `/usr/share/nginx/html/locales` by `docker-compose.prod.yml` (running the dev servers instead? put the same files in `apps/frontend/public/locales/`). Reload the page and the language appears in Settings, on the login screen and on the invite page. Keys a pack omits fall back to English, so a partial or older pack keeps working; `dir: "rtl"` mirrors the whole document. The directory is gitignored — translations are operator data, not product code.
+
 ### Authentication in production
 
 **There is no separate admin login.** The local account (`LOCAL_USER_EMAIL`, default `local@nexus.dev`) _is_ the instance owner: it owns the topics it creates and can manage members, share links and deletion. Set `AUTH_PASSWORD` in `.env` **before** the first boot — the login screen appears automatically when auth is enabled, and the password is hashed onto that account on boot. Behind TLS, also set `AUTH_COOKIE_SECURE=true`. See [SECURITY.md](SECURITY.md) for the full threat model.
@@ -341,6 +357,10 @@ All variables live in `.env` (see `.env.example`). The backend auto-discovers `.
 | `AUTH_COOKIE_SECURE`          | `false`                                       | `true` when serving over HTTPS (adds `Secure` to the session cookie)                                                                                  |
 | `SESSION_TTL_DAYS`            | `30`                                          | Session lifetime in days                                                                                                                              |
 | `ALLOW_REGISTRATION`          | `false`                                       | `true` adds **Create account** to the login screen (requires `AUTH_PASSWORD`); new accounts start with no topics                                      |
+| `SMTP_URL`                    | _(unset)_                                     | SMTP endpoint for invitation mail (e.g. `smtp://user:pass@smtp.example.com:587`). Unset = no mail; the owner receives the one-time link instead       |
+| `MAIL_FROM`                   | `Nexus <nexus@localhost>`                     | Sender shown on invitation mail                                                                                                                       |
+| `APP_BASE_URL`                | _(falls back to `FRONTEND_ORIGIN`)_           | Public origin used in emailed invitation links                                                                                                        |
+| `INVITE_TTL_DAYS`             | `7`                                           | Default invitation lifetime in days (1–30; per-invite requests are clamped to the same range)                                                         |
 | `PORT`                        | `3000`                                        | Backend HTTP/WS port                                                                                                                                  |
 | `UPLOAD_DIR`                  | `./uploads`                                   | Directory for uploaded documents                                                                                                                      |
 | `MAX_UPLOAD_MB`               | `25`                                          | Per-file upload size limit                                                                                                                            |
@@ -539,9 +559,12 @@ Topics can be shared with other accounts on the same deployment (L-13):
 
 - **Roles.** **Reader** can browse sources, chat, ask questions and practise; **Editor** can also add or remove sources, generate cards/quizzes/notes and export; **Owner** (the creator) additionally manages members, share links and deletion. The creator is always an owner and cannot be removed or demoted.
 - **Adding members.** The topic header's **Members** dialog lists everyone with their role. Owners add an existing account by email as reader or editor and can change a role or remove someone at any time; removal revokes access on the next request. A non-owner sees the member list read-only (no management controls).
-- **Accounts.** Multi-user deployments authenticate per account. Account creation is opt-in with `ALLOW_REGISTRATION=true` (the login screen then offers **Create account**); otherwise accounts should be provisioned by the administrator. A newly registered account sees no topics until it is added to one.
+- **Inviting people who have no account yet.** Owners can send an **invitation** instead of adding an account: the invited address gets a single-use link (`/invite/nxi_…`, 7 days by default) that creates the account, adds the membership with the invited role and signs them in. Pending invitations are listed in the dialog and can be revoked; acceptance bypasses `ALLOW_REGISTRATION` because the owner explicitly decided who joins. Mail is optional — with `SMTP_URL` unset the link is shown once for the owner to hand over, and with SMTP configured it is emailed and never returned by the API.
+- **Comments.** Notes and highlights carry a comment thread that every member can read and post to, with author and timestamp. Readers participate (a comment does not change the topic's material); only the author edits, and the author or the owner can delete. Both lists show a comment count per row.
+- **Audit log.** Membership and invitation changes are written to an append-only table (`workspace_audit_events`) — Postgres itself rejects updates and deletes, and the rows keep the actor/target labels as text so they survive account deletion. Owners see the recent history in the Members dialog; editors and readers cannot read it.
+- **Accounts.** Multi-user deployments authenticate per account. Account creation is opt-in with `ALLOW_REGISTRATION=true` (the login screen then offers **Create account**); otherwise owners invite people or the administrator provisions accounts. A newly registered account sees no topics until it is added to one.
 - **Enforcement is server-side.** Every workspace-scoped procedure resolves the caller's membership and required role before touching data (`workspace_members` plus the creator fallback). Readers get `403` on mutations, non-members get `404` (so workspace ids cannot be probed), and resource-level routes (documents, decks, notes, quizzes, artifacts, conversations, uploads) resolve access through the workspace rather than trusting an id.
-- **What is shared.** Documents, conversations, decks, quizzes, notes and progress live in the topic and are visible to all members; personal pronunciation/vocabulary practice currently records per user where the schema has a user column.
+- **What is shared and what is yours.** Documents, conversations, decks, quizzes, notes and highlights live in the topic and are visible to all members. Study state is personal: each member has their own FSRS schedule per card (`card_states`), their own review history, due dates, streak, retention and CEFR estimate, so one person's reviews never move another person's queue. Suspending a card is an editorial decision and applies to the whole topic.
 
 ### Read-only share links
 

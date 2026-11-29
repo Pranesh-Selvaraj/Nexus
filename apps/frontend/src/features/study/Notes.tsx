@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useToast } from '../../components/Toast';
 import { trpc } from '../../platform/trpc';
+import { CommentThread } from './CommentThread';
 
 export function Notes({ workspaceId }: { workspaceId: string }) {
   const utils = trpc.useUtils();
@@ -9,6 +10,8 @@ export function Notes({ workspaceId }: { workspaceId: string }) {
   const highlights = trpc.notes.highlights.list.useQuery({ workspaceId });
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
+  // Which note/highlight has its comment thread expanded (issue #102).
+  const [openThread, setOpenThread] = useState<string | null>(null);
 
   const invalidate = () => {
     void utils.notes.notes.list.invalidate({ workspaceId });
@@ -93,14 +96,37 @@ export function Notes({ workspaceId }: { workspaceId: string }) {
                     </p>
                   )}
                 </div>
-                <button
-                  onClick={() => deleteNote.mutate({ noteId: note.id })}
-                  aria-label="Delete note"
-                  className="rounded p-1 text-zinc-600 opacity-0 hover:bg-zinc-800 hover:text-red-400 group-hover:opacity-100"
-                >
-                  ✕
-                </button>
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    onClick={() =>
+                      setOpenThread(openThread === note.id ? null : note.id)
+                    }
+                    aria-expanded={openThread === note.id}
+                    aria-label={`Comments on ${note.title}`}
+                    className={`rounded-lg border px-2 py-1 text-[11px] ${
+                      note.commentCount > 0 || openThread === note.id
+                        ? 'border-nexus-800 text-nexus-200'
+                        : 'border-zinc-800 text-zinc-500'
+                    } hover:bg-zinc-800`}
+                  >
+                    💬 {note.commentCount}
+                  </button>
+                  <button
+                    onClick={() => deleteNote.mutate({ noteId: note.id })}
+                    aria-label="Delete note"
+                    className="rounded p-1 text-zinc-600 opacity-0 hover:bg-zinc-800 hover:text-red-400 group-hover:opacity-100"
+                  >
+                    ✕
+                  </button>
+                </div>
               </div>
+              {openThread === note.id && (
+                <CommentThread
+                  workspaceId={workspaceId}
+                  targetKind="note"
+                  targetId={note.id}
+                />
+              )}
             </li>
           ))}
           {notes.data?.length === 0 && (
@@ -130,16 +156,41 @@ export function Notes({ workspaceId }: { workspaceId: string }) {
                     </p>
                   )}
                 </div>
-                <button
-                  onClick={() =>
-                    deleteHighlight.mutate({ highlightId: highlight.id })
-                  }
-                  aria-label="Delete highlight"
-                  className="rounded p-1 text-zinc-600 opacity-0 hover:bg-zinc-800 hover:text-red-400 group-hover:opacity-100"
-                >
-                  ✕
-                </button>
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    onClick={() =>
+                      setOpenThread(
+                        openThread === highlight.id ? null : highlight.id,
+                      )
+                    }
+                    aria-expanded={openThread === highlight.id}
+                    aria-label="Comments on this highlight"
+                    className={`rounded-lg border px-2 py-1 text-[11px] ${
+                      highlight.commentCount > 0 || openThread === highlight.id
+                        ? 'border-nexus-800 text-nexus-200'
+                        : 'border-zinc-800 text-zinc-500'
+                    } hover:bg-zinc-800`}
+                  >
+                    💬 {highlight.commentCount}
+                  </button>
+                  <button
+                    onClick={() =>
+                      deleteHighlight.mutate({ highlightId: highlight.id })
+                    }
+                    aria-label="Delete highlight"
+                    className="rounded p-1 text-zinc-600 opacity-0 hover:bg-zinc-800 hover:text-red-400 group-hover:opacity-100"
+                  >
+                    ✕
+                  </button>
+                </div>
               </div>
+              {openThread === highlight.id && (
+                <CommentThread
+                  workspaceId={workspaceId}
+                  targetKind="highlight"
+                  targetId={highlight.id}
+                />
+              )}
             </li>
           ))}
           {highlights.data?.length === 0 && (

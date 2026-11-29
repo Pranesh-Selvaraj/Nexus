@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { DocumentDTO } from '@nexus/contracts';
 
 import { useToast } from '../../components/Toast';
+import { useTranslation } from '../../i18n';
 import { trpc } from '../../platform/trpc';
 import {
   documentChips,
@@ -21,6 +22,7 @@ interface Props {
 }
 
 export function DocumentList({ workspaceId, readOnly = false }: Props) {
+  const { t } = useTranslation();
   const utils = trpc.useUtils();
   const toast = useToast();
   const query = trpc.document.listByWorkspace.useQuery(
@@ -157,10 +159,10 @@ export function DocumentList({ workspaceId, readOnly = false }: Props) {
         <div className="mt-3 border-t border-zinc-800 pt-2">
           <button
             onClick={() => setTrashOpen((open) => !open)}
-            className="w-full rounded-lg px-2 py-1.5 text-left text-[11px] text-zinc-500 transition-colors hover:bg-zinc-900 hover:text-zinc-300"
+            className="w-full rounded-lg px-2 py-1.5 text-start text-[11px] text-zinc-500 transition-colors hover:bg-zinc-900 hover:text-zinc-300"
             aria-expanded={trashOpen}
           >
-            {trashOpen ? 'Hide trash' : 'Show trash'}
+            {trashOpen ? t('topic.hideTrash') : t('topic.showTrash')}
           </button>
           {trashOpen && (
             <div className="mt-1.5 space-y-1.5">
@@ -273,6 +275,7 @@ function DocumentRow({
           )}
           <div className="min-w-0">
             <p
+              dir="auto"
               className="truncate text-sm font-medium text-zinc-200"
               title={doc.title}
             >
@@ -280,7 +283,10 @@ function DocumentRow({
             </p>
             {(formatLabel(doc.fileType) || summary.length > 0) &&
               status !== 'failed' && (
-                <p className="mt-0.5 flex min-w-0 items-center gap-1 text-[11px] text-zinc-500">
+                <p
+                  dir="auto"
+                  className="mt-0.5 flex min-w-0 items-center gap-1 text-[11px] text-zinc-500"
+                >
                   {formatLabel(doc.fileType) && (
                     <span className="shrink-0 rounded bg-zinc-800 px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-zinc-400">
                       {formatLabel(doc.fileType)}
@@ -294,7 +300,7 @@ function DocumentRow({
                   </span>
                 </p>
               )}
-            <p className="mt-0.5 text-xs text-zinc-500">
+            <p dir="auto" className="mt-0.5 text-xs text-zinc-500">
               {status === 'ready'
                 ? `${doc.chunkCount} chunk${doc.chunkCount === 1 ? '' : 's'} indexed`
                 : status === 'failed'

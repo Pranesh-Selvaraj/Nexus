@@ -13,6 +13,11 @@ export const deckDTOSchema = z.object({
 });
 export type DeckDTO = z.infer<typeof deckDTOSchema>;
 
+/**
+ * A card plus the caller's own scheduling state. The content (front/back,
+ * suspension) is shared by the workspace; `dueAt`, `state`, `reps` and
+ * `lapses` come from the caller's `card_states` row (Phase 11a, ADR 0008).
+ */
 export const flashcardDTOSchema = z.object({
   id: z.string().uuid(),
   deckId: z.string().uuid(),
@@ -107,6 +112,8 @@ export const noteDTOSchema = z.object({
   title: z.string(),
   contentMd: z.string(),
   tags: z.array(z.string()),
+  /** Number of workspace comments on this note (Phase 11a). */
+  commentCount: z.number().int().nonnegative().default(0),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -137,6 +144,8 @@ export const highlightDTOSchema = z.object({
   note: z.string().nullable(),
   color: z.string(),
   tags: z.array(z.string()),
+  /** Number of workspace comments on this highlight (Phase 11a). */
+  commentCount: z.number().int().nonnegative().default(0),
   createdAt: z.string(),
 });
 export type HighlightDTO = z.infer<typeof highlightDTOSchema>;

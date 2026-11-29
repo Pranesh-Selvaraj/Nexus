@@ -23,34 +23,35 @@ Nexus is a **modular monolith**: one API process, one worker process and one sta
 
 ## Backend modules
 
-| Module       | Owns                                                                                    | Notes                                                  |
-| ------------ | --------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `workspaces` | workspaces, members, roles, share links, archive import/export                          | "Topic" in the UI, `workspace` in the API and database |
-| `documents`  | documents, chunks, upload, source text                                                  | duplicate detection by content hash                    |
-| `ingestion`  | parsers, magic-byte detection, OCR, vision, URL/YouTube ingestion, chunking, embeddings | queue producers                                        |
-| `retrieval`  | hybrid search, retrieval profiles, inspector payloads                                   | pgvector + full-text                                   |
-| `chat`       | conversations, messages, streaming answers, personas, provider client                   | grounded prompt assembly                               |
-| `study`      | decks, cards, reviews (FSRS), notes, quizzes, artifacts                                 | review scheduling                                      |
-| `language`   | vocabulary, dictation, pronunciation, CEFR estimates                                    |                                                        |
-| `voice`      | speech-to-text, text-to-speech, audio assets                                            |                                                        |
-| `vision`     | image chat modes and on-demand analysis                                                 | uses `ingestion` vision service                        |
-| `settings`   | settings registry, queue admin, storage self-test, provider secrets                     | encrypted at rest                                      |
-| `api-keys`   | scoped `ndx_…` keys                                                                     | hashed, shown once                                     |
-| `webhooks`   | signed delivery on indexing events                                                      |                                                        |
-| `dashboard`  | cross-topic aggregate                                                                   |                                                        |
-| `packs`      | first-party bundled content                                                             | inert data, no code                                    |
+| Module          | Owns                                                                                     | Notes                                                  |
+| --------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `workspaces`    | workspaces, members, roles, invitations, share links, archive import/export              | "Topic" in the UI, `workspace` in the API and database |
+| `collaboration` | comments on notes/highlights, the append-only membership audit log, invitation lifecycle | single-use tokens; owner-only reads                    |
+| `documents`     | documents, chunks, upload, source text                                                   | duplicate detection by content hash                    |
+| `ingestion`     | parsers, magic-byte detection, OCR, vision, URL/YouTube ingestion, chunking, embeddings  | queue producers                                        |
+| `retrieval`     | hybrid search, retrieval profiles, inspector payloads                                    | pgvector + full-text                                   |
+| `chat`          | conversations, messages, streaming answers, personas, provider client                    | grounded prompt assembly                               |
+| `study`         | decks, cards, per-member FSRS state, notes, quizzes, artifacts                           | scheduling lives in `card_states` (ADR 0008)           |
+| `language`      | vocabulary, dictation, pronunciation, CEFR estimates                                     |                                                        |
+| `voice`         | speech-to-text, text-to-speech, audio assets                                             |                                                        |
+| `vision`        | image chat modes and on-demand analysis                                                  | uses `ingestion` vision service                        |
+| `settings`      | settings registry, queue admin, storage self-test, provider secrets                      | encrypted at rest                                      |
+| `api-keys`      | scoped `ndx_…` keys                                                                      | hashed, shown once                                     |
+| `webhooks`      | signed delivery on indexing events                                                       |                                                        |
+| `dashboard`     | cross-topic aggregate                                                                    |                                                        |
+| `packs`         | first-party bundled content                                                              | inert data, no code                                    |
 
 `platform/` holds infrastructure with no domain knowledge (config, auth, storage drivers, queue, observability, errors, env). `shared/` holds primitives several modules use. `db/schema/` mirrors the module split.
 
 ## Frontend
 
-| Path                      | Contents                                                             |
-| ------------------------- | -------------------------------------------------------------------- |
-| `src/app/`                | React root and the shell (navigation, auth gate, layout, lazy pages) |
-| `src/features/<feature>/` | screens, panels, dialogs, hooks and API calls for one area           |
-| `src/platform/`           | tRPC client, session handling, offline queue                         |
-| `src/components/`         | cross-feature components (Markdown, Toast, ErrorBoundary, logo)      |
-| `src/ui/`                 | presentation primitives (Button, Field, Panel)                       |
+| Path                      | Contents                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------- |
+| `src/app/`                | React root, the shell (auth gate, layout, lazy pages), the route table and `useRoute` |
+| `src/features/<feature>/` | screens, panels, dialogs, hooks and API calls for one area                            |
+| `src/platform/`           | tRPC client, session handling, offline queue                                          |
+| `src/components/`         | cross-feature components (Markdown, Toast, ErrorBoundary, logo)                       |
+| `src/ui/`                 | presentation primitives (Button, Field, Panel)                                        |
 
 ## Adding a feature
 

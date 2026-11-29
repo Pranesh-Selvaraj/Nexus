@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 
+import { useAvailableLocales, useTranslation } from '../../i18n';
+import { LocaleToggle } from '../../components/LocaleToggle';
 import { trpc } from '../../platform/trpc';
 import { ApiKeysCard } from './ApiKeysCard';
 import { JobsCard } from './JobsCard';
@@ -20,6 +22,8 @@ const GROUPS: { id: string; label: string }[] = [
 ];
 
 export function SettingsPanel() {
+  const { t } = useTranslation();
+  const packs = useAvailableLocales();
   const utils = trpc.useUtils();
   const settings = trpc.settings.list.useQuery(undefined);
   const updateSetting = trpc.settings.update.useMutation({
@@ -356,11 +360,28 @@ export function SettingsPanel() {
           {renderField('embedding.dimensions')}
         </ProviderPane>
 
-        <p className="mb-6 mt-2 text-[11px] text-zinc-600">
+        <p dir="auto" className="mb-6 mt-2 text-[11px] text-zinc-600">
           API keys are encrypted at rest (AES-256-GCM with SETTINGS_SECRET) and
           never shown in full here — only a masked preview. Environment-provided
           keys show an "env" badge.
         </p>
+
+        {/* Interface language (issue #105): a per-device preference, stored in
+            the browser, so it is not part of the server settings list. The card
+            only renders when the instance actually has locale packs installed. */}
+        {packs.length > 0 && (
+          <section className="mb-6 rounded-2xl border border-zinc-800 bg-zinc-900/40">
+            <h2 className="border-b border-zinc-800 px-5 py-3 text-sm font-semibold">
+              {t('settings.languageCard')}
+            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+              <p className="max-w-md text-[11px] leading-relaxed text-zinc-500">
+                {t('settings.languageCardHint')}
+              </p>
+              <LocaleToggle />
+            </div>
+          </section>
+        )}
 
         {GROUPS.map((group) => {
           const items = data.filter((s) => s.def.group === group.id);
@@ -459,7 +480,9 @@ function ProviderPane({
         {title}
       </h2>
       <div className="px-5 py-4">
-        <p className="text-xs text-zinc-500">{description}</p>
+        <p dir="auto" className="text-xs text-zinc-500">
+          {description}
+        </p>
         <div className="mt-3 flex flex-wrap gap-2">
           {presets.map((preset) => {
             const active = preset.baseUrl === activeBaseUrl;
@@ -600,7 +623,7 @@ function Field({
       <div className="px-5 py-4">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-sm font-medium">
+            <p dir="auto" className="text-sm font-medium">
               {def.label}
               {setting.source === 'env' && (
                 <span className="ml-2 rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-zinc-500">
@@ -608,7 +631,9 @@ function Field({
                 </span>
               )}
             </p>
-            <p className="mt-0.5 text-xs text-zinc-500">{def.description}</p>
+            <p dir="auto" className="mt-0.5 text-xs text-zinc-500">
+              {def.description}
+            </p>
           </div>
           {!secretMode &&
             (setting.displayValue || setting.decryptionFailed) && (
@@ -656,7 +681,7 @@ function Field({
 
   return (
     <div className="px-5 py-4">
-      <p className="text-sm font-medium">
+      <p dir="auto" className="text-sm font-medium">
         {def.label}
         {setting.source === 'env' && (
           <span className="ml-2 rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-zinc-500">
@@ -664,7 +689,9 @@ function Field({
           </span>
         )}
       </p>
-      <p className="mt-0.5 text-xs text-zinc-500">{def.description}</p>
+      <p dir="auto" className="mt-0.5 text-xs text-zinc-500">
+        {def.description}
+      </p>
       <div className="mt-2">
         {def.type === 'slider' ? (
           <div className="flex items-center gap-3">

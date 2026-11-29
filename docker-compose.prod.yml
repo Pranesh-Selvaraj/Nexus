@@ -93,6 +93,11 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    volumes:
+      # Locale packs (ADR 0010). Drop `index.json` and `<code>.json` files into
+      # ./locales next to this file and the language appears in the switcher on
+      # reload — no rebuild. An empty or missing directory means English only.
+      - ./locales:/usr/share/nginx/html/locales:ro
 
 volumes:
   nexus-pgdata:

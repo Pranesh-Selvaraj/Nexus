@@ -53,6 +53,17 @@ const schema = z.object({
   providers: z.object({
     openaiKey: z.string().optional(),
   }),
+  /** Outbound mail (invitations, #103). Disabled unless `SMTP_URL` is set. */
+  mail: z.object({
+    smtpUrl: z.string().url().optional(),
+    from: z.string().min(3).default('Nexus <nexus@localhost>'),
+    /** Public origin used in emailed links; defaults to the first origin. */
+    appBaseUrl: z.string().url().optional(),
+  }),
+  invites: z.object({
+    /** Default lifetime of an invitation link, in days. */
+    ttlDays: z.coerce.number().int().min(1).max(30).default(7),
+  }),
 });
 
 export type Config = z.infer<typeof schema>;
@@ -78,6 +89,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       metricsToken: env.METRICS_TOKEN,
     },
     providers: { openaiKey: env.OPENAI_API_KEY || undefined },
+    mail: {
+      // `|| undefined` (not `??`) so an empty line in `.env` falls back to the
+      // documented default instead of failing boot with a min-length error.
+      smtpUrl: env.SMTP_URL || undefined,
+      from: env.MAIL_FROM || undefined,
+      appBaseUrl: env.APP_BASE_URL || undefined,
+    },
+    invites: { ttlDays: env.INVITE_TTL_DAYS || undefined },
   });
 
   if (!parsed.success) {

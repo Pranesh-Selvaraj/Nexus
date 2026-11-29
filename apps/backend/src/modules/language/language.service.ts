@@ -79,7 +79,12 @@ function toAggregate(value: unknown): SkillAggregate {
   };
 }
 
-async function readingAggregate(workspaceId: string): Promise<SkillAggregate> {
+async function readingAggregate(
+  userId: string,
+  workspaceId: string,
+): Promise<SkillAggregate> {
+  // Evidence is personal: a shared topic's decks are common property, the
+  // reviews (and therefore the estimated level) are not (ADR 0008).
   const result = await db.execute(sql`
     SELECT
       COUNT(*)::int AS evidence,
@@ -87,12 +92,13 @@ async function readingAggregate(workspaceId: string): Promise<SkillAggregate> {
     FROM card_reviews r
     JOIN flashcards c ON c.id = r.card_id
     JOIN decks d ON d.id = c.deck_id
-    WHERE d.workspace_id = ${workspaceId}
+    WHERE d.workspace_id = ${workspaceId} AND r.user_id = ${userId}
   `);
   return toAggregate((result as unknown as { rows: unknown[] }).rows[0]);
 }
 
 async function listeningAggregate(
+  userId: string,
   workspaceId: string,
 ): Promise<SkillAggregate> {
   const result = await db.execute(sql`
@@ -100,39 +106,50 @@ async function listeningAggregate(
       COUNT(*)::int AS evidence,
       COALESCE(AVG(CASE WHEN correct THEN 1.0 ELSE 0.0 END), 0)::float AS score
     FROM progress_events
-    WHERE workspace_id = ${workspaceId} AND kind = 'dictation'
+    WHERE workspace_id = ${workspaceId} AND user_id = ${userId}
+      AND kind = 'dictation'
   `);
   return toAggregate((result as unknown as { rows: unknown[] }).rows[0]);
 }
 
-async function speakingAggregate(workspaceId: string): Promise<SkillAggregate> {
+async function speakingAggregate(
+  userId: string,
+  workspaceId: string,
+): Promise<SkillAggregate> {
   const result = await db.execute(sql`
     SELECT
       COUNT(*)::int AS evidence,
       COALESCE(AVG(overall), 0)::float AS score
     FROM pronunciation_attempts
-    WHERE workspace_id = ${workspaceId}
+    WHERE workspace_id = ${workspaceId} AND user_id = ${userId}
   `);
   return toAggregate((result as unknown as { rows: unknown[] }).rows[0]);
 }
 
-async function writingAggregate(workspaceId: string): Promise<SkillAggregate> {
+async function writingAggregate(
+  userId: string,
+  workspaceId: string,
+): Promise<SkillAggregate> {
   const result = await db.execute(sql`
     SELECT
       COUNT(*)::int AS evidence,
       COALESCE(AVG(a.score), 0)::float AS score
     FROM quiz_attempts a
     JOIN quizzes q ON q.id = a.quiz_id
-    WHERE q.workspace_id = ${workspaceId}
+    WHERE q.workspace_id = ${workspaceId} AND a.user_id = ${userId}
   `);
   return toAggregate((result as unknown as { rows: unknown[] }).rows[0]);
 }
 
 /**
- * Estimate and persist a CEFR level per skill for a workspace. Every call
- * recomputes from evidence so the profile tracks practice over time.
+ * Estimate and persist a CEFR level per skill for one member of a workspace.
+ * Every call recomputes from that member's evidence so the profile tracks
+ * their practice over time and does not borrow a co-member's results.
  */
-export async function estimateCefr(workspaceId: string): Promise<CefrProfile> {
+export async function estimateCefr(
+  userId: string,
+  workspaceId: string,
+): Promise<CefrProfile> {
   const [seedSetting, targetLanguage] = await Promise.all([
     getSetting('language.level'),
     getSetting('language.target'),
@@ -142,10 +159,10 @@ export async function estimateCefr(workspaceId: string): Promise<CefrProfile> {
   ) as CefrLevel;
 
   const [reading, writing, listening, speaking] = await Promise.all([
-    readingAggregate(workspaceId),
-    writingAggregate(workspaceId),
-    listeningAggregate(workspaceId),
-    speakingAggregate(workspaceId),
+    readingAggregate(userId, workspaceId),
+    writingAggregate(userId, workspaceId),
+    listeningAggregate(userId, workspaceId),
+    speakingAggregate(userId, workspaceId),
   ]);
   const aggregates: Record<LanguageSkill, SkillAggregate> = {
     reading,

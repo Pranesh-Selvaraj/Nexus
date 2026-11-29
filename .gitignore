@@ -30,3 +30,6 @@ apps/frontend/playwright-report/
 AGENTS.md
 CLAUDE.md
 .github/copilot-instructions.md
+
+# Locale packs are operator data, never product code (ADR 0010).
+/locales/

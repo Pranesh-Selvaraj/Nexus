@@ -15,7 +15,7 @@ import {
   createSession,
   deleteSession,
   hashPassword,
-  SESSION_COOKIE,
+  sessionCookieHeader,
   sessionTtlMs,
   verifyPassword,
 } from '../../platform/auth/service.js';
@@ -29,10 +29,9 @@ export function authRoutes(): Router {
 
   // --- Authentication (optional, see middleware/auth.ts) -----------------
   // Cookie: httpOnly + SameSite=Lax; Secure only when explicitly enabled
-  // (behind a TLS-terminating proxy).
-  const secureCookie = config.auth.secureCookie;
-  const sessionCookie = (token: string, maxAgeSec: number): string =>
-    `${SESSION_COOKIE}=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${maxAgeSec}${secureCookie ? '; Secure' : ''}`;
+  // (behind a TLS-terminating proxy). Rendering lives in the auth service so
+  // invitation redemption sets an identical cookie.
+  const sessionCookie = sessionCookieHeader;
 
   const loginLimiter = rateLimit({
     windowMs: 15 * 60_000,

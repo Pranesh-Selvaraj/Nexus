@@ -1,0 +1,153 @@
+/**
+ * English message catalogue (the source of truth).
+ *
+ * Keys are grouped by surface, not by component: `nav.` is the shell, `login.`
+ * and `invite.` are the entry screens, `home.` the dashboard, `topic.` the
+ * topic chrome and `common.` the words several screens share.
+ *
+ * This file is the only catalogue Nexus ships. Every other language is a
+ * user-supplied locale pack served from `/locales` and validated against these
+ * keys on load — see `i18n/index.ts` and ADR 0010. Adding a string here means a
+ * pack may translate it; it never obliges anyone to.
+ */
+export const en = {
+  common: {
+    close: 'Close',
+    save: 'Save',
+    cancel: 'Cancel',
+    loading: 'Loading...',
+    email: 'Email',
+    password: 'Password',
+    show: 'Show',
+    hide: 'Hide',
+    language: 'Language',
+    languageHint: 'Applies to this device.',
+  },
+  nav: {
+    home: 'Home',
+    topics: 'Topics',
+    settings: 'Settings',
+    signOut: 'Sign out',
+    yourTopics: 'Your topics',
+    openMenu: 'Open menu',
+    mainNavigation: 'Main',
+  },
+  login: {
+    subtitle: 'Sign in to your learning portal',
+    subtitleRegister: 'Create an account to start learning',
+    signIn: 'Sign in',
+    createAccount: 'Create account',
+    nameOptional: 'Your name',
+    optional: 'optional',
+    passwordHint: 'at least 8 characters',
+    signingIn: 'Signing in…',
+    creating: 'Creating account…',
+    capsLock: 'Caps Lock is on',
+    localAccount: 'This instance has one local account.',
+    useLocalAccount: 'Use the local account',
+    emailPlaceholder: 'you@example.com',
+    namePlaceholder: 'Alex',
+    toggleTabs: 'Sign in or create an account',
+    alreadyHaveAccount: 'Already have an account?',
+    noAccount: 'No account yet?',
+    createOne: 'Create one',
+    singleUserInstance: 'This is a single-user instance.',
+    useEmail: 'Use {{email}}',
+    registrationClosed:
+      'Registration is closed on this instance. Ask whoever runs it to add your email.',
+    openRegistrationWith: 'Owners can open registration with',
+    footer: 'Self-hosted · your sources, your data',
+    fallbackError: 'Something went wrong. Try again.',
+  },
+  invite: {
+    title: 'Join a Nexus topic',
+    checking: 'Checking your invitation…',
+    invitedAs: 'You were invited to “{{workspace}}” as a {{role}}',
+    invitedAddress: 'Invited address',
+    yourName: 'Your name',
+    choosePassword: 'Choose a password',
+    yourPassword: 'Your password',
+    newAccountHint:
+      'This creates your account and adds you to the topic in one step.',
+    existingAccountHint:
+      'This address already has an account. Enter its password to join the topic with it.',
+    join: 'Join this topic',
+    createAndJoin: 'Create account and join',
+    joining: 'Joining…',
+    expires: 'Invitation expires {{date}}',
+    expired:
+      'This invitation link has expired. Ask the topic owner for a new one.',
+    revoked: 'This invitation was revoked by the topic owner.',
+    used: 'This invitation has already been used. Sign in instead.',
+    invalid: 'This invitation link is not valid',
+  },
+  home: {
+    eyebrow: 'Learning portal',
+    title: 'What do you want to learn today?',
+    subtitle:
+      'Bring a book, a lecture, a web page or a picture. Ask questions, practise with exercises, and review what you want to remember — technology, languages, art, anything.',
+    newTopic: 'New topic',
+    createTopic: 'Create a topic',
+    loading: 'Loading your learning...',
+    overview: 'Learning overview',
+    emptyTitle: 'Start your first topic',
+    emptyBody:
+      'A topic is a learning space: add your sources, then chat with them, build flashcards and quizzes, and practise until it sticks.',
+    stats: {
+      topics: 'Topics',
+      topicsHint: 'learning spaces',
+      sources: 'Sources',
+      sourcesHint: 'documents and pages',
+      dueNow: 'Due now',
+      dueNowHint: 'cards to review',
+      reviewedToday: 'Reviewed today',
+      reviewedTodayHint: 'cards practised',
+    },
+  },
+  topic: {
+    tabs: {
+      learn: 'Learn',
+      practice: 'Practice',
+      voice: 'Voice',
+      language: 'Language',
+    },
+    learningModes: 'Learning modes',
+    allTopics: 'All topics',
+    roleOwner: 'Owner',
+    roleEditor: 'Editor',
+    roleReadOnly: 'Read only',
+    descriptionFallback: 'Ask, practise and review everything in this topic.',
+    documents: 'Documents ({{count}})',
+    showTrash: 'Show trash',
+    hideTrash: 'Hide trash',
+    sources: 'Sources',
+    members: 'Members',
+    share: 'Share',
+    export: 'Export',
+    delete: 'Delete',
+    sourceCount_one: '{{count}} source',
+    sourceCount_other: '{{count}} sources',
+  },
+  settings: {
+    title: 'Settings',
+    subtitle: 'Providers, retrieval, voice and this device.',
+    languageCard: 'Language and direction',
+    languageCardHint:
+      'Choose the interface language for this browser. Arabic switches the layout to right-to-left. The interface is being translated screen by screen, so some panels are still in English.',
+  },
+  notFound: {
+    title: 'Page not found',
+    detail: 'Nothing lives at {{path}}.',
+    backHome: 'Back to Home',
+    conversationTitle: 'This conversation is not available',
+    conversationDetail:
+      'It may have been deleted, or it belongs to a topic you cannot open.',
+  },
+} as const;
+
+/** A writable shape with the exact key structure of `en` (no literal values). */
+type Widen<T> = {
+  [K in keyof T]: T[K] extends string ? string : Widen<T[K]>;
+};
+
+export type Messages = Widen<typeof en>;

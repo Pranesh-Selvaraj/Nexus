@@ -1,6 +1,6 @@
 {
   "name": "@nexus/frontend",
-  "version": "0.4.14",
+  "version": "0.4.17",
   "private": true,
   "type": "module",
   "scripts": {
@@ -19,10 +19,12 @@
     "@trpc/react-query": "^11.18.0",
     "@trpc/server": "^11.18.0",
     "highlight.js": "^11.12.0",
+    "i18next": "^27.2.9",
     "katex": "^0.19.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-dropzone": "^14.3.5",
+    "react-i18next": "^18.0.3",
     "react-markdown": "^10.1.0",
     "rehype-highlight": "^7.0.2",
     "rehype-katex": "^7.0.1",

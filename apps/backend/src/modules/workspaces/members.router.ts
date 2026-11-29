@@ -1,8 +1,17 @@
 import { TRPCError } from '@trpc/server';
 
-import type { WorkspaceMemberDTO } from '@nexus/contracts';
+import type {
+  AuditEventDTO,
+  CreatedInvitation,
+  InvitationDTO,
+  WorkspaceMemberDTO,
+} from '@nexus/contracts';
 import {
   addWorkspaceMemberInputSchema,
+  createInvitationInputSchema,
+  invitationIdSchema,
+  listAuditEventsInputSchema,
+  listInvitationsInputSchema,
   removeWorkspaceMemberInputSchema,
   updateWorkspaceMemberInputSchema,
   workspaceIdSchema,
@@ -16,6 +25,12 @@ import {
   removeMember,
   updateMemberRole,
 } from './member.service.js';
+import { listAuditEvents } from '../collaboration/audit.service.js';
+import {
+  createInvitation,
+  listInvitations,
+  revokeInvitation,
+} from '../collaboration/invitation.service.js';
 
 function asTrpcError(err: unknown): never {
   if (err instanceof ApiError) {
@@ -63,5 +78,37 @@ export const membersRouter = t.router({
       removeMember(ctx.user.id, input.workspaceId, input.userId).catch(
         asTrpcError,
       ),
+    ),
+
+  /** Owner-only membership and invitation history (issue #102). */
+  audit: protectedProcedure
+    .input(listAuditEventsInputSchema)
+    .query(async ({ ctx, input }): Promise<AuditEventDTO[]> =>
+      listAuditEvents(ctx.user.id, input.workspaceId, input.limit).catch(
+        asTrpcError,
+      ),
+    ),
+
+  /** Invite an address that has no account yet (issue #103). */
+  invite: protectedProcedure
+    .input(createInvitationInputSchema)
+    .mutation(async ({ ctx, input }): Promise<CreatedInvitation> =>
+      createInvitation(ctx.user.id, input).catch(asTrpcError),
+    ),
+
+  invitations: protectedProcedure
+    .input(listInvitationsInputSchema)
+    .query(async ({ ctx, input }): Promise<InvitationDTO[]> =>
+      listInvitations(
+        ctx.user.id,
+        input.workspaceId,
+        input.includeResolved,
+      ).catch(asTrpcError),
+    ),
+
+  revokeInvitation: protectedProcedure
+    .input(invitationIdSchema)
+    .mutation(async ({ ctx, input }): Promise<{ revoked: boolean }> =>
+      revokeInvitation(ctx.user.id, input.invitationId).catch(asTrpcError),
     ),
 });

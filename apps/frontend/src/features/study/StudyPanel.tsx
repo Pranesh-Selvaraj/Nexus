@@ -33,7 +33,10 @@ export function StudyPanel({ workspaceId, initialTab }: Props) {
   const { online, pending } = useReviewSync(workspaceId);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    // Still-English panel (translated in 11d): dir="auto" keeps the copy LTR
+    // inside an RTL document. Once the copy is Arabic the first strong
+    // character flips it to RTL on its own.
+    <div dir="auto" className="flex min-h-0 flex-1 flex-col">
       {(!online || pending > 0) && (
         <div
           role="status"

@@ -7,6 +7,7 @@ import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import {
   isImageFileType,
   type ChatEvent,
+  type ConversationDTO,
   type PersonaDTO,
   type RetrievalDebug,
   type Source,
@@ -223,6 +224,44 @@ export const chatRouter = t.router({
         .where(eq(conversations.workspaceId, input.workspaceId))
         .orderBy(desc(conversations.updatedAt));
       return result.map(toConversationDTO);
+    }),
+
+  /**
+   * One conversation by id, with its topic. Used by `/conversations/:id` deep
+   * links (ADR 0009): the client has the conversation id but not the topic,
+   * and the access check stays server-side.
+   */
+  byId: protectedProcedure
+    .input(conversationIdSchema)
+    .query(async ({ ctx, input }): Promise<ConversationDTO> => {
+      const [row] = await db
+        .select({
+          id: conversations.id,
+          workspaceId: conversations.workspaceId,
+          title: conversations.title,
+          createdAt: conversations.createdAt,
+          updatedAt: conversations.updatedAt,
+          message_count: sql<number>`(
+            SELECT COUNT(*)::int FROM messages m
+            WHERE m.conversation_id = conversations.id
+          )`,
+        })
+        .from(conversations)
+        .innerJoin(workspaces, eq(workspaces.id, conversations.workspaceId))
+        .where(
+          and(
+            eq(conversations.id, input.conversationId),
+            workspaceAccessPredicate(ctx.user.id),
+          ),
+        )
+        .limit(1);
+      if (!row) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'Conversation not found',
+        });
+      }
+      return toConversationDTO(row);
     }),
 
   /** Full message history of a conversation (oldest first). */
