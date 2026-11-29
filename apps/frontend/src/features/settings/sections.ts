@@ -21,6 +21,7 @@ export type SectionId =
   | 'jobs'
   | 'access'
   | 'appearance'
+  | 'branding'
   | 'other';
 
 /**
@@ -30,9 +31,17 @@ export type SectionId =
  */
 export type NavGroup = 'workspace' | 'learning' | 'interface';
 
+/**
+ * Who a setting affects. Instance settings are stored on the server and apply to
+ * everyone; personal ones live in this browser. Mixing the two without saying so
+ * is how someone "changes the app" for the whole team by accident.
+ */
+export type SettingScope = 'instance' | 'personal';
+
 export interface SectionDef {
   id: SectionId;
   navGroup: NavGroup;
+  scope: SettingScope;
   /** Catalogue keys (`settings.sections.<id>.title/description`). */
   titleKey: string;
   descriptionKey: string;
@@ -49,6 +58,7 @@ export const SECTIONS: readonly SectionDef[] = [
   {
     id: 'models',
     navGroup: 'workspace',
+    scope: 'instance',
     titleKey: 'settings.sections.models.title',
     descriptionKey: 'settings.sections.models.description',
     // Chat provider, embeddings provider and the optional helper models.
@@ -59,6 +69,7 @@ export const SECTIONS: readonly SectionDef[] = [
   {
     id: 'retrieval',
     navGroup: 'learning',
+    scope: 'instance',
     titleKey: 'settings.sections.retrieval.title',
     descriptionKey: 'settings.sections.retrieval.description',
     matches: ['rag.', 'retrieval.'],
@@ -68,6 +79,7 @@ export const SECTIONS: readonly SectionDef[] = [
   {
     id: 'tutor',
     navGroup: 'learning',
+    scope: 'instance',
     titleKey: 'settings.sections.tutor.title',
     descriptionKey: 'settings.sections.tutor.description',
     matches: ['chat.', 'prompt.'],
@@ -76,6 +88,7 @@ export const SECTIONS: readonly SectionDef[] = [
   {
     id: 'vision',
     navGroup: 'learning',
+    scope: 'instance',
     titleKey: 'settings.sections.vision.title',
     descriptionKey: 'settings.sections.vision.description',
     matches: ['vision.'],
@@ -84,6 +97,7 @@ export const SECTIONS: readonly SectionDef[] = [
   {
     id: 'voice',
     navGroup: 'learning',
+    scope: 'instance',
     titleKey: 'settings.sections.voice.title',
     descriptionKey: 'settings.sections.voice.description',
     matches: ['voice.'],
@@ -93,6 +107,7 @@ export const SECTIONS: readonly SectionDef[] = [
   {
     id: 'language',
     navGroup: 'learning',
+    scope: 'instance',
     titleKey: 'settings.sections.language.title',
     descriptionKey: 'settings.sections.language.description',
     matches: ['language.'],
@@ -102,6 +117,7 @@ export const SECTIONS: readonly SectionDef[] = [
   {
     id: 'files',
     navGroup: 'workspace',
+    scope: 'instance',
     titleKey: 'settings.sections.files.title',
     descriptionKey: 'settings.sections.files.description',
     matches: ['server.', 'storage.'],
@@ -111,6 +127,7 @@ export const SECTIONS: readonly SectionDef[] = [
   {
     id: 'jobs',
     navGroup: 'workspace',
+    scope: 'instance',
     titleKey: 'settings.sections.jobs.title',
     descriptionKey: 'settings.sections.jobs.description',
     matches: [],
@@ -120,6 +137,7 @@ export const SECTIONS: readonly SectionDef[] = [
   {
     id: 'access',
     navGroup: 'workspace',
+    scope: 'instance',
     titleKey: 'settings.sections.access.title',
     descriptionKey: 'settings.sections.access.description',
     matches: ['auth.'],
@@ -129,15 +147,27 @@ export const SECTIONS: readonly SectionDef[] = [
   {
     id: 'appearance',
     navGroup: 'interface',
+    scope: 'personal',
     titleKey: 'settings.sections.appearance.title',
     descriptionKey: 'settings.sections.appearance.description',
-    matches: ['ui.'],
-    searchTerms:
-      'appearance app name branding language interface direction theme',
+    // Card-only: the interface language and the shortcut table are per device.
+    matches: [],
+    searchTerms: 'appearance language interface direction theme shortcuts keys',
+  },
+  {
+    id: 'branding',
+    navGroup: 'interface',
+    scope: 'instance',
+    titleKey: 'settings.sections.branding.title',
+    descriptionKey: 'settings.sections.branding.description',
+    // The app name applies to everyone, so it is not part of Appearance.
+    matches: ['ui.appName'],
+    searchTerms: 'branding app name browser title instance identity',
   },
   {
     id: 'other',
     navGroup: 'interface',
+    scope: 'instance',
     titleKey: 'settings.sections.other.title',
     descriptionKey: 'settings.sections.other.description',
     matches: [],

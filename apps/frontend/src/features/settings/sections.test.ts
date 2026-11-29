@@ -76,7 +76,7 @@ const KEYS: Array<[string, string]> = [
   // access
   ['auth.sessionTtlDays', 'access'],
   // appearance
-  ['ui.appName', 'appearance'],
+  ['ui.appName', 'branding'],
 ];
 
 describe('settings sections', () => {
@@ -90,6 +90,12 @@ describe('settings sections', () => {
   it('covers every key the backend registers (53 settings)', () => {
     expect(KEYS).toHaveLength(53);
     expect(new Set(KEYS.map(([key]) => key)).size).toBe(KEYS.length);
+  });
+
+  it('declares who every section affects', () => {
+    for (const section of SECTIONS) {
+      expect(['instance', 'personal']).toContain(section.scope);
+    }
   });
 
   it('puts an unknown key in "other" instead of dropping it', () => {
