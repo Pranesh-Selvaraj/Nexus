@@ -3,12 +3,15 @@ import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type {
+  TopicKind,
   WorkspaceArchive,
   WorkspaceDTO,
   WorkspaceMetadata,
 } from '@nexus/contracts';
 import {
+  capabilitiesForKind,
   createWorkspaceInputSchema,
+  setWorkspaceKindInputSchema,
   updateWorkspaceInputSchema,
   workspaceArchiveSchema,
   workspaceIdSchema,
@@ -34,6 +37,7 @@ interface WorkspaceRow {
   id: string;
   name: string;
   description: string | null;
+  kind?: string | null;
   metadata: WorkspaceMetadata | null;
   created_at: Date;
   document_count: number;
@@ -41,10 +45,14 @@ interface WorkspaceRow {
 }
 
 function toWorkspaceDTO(row: WorkspaceRow): WorkspaceDTO {
+  const kind = (row.kind ?? 'general') as TopicKind;
   return {
     id: row.id,
     name: row.name,
     description: row.description,
+    kind,
+    // Derived here rather than trusted from the client.
+    capabilities: capabilitiesForKind(kind),
     documentCount: Number(row.document_count),
     createdAt: new Date(row.created_at).toISOString(),
     metadata: row.metadata ?? null,
@@ -56,7 +64,7 @@ export const workspaceRouter = t.router({
   list: protectedProcedure.query(async ({ ctx }): Promise<WorkspaceDTO[]> => {
     const result = await db.execute(
       sql`
-        SELECT w.id, w.name, w.description, w.metadata, w.created_at,
+        SELECT w.id, w.name, w.description, w.kind, w.metadata, w.created_at,
                (SELECT COUNT(*)::int FROM documents d
                 WHERE d.workspace_id = w.id
                   AND d.status <> 'deleted') AS document_count,
@@ -76,6 +84,33 @@ export const workspaceRouter = t.router({
     return rows.map(toWorkspaceDTO);
   }),
 
+  /**
+   * Change what a topic is. Owner-only: switching a language topic to
+   * technology hides vocabulary/dictation/CEFR (the data stays, the features
+   * stop being offered), which is a product decision, not a tidy-up.
+   */
+  setKind: protectedProcedure
+    .input(setWorkspaceKindInputSchema)
+    .mutation(async ({ ctx, input }): Promise<WorkspaceDTO> => {
+      await assertWorkspaceAccessTrpc(ctx.user.id, input.workspaceId, 'owner');
+      const [updated] = await db
+        .update(workspaces)
+        .set({ kind: input.kind })
+        .where(eq(workspaces.id, input.workspaceId))
+        .returning();
+      if (!updated) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR' });
+      return toWorkspaceDTO({
+        id: updated.id,
+        name: updated.name,
+        description: updated.description,
+        kind: updated.kind,
+        metadata: updated.metadata ?? null,
+        created_at: updated.createdAt,
+        document_count: 0,
+        role: 'owner',
+      });
+    }),
+
   create: protectedProcedure
     .input(createWorkspaceInputSchema)
     .mutation(async ({ ctx, input }): Promise<WorkspaceDTO> => {
@@ -85,6 +120,7 @@ export const workspaceRouter = t.router({
           userId: ctx.user.id,
           name: input.name.trim(),
           description: input.description?.trim() || null,
+          kind: input.kind,
         })
         .returning();
       if (!created) {
@@ -95,6 +131,7 @@ export const workspaceRouter = t.router({
         id: created.id,
         name: created.name,
         description: created.description,
+        kind: created.kind,
         metadata: created.metadata ?? null,
         created_at: created.createdAt,
         document_count: 0,

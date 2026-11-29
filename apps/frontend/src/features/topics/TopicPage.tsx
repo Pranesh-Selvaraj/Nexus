@@ -10,6 +10,12 @@ import { UploadDropzone } from '../documents/UploadDropzone';
 import { VoiceChatPanel } from '../voice/VoiceChatPanel';
 import { useToast } from '../../components/Toast';
 import { useTranslation } from '../../i18n';
+import {
+  TOPIC_KIND_LABELS,
+  topicKindSchema,
+  type TopicCapabilities,
+  type TopicKind,
+} from '@nexus/contracts';
 import { trpc } from '../../platform/trpc';
 
 type Tab = 'learn' | 'practice' | 'voice' | 'language';
@@ -32,7 +38,17 @@ interface Props {
   onOpenConversation: (conversationId: string) => void;
 }
 
-const TABS: { id: Tab; labelKey: string; hint: string }[] = [
+/**
+ * A mode declares the capability that justifies it (issue #150). A technology
+ * topic simply does not render Voice or Language, instead of rendering them and
+ * explaining why the buttons do nothing.
+ */
+const TABS: {
+  id: Tab;
+  labelKey: string;
+  hint: string;
+  requires?: keyof TopicCapabilities;
+}[] = [
   {
     id: 'learn',
     labelKey: 'topic.tabs.learn',
@@ -43,11 +59,17 @@ const TABS: { id: Tab; labelKey: string; hint: string }[] = [
     labelKey: 'topic.tabs.practice',
     hint: 'Quizzes, flashcards, notes and progress',
   },
-  { id: 'voice', labelKey: 'topic.tabs.voice', hint: 'Talk to your tutor' },
+  {
+    id: 'voice',
+    labelKey: 'topic.tabs.voice',
+    hint: 'Talk to your tutor',
+    requires: 'voiceTutor',
+  },
   {
     id: 'language',
     labelKey: 'topic.tabs.language',
     hint: 'Vocabulary, dictation, pronunciation',
+    requires: 'cefr',
   },
 ];
 
@@ -94,6 +116,16 @@ export function TopicPage({
   const needsReindex = retrievalStatus.data?.documentsNeedingReindex ?? 0;
   const reindexing = retrievalStatus.data?.documentsReindexing ?? 0;
 
+  const setKind = trpc.workspace.setKind.useMutation({
+    onSuccess: () => {
+      void utils.workspace.list.invalidate();
+      toast.push({
+        kind: 'success',
+        message: 'Topic type updated — its features follow it',
+      });
+    },
+    onError: (error) => toast.push({ kind: 'error', message: error.message }),
+  });
   const deleteTopic = trpc.workspace.delete.useMutation({
     onSuccess: async () => {
       await utils.workspace.list.invalidate();
@@ -203,6 +235,30 @@ export function TopicPage({
                   ? t('topic.roleEditor')
                   : t('topic.roleReadOnly')}
             </span>
+            <label className="flex items-center gap-1.5 rounded-full border border-line px-2 py-0.5 text-[11px] text-zinc-400">
+              <span className="sr-only">{t('topic.kindLabel')}</span>
+              {isOwner ? (
+                <select
+                  value={workspace.kind}
+                  onChange={(event) =>
+                    setKind.mutate({
+                      workspaceId,
+                      kind: event.target.value as TopicKind,
+                    })
+                  }
+                  aria-label={t('topic.kindLabel')}
+                  className="rounded bg-transparent py-0.5 text-[11px] text-zinc-300 outline-none"
+                >
+                  {topicKindSchema.options.map((option) => (
+                    <option key={option} value={option}>
+                      {TOPIC_KIND_LABELS[option].label}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span>{TOPIC_KIND_LABELS[workspace.kind].label}</span>
+              )}
+            </label>
             {retrievalStatus.data &&
               retrievalStatus.data.documentsNeedingReindex > 0 && (
                 <button
@@ -266,7 +322,9 @@ export function TopicPage({
         className="flex items-center gap-1 overflow-x-auto border-b border-zinc-800/80 px-3 py-1.5"
         aria-label={t('topic.learningModes')}
       >
-        {TABS.map((item) => (
+        {TABS.filter(
+          (item) => !item.requires || workspace?.capabilities[item.requires],
+        ).map((item) => (
           <button
             key={item.id}
             onClick={() => setTab(item.id)}

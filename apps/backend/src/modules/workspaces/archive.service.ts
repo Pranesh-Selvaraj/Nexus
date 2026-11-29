@@ -3,7 +3,11 @@ import { randomUUID } from 'node:crypto';
 import JSZip from 'jszip';
 import { eq } from 'drizzle-orm';
 
-import type { WorkspaceArchive, WorkspaceDTO } from '@nexus/contracts';
+import {
+  capabilitiesForKind,
+  type WorkspaceArchive,
+  type WorkspaceDTO,
+} from '@nexus/contracts';
 
 import { db } from '../../platform/db/index.js';
 import { assertWorkspaceAccess } from './access.service.js';
@@ -306,6 +310,8 @@ export async function importWorkspaceArchive(
     id: created.id,
     name: created.name,
     description: created.description,
+    kind: created.kind as WorkspaceDTO['kind'],
+    capabilities: capabilitiesForKind(created.kind),
     documentCount: archive.documents.length,
     createdAt: created.createdAt.toISOString(),
   };

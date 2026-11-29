@@ -118,6 +118,7 @@ export const en = {
       language: 'Language',
     },
     learningModes: 'Learning modes',
+    kindLabel: 'Topic type',
     allTopics: 'All topics',
     roleOwner: 'Owner',
     roleEditor: 'Editor',

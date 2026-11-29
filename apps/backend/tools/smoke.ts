@@ -527,6 +527,56 @@ try {
     body: JSON.stringify({ key: 'usage.pricePromptPer1k', value: '' }),
   });
 
+  // --- topic kinds (issue #150) ---------------------------------------
+  // A topic's kind decides which features exist, and the API enforces it rather
+  // than trusting a hidden button.
+  const techTopic = await fetchJson('/trpc/workspace.create', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'Kind Smoke Tech', kind: 'technology' }),
+  });
+  const techId = techTopic.body?.result?.data?.id;
+  print(
+    'workspace.create stores the chosen kind and derives capabilities',
+    techTopic.body?.result?.data?.kind === 'technology' &&
+      techTopic.body?.result?.data?.capabilities?.vocabulary === false &&
+      techTopic.body?.result?.data?.capabilities?.chat === true,
+    techTopic.body?.result?.data?.capabilities,
+  );
+  const techVocabulary = await fetchJson(
+    `/trpc/language.vocabulary.list?input=${encodeURIComponent(
+      JSON.stringify({ workspaceId: techId }),
+    )}`,
+    { method: 'GET' },
+  );
+  print(
+    'language endpoints refuse a topic whose kind has no vocabulary',
+    techVocabulary.body?.error?.data?.code === 'FORBIDDEN',
+    techVocabulary.body?.error?.message,
+  );
+  const reclassified = await fetchJson('/trpc/workspace.setKind', {
+    method: 'POST',
+    body: JSON.stringify({ workspaceId: techId, kind: 'language' }),
+  });
+  print(
+    'workspace.setKind reclassifies and the capabilities follow',
+    reclassified.body?.result?.data?.kind === 'language' &&
+      reclassified.body?.result?.data?.capabilities?.vocabulary === true,
+  );
+  const afterReclassify = await fetchJson(
+    `/trpc/language.vocabulary.list?input=${encodeURIComponent(
+      JSON.stringify({ workspaceId: techId }),
+    )}`,
+    { method: 'GET' },
+  );
+  print(
+    'the language endpoint accepts the reclassified topic',
+    Array.isArray(afterReclassify.body?.result?.data),
+  );
+  await fetchJson('/trpc/workspace.delete', {
+    method: 'POST',
+    body: JSON.stringify({ workspaceId: techId }),
+  });
+
   // --- personal folders (issue #137) ----------------------------------
   // Filing is per user: the folder belongs to the caller, the assignment is a
   // (user, workspace) pair, and deleting the folder must leave the topic alone.
@@ -1013,7 +1063,8 @@ try {
   // -------------------------------------------------------------------
   const studyWs = await fetchJson('/trpc/workspace.create', {
     method: 'POST',
-    body: JSON.stringify({ name: 'Study Smoke' }),
+    // The language endpoints below require a language topic (issue #150).
+    body: JSON.stringify({ name: 'Study Smoke', kind: 'language' }),
   });
   const studyWsId = studyWs.body?.result?.data?.id;
   print('study smoke workspace', Boolean(studyWsId));
@@ -1391,7 +1442,8 @@ try {
 
   const voiceWs = await fetchJson('/trpc/workspace.create', {
     method: 'POST',
-    body: JSON.stringify({ name: 'Voice Smoke' }),
+    // Voice and language features below need a language topic (issue #150).
+    body: JSON.stringify({ name: 'Voice Smoke', kind: 'language' }),
   });
   const voiceWsId = voiceWs.body?.result?.data?.id;
 
@@ -2937,7 +2989,9 @@ try {
   const wsAuth = await fetchJsonAuth(AUTH_BASE, '/trpc/workspace.create', {
     method: 'POST',
     headers: { cookie },
-    body: JSON.stringify({ name: 'Auth Workspace' }),
+    // Multi-user fixtures exercise the language features, which need a
+    // language topic (issue #150).
+    body: JSON.stringify({ name: 'Auth Workspace', kind: 'language' }),
   });
   const authWsId = wsAuth.body?.result?.data?.id;
   print('auth workspace.create with cookie', !!authWsId);

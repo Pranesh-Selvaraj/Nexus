@@ -20,7 +20,10 @@ import { db } from '../../platform/db/index.js';
 import { workspaceAccessPredicate } from '../workspaces/access.service.js';
 import { vocabularyItems, workspaces } from '../../platform/db/schema/index.js';
 import { protectedProcedure, t } from '../../platform/auth/context.js';
-import { assertWorkspaceAccessTrpc } from '../workspaces/access.trpc.js';
+import {
+  assertWorkspaceAccessTrpc,
+  assertWorkspaceCapability,
+} from '../workspaces/access.trpc.js';
 import { estimateCefr, scoreDictation } from './language.service.js';
 import {
   deleteVocabulary,
@@ -28,6 +31,15 @@ import {
   mineAndStore,
   updateVocabulary,
 } from './vocabulary.service.js';
+
+/** Every endpoint below exists only for a language topic. */
+async function assertLanguageTopic(
+  userId: string,
+  workspaceId: string,
+  capability: 'vocabulary' | 'dictation' | 'cefr',
+): Promise<void> {
+  await assertWorkspaceCapability(userId, workspaceId, capability);
+}
 
 async function assertWorkspaceOwnership(
   userId: string,
@@ -66,7 +78,7 @@ export const languageRouter = t.router({
     list: protectedProcedure
       .input(listVocabularyInputSchema)
       .query(async ({ ctx, input }): Promise<VocabularyItemDTO[]> => {
-        await assertWorkspaceOwnership(ctx.user.id, input.workspaceId);
+        await assertLanguageTopic(ctx.user.id, input.workspaceId, 'vocabulary');
         return listVocabulary(input.workspaceId, {
           state: input.state,
           query: input.query,
@@ -77,6 +89,7 @@ export const languageRouter = t.router({
     mine: protectedProcedure
       .input(mineVocabularyInputSchema)
       .mutation(async ({ ctx, input }): Promise<MineVocabularyResult> => {
+        await assertLanguageTopic(ctx.user.id, input.workspaceId, 'vocabulary');
         await assertWorkspaceOwnership(
           ctx.user.id,
           input.workspaceId,
@@ -108,7 +121,7 @@ export const languageRouter = t.router({
     get: protectedProcedure
       .input(workspaceIdSchema)
       .query(async ({ ctx, input }): Promise<CefrProfile> => {
-        await assertWorkspaceOwnership(ctx.user.id, input.workspaceId);
+        await assertLanguageTopic(ctx.user.id, input.workspaceId, 'cefr');
         return estimateCefr(ctx.user.id, input.workspaceId);
       }),
   }),
@@ -117,7 +130,7 @@ export const languageRouter = t.router({
     score: protectedProcedure
       .input(dictationScoreInputSchema)
       .mutation(async ({ ctx, input }): Promise<DictationScore> => {
-        await assertWorkspaceOwnership(ctx.user.id, input.workspaceId);
+        await assertLanguageTopic(ctx.user.id, input.workspaceId, 'dictation');
         return scoreDictation({
           userId: ctx.user.id,
           workspaceId: input.workspaceId,

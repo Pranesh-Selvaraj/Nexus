@@ -16,7 +16,9 @@ test('deep links: topic, mode, study sub-view and Back/Forward', async ({
   const workspaceName = `Deep links E2E ${Date.now()}`;
   const workspace = (await (
     await page.request.post(`${api}/trpc/workspace.create`, {
-      data: { name: workspaceName },
+      // The mode walk below includes Language, which exists only for a
+      // language topic (issue #150).
+      data: { name: workspaceName, kind: 'language' },
     })
   ).json()) as { result: { data: { id: string } } };
   const workspaceId = workspace.result.data.id;
