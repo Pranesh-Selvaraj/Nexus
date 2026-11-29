@@ -1,0 +1,413 @@
+{
+  "$comment": "Direct-dependency decisions (issue #127). One entry per direct dependency in every workspace package. classification \"own\" means we could write it smaller than the dependency; \"buy\" means the audited upstream is the safer choice. scripts/check-dependencies.mjs fails when a dependency has no entry, when an entry is stale, or when why/classification is missing.",
+  "policy": {
+    "@aws-sdk/client-s3": {
+      "why": "S3-compatible document storage",
+      "classification": "buy",
+      "alternative": "protocol + SigV4 signing; hand-rolling it is the classic place to leak credentials",
+      "packages": ["apps/backend"]
+    },
+    "@eslint/js": {
+      "why": "lint baseline",
+      "classification": "buy",
+      "alternative": "tooling",
+      "packages": ["package.json"]
+    },
+    "@playwright/test": {
+      "why": "browser e2e",
+      "classification": "buy",
+      "alternative": "tooling",
+      "packages": ["apps/frontend"]
+    },
+    "@tailwindcss/vite": {
+      "why": "Tailwind integration",
+      "classification": "buy",
+      "alternative": "build tooling",
+      "packages": ["apps/frontend"]
+    },
+    "@tanstack/react-query": {
+      "why": "server-state cache",
+      "classification": "buy",
+      "alternative": "cache invalidation semantics",
+      "packages": ["apps/frontend"]
+    },
+    "@testing-library/jest-dom": {
+      "why": "DOM assertions",
+      "classification": "buy",
+      "alternative": "tooling",
+      "packages": ["apps/frontend"]
+    },
+    "@testing-library/react": {
+      "why": "component tests",
+      "classification": "buy",
+      "alternative": "tooling",
+      "packages": ["apps/frontend"]
+    },
+    "@testing-library/user-event": {
+      "why": "realistic interactions in tests",
+      "classification": "buy",
+      "alternative": "tooling",
+      "packages": ["apps/frontend"]
+    },
+    "@trpc/client": {
+      "why": "typed client for the API",
+      "classification": "buy",
+      "alternative": "paired with @trpc/server",
+      "packages": ["apps/frontend"]
+    },
+    "@trpc/react-query": {
+      "why": "tRPC hooks bound to React Query",
+      "classification": "buy",
+      "alternative": "pairing of the two above",
+      "packages": ["apps/frontend"]
+    },
+    "@trpc/server": {
+      "why": "typed API surface between web and API",
+      "classification": "buy",
+      "alternative": "type-safe RPC end to end",
+      "packages": ["apps/backend", "apps/frontend"]
+    },
+    "@types/cors": {
+      "why": "types for cors",
+      "classification": "buy",
+      "alternative": "types only",
+      "packages": ["apps/backend"]
+    },
+    "@types/express": {
+      "why": "types for express",
+      "classification": "buy",
+      "alternative": "types only",
+      "packages": ["apps/backend"]
+    },
+    "@types/multer": {
+      "why": "types for multer",
+      "classification": "buy",
+      "alternative": "types only",
+      "packages": ["apps/backend"]
+    },
+    "@types/node": {
+      "why": "Node types",
+      "classification": "buy",
+      "alternative": "types only",
+      "packages": ["apps/backend", "apps/frontend"]
+    },
+    "@types/nodemailer": {
+      "why": "types for nodemailer",
+      "classification": "buy",
+      "alternative": "types only",
+      "packages": ["apps/backend"]
+    },
+    "@types/pdf-parse": {
+      "why": "types for pdf-parse",
+      "classification": "buy",
+      "alternative": "types only",
+      "packages": ["apps/backend"]
+    },
+    "@types/pg": {
+      "why": "types for pg",
+      "classification": "buy",
+      "alternative": "types only",
+      "packages": ["apps/backend"]
+    },
+    "@types/react": {
+      "why": "React types",
+      "classification": "buy",
+      "alternative": "types only",
+      "packages": ["apps/frontend"]
+    },
+    "@types/react-dom": {
+      "why": "React DOM types",
+      "classification": "buy",
+      "alternative": "types only",
+      "packages": ["apps/frontend"]
+    },
+    "@types/ws": {
+      "why": "types for ws",
+      "classification": "buy",
+      "alternative": "types only",
+      "packages": ["apps/backend"]
+    },
+    "@vitejs/plugin-react": {
+      "why": "React fast refresh",
+      "classification": "buy",
+      "alternative": "build tooling",
+      "packages": ["apps/frontend"]
+    },
+    "bullmq": {
+      "why": "durable ingestion/webhook queues",
+      "classification": "buy",
+      "alternative": "Redis-backed job semantics with retries and backoff",
+      "packages": ["apps/backend"]
+    },
+    "concurrently": {
+      "why": "run API and worker together in dev",
+      "classification": "buy",
+      "alternative": "tooling",
+      "packages": ["apps/backend"]
+    },
+    "cors": {
+      "why": "CORS headers for the API",
+      "classification": "own",
+      "alternative": "could be 20 lines, but the middleware is audited and stable",
+      "packages": ["apps/backend"]
+    },
+    "dotenv": {
+      "why": "local .env loading",
+      "classification": "own",
+      "alternative": "precedence bugs are subtle enough to keep the standard implementation",
+      "packages": ["apps/backend"]
+    },
+    "drizzle-kit": {
+      "why": "migration generation",
+      "classification": "buy",
+      "alternative": "pairs with drizzle-orm",
+      "packages": ["apps/backend"]
+    },
+    "drizzle-orm": {
+      "why": "SQL builder and migrations",
+      "classification": "buy",
+      "alternative": "typed queries plus a migration chain we rely on",
+      "packages": ["apps/backend"]
+    },
+    "eslint": {
+      "why": "lint runner",
+      "classification": "buy",
+      "alternative": "tooling",
+      "packages": ["package.json"]
+    },
+    "eslint-config-prettier": {
+      "why": "disable formatting rules",
+      "classification": "buy",
+      "alternative": "tooling",
+      "packages": ["package.json"]
+    },
+    "eslint-plugin-react-hooks": {
+      "why": "hook rules",
+      "classification": "buy",
+      "alternative": "tooling",
+      "packages": ["package.json"]
+    },
+    "express": {
+      "why": "HTTP server",
+      "classification": "buy",
+      "alternative": "nothing to gain from owning a web server",
+      "packages": ["apps/backend"]
+    },
+    "express-rate-limit": {
+      "why": "per-route rate limiting",
+      "classification": "buy",
+      "alternative": "shared-store semantics are easy to get wrong",
+      "packages": ["apps/backend"]
+    },
+    "globals": {
+      "why": "ESLint global sets",
+      "classification": "buy",
+      "alternative": "tooling",
+      "packages": ["package.json"]
+    },
+    "highlight.js": {
+      "why": "syntax highlighting in answers",
+      "classification": "buy",
+      "alternative": "grammar coverage; styles restated for light mode",
+      "packages": ["apps/frontend"]
+    },
+    "i18next": {
+      "why": "locale packs and pluralisation",
+      "classification": "buy",
+      "alternative": "fallback and interpolation behave as documented",
+      "packages": ["apps/frontend"]
+    },
+    "ioredis": {
+      "why": "Redis client",
+      "classification": "buy",
+      "alternative": "reconnect and cluster semantics",
+      "packages": ["apps/backend"]
+    },
+    "jsdom": {
+      "why": "DOM for unit tests",
+      "classification": "buy",
+      "alternative": "tooling",
+      "packages": ["apps/frontend"]
+    },
+    "jszip": {
+      "why": "zip/epub/office container reading",
+      "classification": "buy",
+      "alternative": "decompression is a bomb surface; enforce limits around it",
+      "packages": ["apps/backend"]
+    },
+    "katex": {
+      "why": "math rendering",
+      "classification": "buy",
+      "alternative": "TeX layout",
+      "packages": ["apps/frontend"]
+    },
+    "mammoth": {
+      "why": "DOCX text extraction",
+      "classification": "buy",
+      "alternative": "Office XML quirks are a parsing problem, not ours to own",
+      "packages": ["apps/backend"]
+    },
+    "multer": {
+      "why": "multipart upload parsing",
+      "classification": "buy",
+      "alternative": "stream handling and limits",
+      "packages": ["apps/backend"]
+    },
+    "nodemailer": {
+      "why": "SMTP for invitations",
+      "classification": "buy",
+      "alternative": "protocol implementation",
+      "packages": ["apps/backend"]
+    },
+    "openai": {
+      "why": "OpenAI-compatible client and streaming",
+      "classification": "buy",
+      "alternative": "tool calling, streaming and error shapes",
+      "packages": ["apps/backend"]
+    },
+    "pdf-parse": {
+      "why": "PDF text layer extraction",
+      "classification": "buy",
+      "alternative": "see docs: superseded only by a deliberate pdfjs-dist choice",
+      "packages": ["apps/backend"]
+    },
+    "pg": {
+      "why": "Postgres driver",
+      "classification": "buy",
+      "alternative": "protocol and pool",
+      "packages": ["apps/backend"]
+    },
+    "pino": {
+      "why": "structured logs",
+      "classification": "buy",
+      "alternative": "JSON logging with redaction",
+      "packages": ["apps/backend"]
+    },
+    "prettier": {
+      "why": "formatting",
+      "classification": "buy",
+      "alternative": "tooling",
+      "packages": ["package.json"]
+    },
+    "prom-client": {
+      "why": "Prometheus metrics",
+      "classification": "buy",
+      "alternative": "exposition format",
+      "packages": ["apps/backend"]
+    },
+    "react": {
+      "why": "UI runtime",
+      "classification": "buy",
+      "alternative": "not a decision worth revisiting",
+      "packages": ["apps/frontend"]
+    },
+    "react-dom": {
+      "why": "DOM renderer for React",
+      "classification": "buy",
+      "alternative": "paired with react",
+      "packages": ["apps/frontend"]
+    },
+    "react-dropzone": {
+      "why": "file drag-and-drop",
+      "classification": "own",
+      "alternative": "thin wrapper; kept for consistent drag semantics",
+      "packages": ["apps/frontend"]
+    },
+    "react-i18next": {
+      "why": "React bindings for i18next",
+      "classification": "buy",
+      "alternative": "paired with i18next",
+      "packages": ["apps/frontend"]
+    },
+    "react-markdown": {
+      "why": "Markdown rendering of answers",
+      "classification": "buy",
+      "alternative": "AST-based rendering with plugin support",
+      "packages": ["apps/frontend"]
+    },
+    "rehype-highlight": {
+      "why": "code highlighting plugin",
+      "classification": "buy",
+      "alternative": "pairs with highlight.js",
+      "packages": ["apps/frontend"]
+    },
+    "rehype-katex": {
+      "why": "math plugin",
+      "classification": "buy",
+      "alternative": "pairs with katex",
+      "packages": ["apps/frontend"]
+    },
+    "remark-gfm": {
+      "why": "GFM tables/task lists",
+      "classification": "buy",
+      "alternative": "CommonMark extensions",
+      "packages": ["apps/frontend"]
+    },
+    "remark-math": {
+      "why": "math syntax",
+      "classification": "buy",
+      "alternative": "pairs with rehype-katex",
+      "packages": ["apps/frontend"]
+    },
+    "tailwindcss": {
+      "why": "utility CSS",
+      "classification": "buy",
+      "alternative": "design tokens and utilities",
+      "packages": ["apps/frontend"]
+    },
+    "ts-fsrs": {
+      "why": "spaced-repetition scheduling",
+      "classification": "buy",
+      "alternative": "the FSRS algorithm itself; reimplementing it would change learners' schedules",
+      "packages": ["apps/backend"]
+    },
+    "tsx": {
+      "why": "TypeScript execution for the backend",
+      "classification": "buy",
+      "alternative": "the production entrypoints run through it",
+      "packages": ["apps/backend"]
+    },
+    "turbo": {
+      "why": "task orchestration",
+      "classification": "buy",
+      "alternative": "tooling",
+      "packages": ["package.json"]
+    },
+    "typescript": {
+      "why": "compiler",
+      "classification": "buy",
+      "alternative": "tooling",
+      "packages": ["apps/backend", "apps/frontend", "packages/contracts"]
+    },
+    "typescript-eslint": {
+      "why": "TS lint rules",
+      "classification": "buy",
+      "alternative": "tooling",
+      "packages": ["package.json"]
+    },
+    "vite": {
+      "why": "dev server and bundler",
+      "classification": "buy",
+      "alternative": "build tooling",
+      "packages": ["apps/frontend"]
+    },
+    "vitest": {
+      "why": "unit tests",
+      "classification": "buy",
+      "alternative": "tooling",
+      "packages": ["apps/backend", "apps/frontend", "packages/contracts"]
+    },
+    "ws": {
+      "why": "WebSocket server for chat streaming",
+      "classification": "buy",
+      "alternative": "RFC 6455 implementation",
+      "packages": ["apps/backend"]
+    },
+    "zod": {
+      "why": "runtime validation and the contract types",
+      "classification": "buy",
+      "alternative": "shared by server, client and tests",
+      "packages": ["apps/backend", "apps/frontend", "packages/contracts"]
+    }
+  }
+}

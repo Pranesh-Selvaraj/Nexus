@@ -4,6 +4,20 @@ Thanks for your interest in contributing! This document describes the workflow, 
 
 Before proposing a change, read **[docs/MISSION.md](docs/MISSION.md)**. It states why Nexus exists, what "ultimate learning portal" means in measurable terms, and the principles a feature must serve. A change that adds capability without improving the learner's understanding, retention or trust is not finished.
 
+## Dependencies
+
+Every direct dependency has a decision on record in `dependency-policy.json`:
+what it does for this product, whether we **own** it (we could write it smaller)
+or **buy** it (the audited upstream is the safer choice — crypto, parsers,
+protocols), and what alternative was rejected. `node scripts/check-dependencies.mjs`
+runs in CI and fails on an entry with no dependency, a dependency with no entry,
+or an entry missing its reason.
+
+The rule of thumb: own the small, stable glue; buy anything that implements a
+security primitive or parses untrusted input; replace a dependency only when the
+replacement is smaller **and** you can test it to the edge. Removing things we do
+not use is part of the same rule, not a separate hobby — see ADR 0012.
+
 ## Table of contents
 
 - [Mission](#mission)
