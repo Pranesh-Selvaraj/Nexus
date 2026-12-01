@@ -52,7 +52,7 @@ test('packs: install a domain pack and start learning from it', async ({
   ).toBeVisible();
 
   // Practice -> Notes holds the plan; Decks holds the starter deck.
-  await page.getByRole('button', { name: 'Practice' }).click();
+  await page.getByRole('radio', { name: 'Practice' }).click();
   await page.getByRole('tab', { name: 'Notes', exact: true }).click();
   await expect(
     page.getByText('A week of Python fundamentals').first(),

@@ -37,7 +37,7 @@ test('voice & language: read-aloud, mining, drills, CEFR and voice chat', async 
     .getByPlaceholder('e.g. Linear algebra, Art history, German B1')
     .fill('Voice Language E2E');
   // Voice and language drills exist only for a language topic (issue #150);
-  // picking the kind here also exercises the picker.
+  // picking the kind here also exercises the picker (buttons, not the lens bar).
   await page.getByRole('button', { name: 'Language', exact: true }).click();
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(
@@ -68,7 +68,7 @@ test('voice & language: read-aloud, mining, drills, CEFR and voice chat', async 
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
 
   // --- language panel: mine vocabulary -> SRS cards ----------------------
-  await page.getByRole('button', { name: 'Language', exact: true }).click();
+  await page.getByRole('radio', { name: 'Language', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Vocabulary' })).toBeVisible();
   await page.getByRole('button', { name: 'Mine vocabulary' }).click();
   await expect(page.getByText(/Added \d+ terms?/)).toBeVisible({
@@ -114,7 +114,7 @@ test('voice & language: read-aloud, mining, drills, CEFR and voice chat', async 
   await expect(page.getByText('reading')).toBeVisible();
 
   // --- voice chat: push-to-talk -> transcribe -> answer -> transcript ----
-  await page.getByRole('button', { name: 'Voice', exact: true }).click();
+  await page.getByRole('radio', { name: 'Voice', exact: true }).click();
   await expect(page.getByText('Talk to your tutor')).toBeVisible();
   const chatMic = page.getByRole('button', {
     name: /Dictate|Stop dictation/,
