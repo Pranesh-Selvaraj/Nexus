@@ -84,8 +84,8 @@ Read the full document for the problem statement, the learning-science mapping (
 
 Nexus opens as a learning portal rather than an empty chat — the product expression of the [mission](docs/MISSION.md):
 
-- **Home** is a universal dashboard: topics, sources, cards due now, reviews done today, a "Continue learning" row, a suggested next step and suggested activities, plus recently added sources.
-- **Topics** is the gallery of everything you are learning. Create a topic per subject (a language, a course, an exam, art history, a codebase...) with an optional goal; import a previous workspace backup from the same page. Each card shows source count and due work.
+- **Home** answers "what now?" instead of reporting on you: one sentence with the plan (how many cards are due, across how many topics, and roughly how long it takes), a single primary action, then a seven-day strip with a dot on days that have work, the topics themselves as a thread list with due/quiet beads, and the most recently added sources.
+- **Topics** is the gallery of everything you are learning. Create a topic per subject (a language, a course, an exam, art history, a codebase...) and pick its kind, which decides which modes it gets; import a previous workspace backup from the same page. Each card shows source count, due work and whether you own it. The rail keeps a flat list of your topics — no folders to file them into — with your recent conversations (and a `plain` marker on any chat that does not read your sources) underneath.
 
 ### Domain packs
 
@@ -101,7 +101,8 @@ Everything is ordinary user data afterwards: rename, edit, delete or add sources
 
 - **The interface is translatable, and the language is yours to add.** English ships as the source catalogue; any other language is a locale pack you drop into `apps/frontend/public/locales/` (`index.json` listing `{ code, name, dir }`, then `<code>.json` with the same keys). A pack is validated on load against the English keys: untranslated strings fall back to English, so a partial pack works, and `dir: "rtl"` mirrors the whole document without a code change. A switcher appears on the login screen, the invite page and Settings only when at least one pack is installed — with none, Nexus is simply English, with no dead control. See [ADR 0010](docs/decisions/0010-internationalisation.md) for the contract and a sample pack shape.
 - **Every screen has a URL.** Topics, each mode, a Practice sub-view, conversations and settings are real addresses (`/topics/:id/practice/review`, `/conversations/:id`, `/settings`), so a refresh, a bookmark or a pasted link lands where it should and Back/Forward work. Conversation links carry only the conversation id; the topic and the access check are resolved server-side.
-- **A topic** has four modes: **Learn** (chat with your sources, with a Sources rail for uploads, URLs and the library), **Practice** (study dashboard, flashcards, quizzes, studio artifacts and notes), **Voice** (push-to-talk tutor), and **Language** (vocabulary, dictation, pronunciation, CEFR progress). The topic header keeps Share, Export, re-index and Delete in one place.
+- **A topic** has up to four modes, shown as one lens bar with `1`–`4` shortcuts and only the modes its kind supports: **Learn** (chat with your sources, with a Sources rail for uploads, URLs and the library), **Practice** (study dashboard, flashcards, quizzes, studio artifacts and notes), **Voice** (push-to-talk tutor), and **Language** (vocabulary, dictation, pronunciation, CEFR progress). The topic header keeps Share, Export, re-index and Delete in one place.
+- **Chatting does not have to use your documents.** `Sources on` grounds every answer in the topic's material and cites it; switch to **Plain chat** for an ordinary assistant conversation — no retrieval, no citations, no source list — and the choice is stored with the conversation, so reopening it stays plain.
 - The shell keeps the sidebar for Home, Topics, a quick topic list, Settings and the signed-in user; mobile gets an off-canvas drawer and a compact header.
 
 ### Ingestion formats

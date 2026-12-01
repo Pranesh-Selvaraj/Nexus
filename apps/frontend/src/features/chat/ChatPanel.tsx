@@ -27,6 +27,7 @@ import {
   TrashIcon,
 } from './icons';
 import { RetrievalInspector } from './RetrievalInspector';
+import { IconBook } from '../../components/Icons';
 import { SourcesPanel } from './SourcesPanel';
 import { formatRelative, toLocalMessage } from './utils';
 import type { Message, PendingQuestion } from './types';
@@ -37,6 +38,8 @@ interface Props {
   initialConversationId?: string | null;
   /** Ask the shell to put a conversation in the URL. */
   onOpenConversation?: (conversationId: string) => void;
+  /** Lets the topic hide its sources column for a plain chat (#158). */
+  onGroundedChange?: (grounded: boolean) => void;
 }
 
 /** Tokens are flushed to state at most this often while streaming. */
@@ -46,6 +49,7 @@ export function ChatPanel({
   workspaceId,
   initialConversationId = null,
   onOpenConversation,
+  onGroundedChange,
 }: Props) {
   const utils = trpc.useUtils();
   const toast = useToast();
@@ -58,6 +62,12 @@ export function ChatPanel({
   // Temporary chat (issue #134): nothing is stored, so the mode is a property of
   // the composer until it is switched off.
   const [temporary, setTemporary] = useState(false);
+  // Plain chat (#158): retrieval off, no source list, no citations. Remembered
+  // per conversation so a reopened plain chat stays plain.
+  const [grounded, setGrounded] = useState(true);
+  useEffect(() => {
+    onGroundedChange?.(grounded);
+  }, [grounded, onGroundedChange]);
   // Per-conversation model overrides (issue #135). Empty means "follow the
   // instance default", which is what the server does when the field is absent.
   const [model, setModel] = useState('');
@@ -160,12 +170,14 @@ export function ChatPanel({
     activeConversationId ?? '',
     savedConversation?.model ?? '',
     savedConversation?.reasoningEffort ?? '',
+    String(savedConversation?.grounded ?? true),
   ].join('|');
   const [prevSelectionKey, setPrevSelectionKey] = useState(selectionKey);
   if (prevSelectionKey !== selectionKey) {
     setPrevSelectionKey(selectionKey);
     setModel(savedConversation?.model ?? '');
     setReasoningEffort(savedConversation?.reasoningEffort ?? '');
+    setGrounded(savedConversation?.grounded ?? true);
   }
 
   // Hydrate the view from persisted history whenever a conversation is
@@ -195,6 +207,7 @@ export function ChatPanel({
         setMessages([]);
       }
       void conversations.refetch();
+      void utils.chat.recent.invalidate();
     },
     onError: (err) =>
       toast.push({ kind: 'error', message: `Delete failed: ${err.message}` }),
@@ -340,6 +353,7 @@ export function ChatPanel({
     temporary: temporary || undefined,
     model: model || undefined,
     reasoningEffort: reasoningEffort || undefined,
+    ...(grounded ? {} : { grounded: false }),
   };
 
   trpc.chat.stream.useSubscription(subInput, {
@@ -352,7 +366,12 @@ export function ChatPanel({
           if (event.conversationId) {
             streamStartedFor.current = event.conversationId;
             setActiveConversationId(event.conversationId);
-            if (!temporary) void conversations.refetch();
+            if (!temporary) {
+              void conversations.refetch();
+              // The rail lists chats across topics; a new conversation (or a
+              // new title) must show up there without a page reload.
+              void utils.chat.recent.invalidate();
+            }
           }
           break;
         case 'sources':
@@ -461,7 +480,7 @@ export function ChatPanel({
     streamSources.current = [];
     setLiveText('');
     setLiveSources([]);
-    setStatus('Searching your documents...');
+    setStatus(grounded ? 'Searching your documents...' : 'Thinking...');
     setPinnedToBottom(true);
     setPending({
       workspaceId,
@@ -477,6 +496,8 @@ export function ChatPanel({
       temporary: temporary || undefined,
       model: model || undefined,
       reasoningEffort: reasoningEffort || undefined,
+      // Omitted when grounded, so the wire stays unchanged for the common case.
+      ...(grounded ? {} : { grounded: false }),
     });
     setInput('');
     setAttachedImages([]);
@@ -531,7 +552,7 @@ export function ChatPanel({
     streamSources.current = [];
     setLiveText('');
     setLiveSources([]);
-    setStatus('Searching your documents...');
+    setStatus(grounded ? 'Searching your documents...' : 'Thinking...');
     setPending({
       workspaceId,
       message: lastUser.content,
@@ -539,6 +560,7 @@ export function ChatPanel({
       history: [],
       regenerate: true,
       persona: persona ?? undefined,
+      ...(grounded ? {} : { grounded: false }),
     });
     setMessages((prev) => {
       // Drop trailing assistant rows; the server replaces its stored answer.
@@ -687,9 +709,11 @@ export function ChatPanel({
                 {activeTitle ?? workspaceName}
               </h1>
               <p className="text-xs text-zinc-500">
-                {activeConversationId
-                  ? 'Saved conversation · grounded in your documents'
-                  : 'Answers are grounded in your uploaded documents'}
+                {!grounded
+                  ? 'Plain chat · answers come from the model, not your documents'
+                  : activeConversationId
+                    ? 'Saved conversation · grounded in your documents'
+                    : 'Answers are grounded in your uploaded documents'}
               </p>
               {conversations.data && conversations.data.length > 0 && (
                 <select
@@ -742,12 +766,15 @@ export function ChatPanel({
                   <p className="text-sm">
                     {activeConversationId
                       ? 'This conversation is empty.'
-                      : 'Ask anything about the documents in this workspace.'}
+                      : grounded
+                        ? 'Ask anything about the documents in this workspace.'
+                        : 'A plain chat: the model answers from what it knows, and nothing is retrieved.'}
                   </p>
                   {!activeConversationId && (
                     <p className="mt-1 text-xs text-zinc-600">
-                      Try: "Summarize the key points" or "What does the report
-                      say about X?"
+                      {grounded
+                        ? 'Try: "Summarize the key points" or "What does the report say about X?"'
+                        : 'Turn sources back on any time to ask about your documents.'}
                     </p>
                   )}
                 </div>
@@ -1014,8 +1041,10 @@ export function ChatPanel({
                     ))}
                   </select>
                   <span className="truncate text-[10px] text-zinc-600">
-                    {personas.data.find((item) => item.id === persona)
-                      ?.description ?? ''}
+                    {!grounded
+                      ? 'Persona applied, without your sources.'
+                      : (personas.data.find((item) => item.id === persona)
+                          ?.description ?? '')}
                   </span>
                 </div>
               )}
@@ -1199,6 +1228,25 @@ export function ChatPanel({
                 <div className="flex flex-wrap items-center gap-1.5 px-1 pb-1.5">
                   <button
                     type="button"
+                    onClick={() => setGrounded((on) => !on)}
+                    aria-pressed={grounded}
+                    title={
+                      grounded
+                        ? "Answers are grounded in this topic's sources. Turn off for a plain chat."
+                        : 'Plain chat: no retrieval, no citations. Turn on to ground answers in your sources.'
+                    }
+                    className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] transition-colors ${
+                      grounded
+                        ? 'border-zinc-800 text-zinc-400 hover:bg-surface-hover'
+                        : 'border-nexus-500 bg-nexus-600/20 text-nexus-200'
+                    }`}
+                  >
+                    <IconBook className="h-3.5 w-3.5" />
+                    {grounded ? 'Sources on' : 'Plain chat'}
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => {
                       setTemporary((on) => !on);
                       if (!temporary) setActiveConversationId(null);
@@ -1273,7 +1321,11 @@ export function ChatPanel({
                     // `dir="auto"` keeps an English placeholder (and an English
                     // question) left-to-right inside an RTL interface.
                     dir="auto"
-                    placeholder={`Ask about the documents in "${workspaceName}"...`}
+                    placeholder={
+                      grounded
+                        ? `Ask about the documents in "${workspaceName}"...`
+                        : 'Ask anything — this chat does not read your sources...'
+                    }
                     className="max-h-40 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-zinc-600"
                   />
                   {visionReady && (

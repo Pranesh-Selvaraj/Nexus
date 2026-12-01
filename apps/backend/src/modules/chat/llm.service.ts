@@ -27,6 +27,8 @@ export interface AnswerRequest {
   images?: Array<{ dataUrl: string; title?: string }>;
   /** Analysis preset applied when images are attached. */
   visionMode?: VisionMode;
+  /** False for a plain chat: no sources, no citation rules (#163). */
+  grounded?: boolean;
   /** Model for this turn; falls back to the instance setting. */
   model?: string;
   /**
@@ -36,6 +38,19 @@ export interface AnswerRequest {
    */
   reasoning?: { parameter: 'reasoning_effort' | 'reasoning'; value: string };
 }
+
+/**
+ * Prompt for a plain chat (#163): the user asked for an assistant that is not
+ * anchored to their documents. Keeping the grounding rules here would make the
+ * model cite sources that do not exist, so this is a different prompt rather
+ * than the same one with an empty source list.
+ */
+export const PLAIN_SYSTEM_PROMPT = [
+  'You are Nexus, a helpful, precise assistant.',
+  'Answer from your own knowledge and say plainly when you are unsure rather than inventing details.',
+  "You have no access to the user's documents in this chat, so do not cite sources or refer to a source list.",
+  'Format answers with Markdown: short paragraphs, bullet lists, fenced code blocks.',
+].join(' ');
 
 export const DEFAULT_SYSTEM_PROMPT = [
   'You are Nexus, a precise retrieval-augmented assistant.',
@@ -100,7 +115,12 @@ export function buildMessages(
 
   const systemContent = systemPrompt || DEFAULT_SYSTEM_PROMPT;
 
-  const text = `The following excerpts were retrieved from the user's documents:\n\n${context}\n\nQuestion: ${req.query}`;
+  // A plain chat has no excerpts: sending an empty <source> section would
+  // still invite the model to cite "the sources" it was told about.
+  const text =
+    req.grounded === false
+      ? req.query
+      : `The following excerpts were retrieved from the user's documents:\n\n${context}\n\nQuestion: ${req.query}`;
   const images = req.images ?? [];
   const userContent: OpenAI.Chat.ChatCompletionMessageParam =
     images.length === 0
@@ -146,8 +166,13 @@ export async function streamAnswer(
   const client = await getOpenAIClient('chat');
 
   // Personas layer their instruction on top of the configured (or default)
-  // system prompt, so grounding and citation rules always apply.
-  const basePrompt = systemPrompt || DEFAULT_SYSTEM_PROMPT;
+  // system prompt, so grounding and citation rules always apply — except in a
+  // plain chat, where the configured prompt's citation rules would contradict
+  // the absence of sources.
+  const basePrompt =
+    req.grounded === false
+      ? PLAIN_SYSTEM_PROMPT
+      : systemPrompt || DEFAULT_SYSTEM_PROMPT;
   const persona = getPersona(req.persona);
   const effectivePrompt =
     persona && persona.id !== 'default'

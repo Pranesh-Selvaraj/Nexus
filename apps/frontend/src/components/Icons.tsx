@@ -43,9 +43,10 @@ export const IconTopics = ({ className }: { className?: string }) => (
   </Svg>
 );
 
-export const IconFolder = ({ className }: { className?: string }) => (
+export const IconBook = ({ className }: { className?: string }) => (
   <Svg className={className}>
-    <path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l1.8 2.2H19a1.5 1.5 0 0 1 1.5 1.5v7.8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z" />
+    <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H10a2 2 0 0 1 2 2v13a1.5 1.5 0 0 0-1.5-1.5H5.5A1.5 1.5 0 0 1 4 16z" />
+    <path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H14a2 2 0 0 0-2 2v13a1.5 1.5 0 0 1 1.5-1.5h5A1.5 1.5 0 0 0 20 16z" />
   </Svg>
 );
 

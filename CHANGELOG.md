@@ -4,6 +4,28 @@ All notable changes to Nexus are documented here. The format is based on [Keep a
 
 Releases are listed newest first. Every release uses the same layout: a `## [X.Y.Z] - YYYY-MM-DD` heading, an emoji on each section, and one emoji-prefixed, single-line entry per change. The release workflow extracts the section matching the pushed tag and publishes it verbatim as the GitHub Release body. Nexus is pre-1.0: the line continues in small, contained steps (`0.3.1 → 0.4.0 → … → 0.4.5`), and a feature-heavy release gets a patch bump rather than a new major.
 
+## [Unreleased]
+
+A product-correction release in two parts: one feature removed because it was not earning its keep, and one control added because the product was answering a narrower question than people were asking.
+
+The removal is the sidebar's personal folders. They worked — two tables, a router, a tree builder, collapsible groups, a per-topic move menu, a per-device memory of which groups were folded — and they were the wrong shape for the problem. Organising five topics into folders takes longer than reading five topic names, so the folders stayed empty while the rail kept an "unfiled" catch-all under an empty "Learning" group, and a topic with cards due could sit below a folder that had nothing in it. Folders also introduced a second order (manual, per user) beside the one the product already knows (what needs attention), and the two disagreed. The tables, router, tree builder, tests, spec and interface are gone, migration `0027` drops `folders` and `folder_assignments`, and the rail is a flat list of topics with their source counts and a `+` that goes to the gallery where topics are created. Filing decisions are not migrated because they were personal organisation only, and nothing referenced them.
+
+The addition is a plain chat. Every conversation used to retrieve from the topic's documents, and every prompt told the model to answer only from them and cite them — correct for a topic, wrong for the ordinary question a learner asks mid-session ("what is a monad?", "remind me what a p-value is") when the material has nothing on it. **Sources on** keeps the grounded behaviour; switching to **Plain chat** sends `grounded: false`, and the server skips retrieval entirely (no embedding request, no search), emits no source event, stores no sources with the answer, and swaps the system prompt for one without the citation rules that would otherwise make the model cite a list it was never given. The choice is stored on the conversation, so reopening a plain chat stays plain, and the rail marks it `plain` before you open it. Recent conversations now also appear in the rail under your topics, so a chat is reachable without remembering which topic it belonged to.
+
+### ➕ Added
+
+- 💬 **Plain chat beside grounded chat (#158).** A `Sources on` / `Plain chat` switch in the composer area, with the mode shown in the chat header and remembered per conversation. In plain mode the server performs no retrieval at all, returns and persists no sources, and uses a prompt written for an assistant with no documents: it answers from its own knowledge, says when it is unsure, and never invents citations. Grounded chat is unchanged — same retrieval, same prompt, same citations and source panel.
+- 🧭 **Recent chats in the rail (#158).** The sidebar now lists recent conversations across every topic you can read (at most twelve), each showing its topic, a `plain` badge when it does not read your sources, and highlighting when it is the conversation on screen. Access uses the same predicate as the topic list, so the list cannot show a conversation from a topic you are not a member of.
+
+### ➖ Removed
+
+- 🗂️ **Personal sidebar folders (#157, reversing #137).** The `folders` router, the `folder_assignments` table, the tree builder and its tests, the per-topic `⋯` move menu, the collapsible groups and the remembered fold state are removed. Migration `0027` drops both tables; topics are untouched by the change, and the rail renders one flat list ordered by the API. See [ADR 0013](docs/decisions/0013-chat-grounding-and-flat-rail.md) for why the feature did not earn its complexity.
+
+### 🔧 Changed
+
+- 🎛️ **The rail's `+` creates a topic instead of a folder**, and the account menu, topic list and recent chats share one column order. The icon set loses the folder glyph and gains a book glyph for the grounding switch.
+- 🧪 **The suite says what it means.** A backend test pins the prompt split (plain turns carry only the question and ignore supplied sources; grounded turns keep the citation rules and the `<source>` block), and `e2e/plain-chat.spec.ts` proves the browser contract end to end — toggle reaches the server, no source panel appears, `chat.byId` reports `grounded: false`, the stored answer has no sources, the rail badge appears and the mode survives reopening.
+
 ## [0.4.19] - 2026-11-29
 
 A security and supply-chain release with one removal behind it. Uploaded files are now parsed in an isolated thread with a real, enforced deadline; every direct dependency has a recorded decision and a CI gate that rejects an unreviewed addition; published images carry a bill of materials and a signed build statement and are scanned weekly; and the one dependency that was larger than its job — LangChain — is gone, replaced by 177 lines we own and test.

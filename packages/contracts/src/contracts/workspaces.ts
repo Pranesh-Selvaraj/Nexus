@@ -203,31 +203,6 @@ export const workspaceIdSchema = z.object({
 });
 
 /**
- * Personal sidebar folders (issue #137). Filing is per user: the topic is
- * shared, the place you keep it is not.
- */
-export const folderSchema = z.object({
-  id: z.string().uuid(),
-  name: z.string(),
-  position: z.number().int(),
-  /** Topics filed here by the current user. */
-  workspaceIds: z.array(z.string().uuid()),
-});
-export type FolderDTO = z.infer<typeof folderSchema>;
-
-export const folderNameSchema = z.object({
-  name: z.string().trim().min(1).max(60),
-});
-
-export const folderIdSchema = z.object({ folderId: z.string().uuid() });
-
-export const assignFolderInputSchema = z.object({
-  workspaceId: z.string().uuid(),
-  /** `null` files the topic back under "No folder". */
-  folderId: z.string().uuid().nullable(),
-});
-
-/**
  * Automations (issue #139): "when this happens, do that" inside a topic.
  * Fixed trigger and action sets, validated here rather than in the UI, so an
  * unknown combination cannot reach the runner.
