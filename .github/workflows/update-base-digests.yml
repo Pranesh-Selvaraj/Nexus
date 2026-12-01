@@ -1,0 +1,50 @@
+name: Update base image digests
+
+# Both Dockerfiles pin their base by digest, so a scan result reproduces and a
+# bump is a one-line diff. Nothing bumps them by itself — this does, weekly, and
+# opens a pull request when the registry has moved (issue #149).
+on:
+  schedule:
+    - cron: '0 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-base-digests
+  cancel-in-progress: true
+
+jobs:
+  bump:
+    name: Bump digests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Resolve and rewrite the pins
+        run: node scripts/base-digests.mjs --write
+
+      - name: Open or update the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet; then
+            echo "base digests already current"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout -b chore/base-digests
+          git commit -am "chore(deps): bump the pinned base image digests"
+          git push --force origin chore/base-digests
+          gh pr create --base main --head chore/base-digests \
+            --title "chore(deps): bump the pinned base image digests" \
+            --body "Weekly refresh of the base image digests (\`node:22-slim\`, \`nginx:1.27-alpine\`).\n\nThe pins exist so a Trivy result reproduces and a base change is a reviewable one-line diff; this PR is what keeps them current, and is the remediation path for the OS-layer findings in #149. The image scan runs on the release tag, so merging this refreshes what the next scan sees." \
+            2>/dev/null || echo "PR already open — branch updated"
