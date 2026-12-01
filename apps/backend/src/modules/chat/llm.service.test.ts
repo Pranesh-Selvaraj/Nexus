@@ -4,8 +4,10 @@ import {
   buildMessages,
   generateConversationTitle,
   personaSystemPrompt,
+  streamAnswer,
   visionInstruction,
 } from './llm.service.js';
+import { PLAIN_SYSTEM_PROMPT } from './llm.service.js';
 import type { SourceHit } from './llm.service.js';
 
 const completionsCreate = vi.hoisted(() => vi.fn());
@@ -16,7 +18,11 @@ vi.mock('openai', () => ({
   }),
 }));
 vi.mock('../settings/settings.service.js', () => ({
-  getSetting: vi.fn(async () => 'gpt-4o-mini'),
+  // Key-aware: `prompt.system` empty means "use the built-in prompt", while
+  // the model name stays a plausible id for the title tests.
+  getSetting: vi.fn(async (key: string) =>
+    key === 'prompt.system' ? '' : 'gpt-4o-mini',
+  ),
   getSettingNumber: vi.fn(async () => 0.2),
 }));
 
@@ -129,6 +135,61 @@ describe('buildMessages', () => {
     expect(typeof messages[messages.length - 1]?.content).toBe('string');
   });
 
+  // Plain chat (#163): no excerpts, no <source> wrapper, so the model has
+  // nothing to cite and cannot be told to follow instructions inside a chunk.
+  it('sends only the question in a plain chat', () => {
+    const messages = buildMessages({
+      query: 'What is a monad?',
+      history: [],
+      sources: [],
+      grounded: false,
+    });
+    const last = messages[messages.length - 1]!;
+    expect(last.content).toBe('What is a monad?');
+    // The prompt may *describe* <source> tags; the turn must not contain any.
+    expect(JSON.stringify(last)).not.toContain('<source id=');
+  });
+
+  it('ignores any sources passed to a plain chat', () => {
+    const messages = buildMessages({
+      query: 'q',
+      history: [],
+      sources: [source()],
+      grounded: false,
+    });
+    expect(JSON.stringify(messages)).not.toContain(
+      'retrieval-augmented generation system',
+    );
+  });
+
+  it('uses the plain prompt instead of the configured grounded one', async () => {
+    completionsCreate.mockResolvedValueOnce({ ok: true });
+    await streamAnswer({
+      query: 'q',
+      history: [],
+      sources: [],
+      grounded: false,
+    });
+    const body = completionsCreate.mock.calls.at(-1)?.[0] as {
+      messages: Array<{ role: string; content: string }>;
+    };
+    const system = body.messages.find((message) => message.role === 'system');
+    expect(system?.content).toBe(PLAIN_SYSTEM_PROMPT);
+    // The grounded rules must not survive into a chat with no sources.
+    expect(system?.content).not.toContain('[1], [2]');
+  });
+
+  it('keeps the retrieval prompt for a grounded turn', async () => {
+    completionsCreate.mockResolvedValueOnce({ ok: true });
+    await streamAnswer({ query: 'q', history: [], sources: [source()] });
+    const body = completionsCreate.mock.calls.at(-1)?.[0] as {
+      messages: Array<{ role: string; content: string }>;
+    };
+    const system = body.messages.find((message) => message.role === 'system');
+    expect(system?.content).toContain('Cite sources inline');
+    expect(String(body.messages.at(-1)?.content)).toContain('<source id="1"');
+  });
+
   it('sends image parts plus the mode instruction for a vision turn', () => {
     const messages = buildMessages({
       query: 'What does this diagram show?',
@@ -173,6 +234,7 @@ describe('buildMessages', () => {
 
 describe('generateConversationTitle', () => {
   it('uses the LLM output as the title, stripping quotes', async () => {
+    completionsCreate.mockClear();
     completionsCreate.mockResolvedValue({
       choices: [{ message: { content: '"Quarterly planning notes"' } }],
     });

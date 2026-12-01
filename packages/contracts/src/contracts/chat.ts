@@ -36,6 +36,12 @@ export const chatStreamInputSchema = z.object({
   model: z.string().min(1).max(120).optional(),
   /** Reasoning effort, only sent when the provider declares support. */
   reasoningEffort: z.string().min(1).max(24).optional(),
+  /**
+   * Ground the answer in this topic's sources (default true). `false` is a
+   * plain assistant chat: retrieval is skipped entirely, no source list is
+   * returned and the prompt drops the citation rules.
+   */
+  grounded: z.boolean().optional(),
 });
 export type ChatStreamInput = z.infer<typeof chatStreamInputSchema>;
 
@@ -51,6 +57,8 @@ export const conversationDTOSchema = z.object({
   /** Per-conversation overrides; null means "follow the instance setting". */
   model: z.string().nullable().optional(),
   reasoningEffort: z.string().nullable().optional(),
+  /** False for a plain chat with no retrieval (#158). */
+  grounded: z.boolean(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

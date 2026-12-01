@@ -247,6 +247,8 @@ export default function App() {
       navigate({ name: 'topic', id, tab: 'learn' });
       setSidebarOpen(false);
     },
+    onOpenConversation: openConversation,
+    conversationId: route.name === 'conversation' ? route.id : null,
     onLoggedOut: () => setGate({ status: 'anonymous' }),
   };
 

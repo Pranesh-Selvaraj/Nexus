@@ -52,6 +52,7 @@ function toConversationDTO(row: {
   title: string;
   model: string | null;
   reasoningEffort: string | null;
+  grounded: boolean;
   createdAt: Date;
   updatedAt: Date;
   message_count: number;
@@ -63,6 +64,7 @@ function toConversationDTO(row: {
     messageCount: Number(row.message_count),
     model: row.model ?? null,
     reasoningEffort: row.reasoningEffort ?? null,
+    grounded: row.grounded,
     createdAt: new Date(row.createdAt).toISOString(),
     updatedAt: new Date(row.updatedAt).toISOString(),
   };
@@ -221,6 +223,7 @@ export const chatRouter = t.router({
           title: conversations.title,
           model: conversations.model,
           reasoningEffort: conversations.reasoningEffort,
+          grounded: conversations.grounded,
           createdAt: conversations.createdAt,
           updatedAt: conversations.updatedAt,
           message_count: sql<number>`(
@@ -233,6 +236,44 @@ export const chatRouter = t.router({
         .orderBy(desc(conversations.updatedAt));
       return result.map(toConversationDTO);
     }),
+
+  /**
+   * Recent conversations across every topic the caller can read (#158).
+   *
+   * The rail lists chats under the topics instead of making you open a topic to
+   * find the conversation you were in. Access is the same predicate the topic
+   * list uses, so the list can never leak a conversation from a workspace the
+   * caller is not a member of.
+   */
+  recent: protectedProcedure.query(async ({ ctx }) => {
+    const rows = await db
+      .select({
+        id: conversations.id,
+        workspaceId: conversations.workspaceId,
+        workspaceName: workspaces.name,
+        title: conversations.title,
+        grounded: conversations.grounded,
+        updatedAt: conversations.updatedAt,
+        message_count: sql<number>`(
+          SELECT COUNT(*)::int FROM messages m
+          WHERE m.conversation_id = conversations.id
+        )`,
+      })
+      .from(conversations)
+      .innerJoin(workspaces, eq(workspaces.id, conversations.workspaceId))
+      .where(workspaceAccessPredicate(ctx.user.id))
+      .orderBy(desc(conversations.updatedAt))
+      .limit(20);
+    return rows.map((row) => ({
+      id: row.id,
+      workspaceId: row.workspaceId,
+      workspaceName: row.workspaceName,
+      title: row.title,
+      grounded: row.grounded,
+      messageCount: Number(row.message_count),
+      updatedAt: row.updatedAt.toISOString(),
+    }));
+  }),
 
   /**
    * One conversation by id, with its topic. Used by `/conversations/:id` deep
@@ -249,6 +290,7 @@ export const chatRouter = t.router({
           title: conversations.title,
           model: conversations.model,
           reasoningEffort: conversations.reasoningEffort,
+          grounded: conversations.grounded,
           createdAt: conversations.createdAt,
           updatedAt: conversations.updatedAt,
           message_count: sql<number>`(
@@ -413,6 +455,10 @@ export const chatRouter = t.router({
           // only history there is. It is still bounded by the contract (20 turns
           // × 8000 chars) and never used for a persisted conversation.
           const temporary = input.temporary === true;
+          // What a *new* conversation is created as. A request that omits the
+          // flag adopts the conversation's own mode later; only a brand-new
+          // conversation can fall back to the default.
+          const requestedGrounded = input.grounded ?? true;
           let conversation = input.conversationId ?? null;
           const isNewConversation = conversation === null;
           try {
@@ -489,6 +535,7 @@ export const chatRouter = t.router({
                       : input.message.trim(),
                   model: requestedModel,
                   reasoningEffort: requestedEffort?.value ?? null,
+                  grounded: requestedGrounded,
                 })
                 .returning();
               conversation = created?.id ?? null;
@@ -620,6 +667,7 @@ export const chatRouter = t.router({
                     .select({
                       model: conversations.model,
                       reasoningEffort: conversations.reasoningEffort,
+                      grounded: conversations.grounded,
                     })
                     .from(conversations)
                     .where(eq(conversations.id, conversation))
@@ -630,6 +678,23 @@ export const chatRouter = t.router({
               input.model?.trim() ||
               conversationDefaults?.model?.trim() ||
               undefined;
+            const grounded =
+              input.grounded ??
+              conversationDefaults?.grounded ??
+              requestedGrounded;
+
+            if (
+              conversation &&
+              !temporary &&
+              input.grounded !== undefined &&
+              conversationDefaults?.grounded !== input.grounded
+            ) {
+              await db
+                .update(conversations)
+                .set({ grounded: input.grounded })
+                .where(eq(conversations.id, conversation));
+            }
+
             const effort = await reasoningEffortFor(
               model ?? (await getSetting('openai.model')),
               input.reasoningEffort ??
@@ -646,21 +711,30 @@ export const chatRouter = t.router({
                     input.workspaceId,
                     input.regenerate ? regenerateImageIds : [],
                   );
-            const retrieval = await retrieveForChat({
-              workspaceId: input.workspaceId,
-              query,
-              history,
-              ...(conversation ? { sessionId: conversation } : {}),
-              attachedDocumentIds: turnImages.map((image) => image.documentId),
-            });
-            const sources = retrieval.sources;
+            // A plain chat skips retrieval entirely — no embedding call, no
+            // search, and no sources event, so the client never shows a source
+            // panel for an answer that has none.
+            const retrieval = grounded
+              ? await retrieveForChat({
+                  workspaceId: input.workspaceId,
+                  query,
+                  history,
+                  ...(conversation ? { sessionId: conversation } : {}),
+                  attachedDocumentIds: turnImages.map(
+                    (image) => image.documentId,
+                  ),
+                })
+              : null;
+            const sources = retrieval?.sources ?? [];
             if (cancelled) return;
-            emit.next({
-              type: 'sources',
-              sources,
-              query: retrieval.searchQuery,
-              retrieval: retrieval.debug,
-            });
+            if (retrieval) {
+              emit.next({
+                type: 'sources',
+                sources,
+                query: retrieval.searchQuery,
+                retrieval: retrieval.debug,
+              });
+            }
 
             const stream = await streamAnswer(
               {
@@ -668,6 +742,7 @@ export const chatRouter = t.router({
                 history,
                 ...(model ? { model } : {}),
                 ...(effort ? { reasoning: effort } : {}),
+                grounded,
                 sources,
                 persona: input.persona,
                 images: turnImages.map((image) => ({
@@ -730,7 +805,7 @@ export const chatRouter = t.router({
                   citedSources,
                   usage,
                   'answer',
-                  retrieval.debug,
+                  retrieval?.debug,
                 )
               : null;
             if (!messageId && conversation) {

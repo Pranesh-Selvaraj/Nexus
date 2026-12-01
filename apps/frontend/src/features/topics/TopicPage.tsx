@@ -98,6 +98,8 @@ export function TopicPage({
   const setTab = (next: Tab) => onTabChange(next);
   const [shareOpen, setShareOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
+  // Mirrors ChatPanel's grounding switch so the sources column can hide.
+  const [groundedChat, setGroundedChat] = useState(true);
   const workspaces = trpc.workspace.list.useQuery(undefined);
   const workspace = workspaces.data?.find((item) => item.id === workspaceId);
   const voiceConfig = trpc.voice.config.useQuery(undefined);
@@ -392,8 +394,16 @@ export function TopicPage({
           workspaceId={workspaceId}
           initialConversationId={initialConversationId}
           onOpenConversation={onOpenConversation}
+          onGroundedChange={setGroundedChat}
         />
-        <aside className="flex max-h-[45vh] w-full shrink-0 flex-col border-t border-zinc-800 bg-zinc-900/30 xl:max-h-none xl:w-80 xl:border-l xl:border-t-0">
+        {/* The sources column is the visual promise that answers come from
+            these documents. A plain chat makes no such promise, so the column
+            steps aside and the conversation uses the width (#158). */}
+        <aside
+          className={`max-h-[45vh] w-full shrink-0 flex-col border-t border-zinc-800 bg-zinc-900/30 xl:max-h-none xl:w-80 xl:border-l xl:border-t-0 ${
+            groundedChat ? 'flex' : 'hidden'
+          }`}
+        >
           <div className="flex items-center justify-between px-4 pb-1 pt-3">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
               {t('topic.sources')}

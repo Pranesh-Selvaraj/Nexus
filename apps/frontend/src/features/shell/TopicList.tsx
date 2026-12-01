@@ -1,0 +1,82 @@
+import { IconPlus } from '../../components/Icons';
+import { trpc } from '../../platform/trpc';
+
+/**
+ * The topic list in the rail.
+ *
+ * This used to be a folder tree (#137). Folders asked the learner to file a
+ * topic before they could find it, and a workspace with a handful of topics is
+ * faster to scan than to organise — so the rail is one flat list, ordered by
+ * what changed most recently. The count on the right is the number of sources,
+ * which is what "how much is in here" actually means.
+ */
+export function TopicList({
+  page,
+  topicId,
+  onOpenTopic,
+  onBrowse,
+}: {
+  page: 'home' | 'topics' | 'notes' | 'calendar' | 'topic' | 'settings';
+  topicId: string | null;
+  onOpenTopic: (id: string) => void;
+  onBrowse: () => void;
+}) {
+  const workspaces = trpc.workspace.list.useQuery(undefined);
+
+  if (workspaces.isLoading) {
+    return <p className="px-2 py-1 text-[11px] text-zinc-600">Loading…</p>;
+  }
+
+  const topics = workspaces.data ?? [];
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex items-center justify-between px-3">
+        <span className="text-[11px] font-medium text-zinc-500">
+          Your topics
+        </span>
+        {/* Not "New topic": the gallery's primary action owns that name, and
+            two controls with one accessible name is a coin flip for a test —
+            and for a screen reader. This one opens the gallery. */}
+        <button
+          onClick={onBrowse}
+          aria-label="Browse topics"
+          title="Browse topics"
+          className="rounded p-1 text-zinc-500 transition-colors hover:bg-surface-hover hover:text-zinc-200"
+        >
+          <IconPlus className="h-3.5 w-3.5" />
+        </button>
+      </div>
+
+      <div className="mt-1.5 min-h-0 flex-1 space-y-px overflow-y-auto px-2 pb-2">
+        {topics.map((topic) => {
+          const active = page === 'topic' && topicId === topic.id;
+          return (
+            <button
+              key={topic.id}
+              onClick={() => onOpenTopic(topic.id)}
+              className={`flex w-full min-w-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-[13px] transition-colors ${
+                active
+                  ? 'bg-surface-hover text-zinc-100'
+                  : 'text-zinc-400 hover:bg-surface-hover hover:text-zinc-100'
+              }`}
+            >
+              <span dir="auto" className="min-w-0 flex-1 truncate">
+                {topic.name}
+              </span>
+              <span className="shrink-0 text-[10px] tabular-nums text-zinc-600">
+                {topic.documentCount}
+              </span>
+            </button>
+          );
+        })}
+
+        {topics.length === 0 && (
+          <p className="px-2 py-1 text-[11px] leading-relaxed text-zinc-600">
+            No topics yet. Create one to start learning.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}

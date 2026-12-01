@@ -19,7 +19,8 @@ import { availableLocales } from '../../i18n';
 import { logout } from '../../lib/auth';
 import { useTranslation } from '../../i18n';
 import { useSidebarCollapsed } from './useSidebarCollapsed';
-import { TopicTree } from './TopicTree';
+import { RecentChats } from './RecentChats';
+import { TopicList } from './TopicList';
 
 export type PortalPage =
   'home' | 'topics' | 'notes' | 'calendar' | 'topic' | 'settings';
@@ -31,6 +32,9 @@ interface Props {
   topicId: string | null;
   onNavigate: (page: PortalPage) => void;
   onOpenTopic: (topicId: string) => void;
+  onOpenConversation: (conversationId: string) => void;
+  /** Highlighted in the rail; null on any non-conversation route. */
+  conversationId?: string | null;
   onLoggedOut: () => void;
   onClose?: () => void;
 }
@@ -52,6 +56,8 @@ export function Sidebar({
   topicId,
   onNavigate,
   onOpenTopic,
+  onOpenConversation,
+  conversationId = null,
   onLoggedOut,
   onClose,
 }: Props) {
@@ -219,11 +225,20 @@ export function Sidebar({
         </button>
       </nav>
 
-      {/* Topics, organised into the user's folders (#137). Hidden when the
-          rail is collapsed — the tree is what you unfold to see. */}
+      {/* Topics, flat: filing a topic was more work than picking it from a
+          short list, so the rail now shows one order and no folders (#158). */}
       {!collapsed && (
         <div className="mt-5 flex min-h-0 flex-1 flex-col">
-          <TopicTree page={page} topicId={topicId} onOpenTopic={onOpenTopic} />
+          <TopicList
+            page={page}
+            topicId={topicId}
+            onOpenTopic={onOpenTopic}
+            onBrowse={() => onNavigate('topics')}
+          />
+          <RecentChats
+            onOpenConversation={onOpenConversation}
+            activeConversationId={conversationId}
+          />
         </div>
       )}
 

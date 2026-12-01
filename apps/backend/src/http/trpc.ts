@@ -19,7 +19,6 @@ import { visionRouter } from '../modules/vision/router.js';
 import { voiceRouter } from '../modules/voice/router.js';
 import { webhookRouter } from '../modules/webhooks/router.js';
 import { workspaceRouter } from '../modules/workspaces/router.js';
-import { foldersRouter } from '../modules/workspaces/folders.router.js';
 import { automationsRouter } from '../modules/automations/router.js';
 import { usageRouter } from '../modules/usage/router.js';
 import { t } from '../platform/auth/context.js';
@@ -51,7 +50,6 @@ export const appRouter = t.router({
   comments: commentsRouter,
   pack: packRouter,
   workspace: workspaceRouter,
-  folders: foldersRouter,
   automations: automationsRouter,
   usage: usageRouter,
   document: documentRouter,

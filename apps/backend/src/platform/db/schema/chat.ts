@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   index,
   jsonb,
   pgTable,
@@ -28,6 +29,13 @@ export const conversations = pgTable(
      */
     model: text('model'),
     reasoningEffort: text('reasoning_effort'),
+    /**
+     * Whether answers are grounded in this topic's sources (#158). `false` is
+     * a plain assistant chat: no retrieval, no citations, no source panel. It
+     * is stored per conversation so reopening a plain chat stays plain instead
+     * of silently switching back to retrieval.
+     */
+    grounded: boolean('grounded').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
