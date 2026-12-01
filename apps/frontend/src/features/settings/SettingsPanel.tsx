@@ -1262,14 +1262,24 @@ function Field({
                   ? 'cannot decrypt — re-enter'
                   : setting.displayValue || 'unset'}
               </p>
-              {(setting.displayValue || setting.decryptionFailed) && (
-                <button
-                  onClick={onToggleSecret}
-                  className="shrink-0 rounded-lg border border-line px-2.5 py-1.5 text-[11px] text-zinc-400 transition-colors hover:bg-surface-hover"
-                >
-                  {setting.decryptionFailed ? 'Re-enter' : 'Change'}
-                </button>
-              )}
+              {/*
+               * Always offer an input. Gating this on an existing value made an
+               * unset key literally unsettable from the UI: the row said "unset"
+               * and offered no control, so the only way to add a provider key was
+               * to edit the environment — which is the opposite of the settings
+               * page doing its job.
+               */}
+              <button
+                onClick={onToggleSecret}
+                disabled={disabled}
+                className="shrink-0 rounded-lg border border-line px-2.5 py-1.5 text-[11px] text-zinc-400 transition-colors hover:bg-surface-hover disabled:opacity-40"
+              >
+                {setting.decryptionFailed
+                  ? 'Re-enter'
+                  : setting.displayValue
+                    ? 'Change'
+                    : 'Set'}
+              </button>
             </>
           )}
         </div>
