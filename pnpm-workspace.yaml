@@ -25,6 +25,7 @@ overrides:
   minimatch: '>=11.0.1' # GHSA-g3hv-75wg-m249 (eslint, dev) # GHSA-qhr7-859c-m2p7, GHSA-6j4f-fj2g-mc7p, GHSA-q2hr-2g5m-vwhr (minimatch/eslint)
   proxy-addr: '>=2.0.8' # GHSA-jqcg-44mw-7w3h (express)
   shell-quote: '>=1.12.0' # GHSA-pqg4-j6r4-53mv (concurrently, dev)
+  cross-spawn: '>=7.1.0 <8' # GHSA-ghv9-86vm-4v8m (eslint plugins, dev); stay on 7.x, v8 is a new major for a dev tool
   source-map-js: '>=1.2.2' # GHSA-68fv-2mgg-jv7q (vite/tailwind, dev)
   katex: '>=0.18.2' # GHSA-238p-pmpm-9mq7 (rehype-katex)
   argparse: '^2.0.1' # removes sprintf-js (GHSA-hp3w-g68c-fv3c); mammoth's CLI-only dep is unused
