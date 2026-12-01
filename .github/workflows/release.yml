@@ -117,8 +117,18 @@ jobs:
           fi
           PRERELEASE_FLAG=""
           case "$VERSION" in *-*) PRERELEASE_FLAG="--prerelease" ;; esac
-          gh release create "$VERSION" \
-            --title "Nexus $VERSION" \
-            --notes-file "$NOTES_FILE" \
-            $PRERELEASE_FLAG
-          echo "Published release $VERSION from CHANGELOG.md."
+          # Publishing by hand first must not fail the release run: create when
+          # it is new, otherwise rewrite the notes from CHANGELOG.md so the page
+          # and the file cannot disagree (#170).
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            gh release edit "$VERSION" \
+              --title "Nexus $VERSION" \
+              --notes-file "$NOTES_FILE"
+            echo "Updated release $VERSION from CHANGELOG.md."
+          else
+            gh release create "$VERSION" \
+              --title "Nexus $VERSION" \
+              --notes-file "$NOTES_FILE" \
+              $PRERELEASE_FLAG
+            echo "Published release $VERSION from CHANGELOG.md."
+          fi

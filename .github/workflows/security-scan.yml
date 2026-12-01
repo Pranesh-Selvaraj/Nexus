@@ -40,12 +40,21 @@ jobs:
 
       # GHCR image references must be lowercase, and `github.repository` keeps
       # the owner's casing — `ghcr.io/Pranesh-Selvaraj/...` fails to parse.
+      #
+      # A tag run scans *that* release's image, not `:latest`: scanning `latest`
+      # on a tag push reported the previous release's findings while `Release`
+      # was still building (issue #170).
       - name: Resolve image reference
         id: image
         run: |
           set -euo pipefail
           repo="${GITHUB_REPOSITORY,,}"
-          echo "ref=ghcr.io/${repo}-${{ matrix.image }}:latest" >> "$GITHUB_OUTPUT"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            tag="${GITHUB_REF_NAME#v}"
+          else
+            tag="latest"
+          fi
+          echo "ref=ghcr.io/${repo}-${{ matrix.image }}:${tag}" >> "$GITHUB_OUTPUT"
 
       # The images are private; the job token can read them from GHCR.
       - name: Log in to GHCR
@@ -54,6 +63,23 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      # `Release` publishes the image for the same tag, in parallel with this
+      # workflow. Wait for it to appear instead of scanning a stale one; the
+      # bound is generous because a multi-arch build takes minutes.
+      - name: Wait for the published image
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 60); do
+            if docker manifest inspect "${{ steps.image.outputs.ref }}" >/dev/null 2>&1; then
+              echo "Found ${{ steps.image.outputs.ref }}"
+              exit 0
+            fi
+            echo "attempt ${attempt}/60: not in the registry yet"
+            sleep 20
+          done
+          echo "::error::${{ steps.image.outputs.ref }} was never published; nothing to scan."
+          exit 1
 
       - name: Trivy (OS + language layers, SARIF)
         uses: aquasecurity/trivy-action@v0.36.0
