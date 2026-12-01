@@ -96,6 +96,18 @@ docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
 
 The base images in both Dockerfiles are **pinned by digest**, so a scan result
 reproduces and a base-image bump is a reviewable one-line diff rather than a silent
-drift. The scan fails a build only on findings that have a fix available; an
-advisory without a fix is surfaced in the summary but does not block, because no
-merge can resolve it.
+drift. `node scripts/base-digests.mjs --check` fails CI when a pin is behind the
+registry, and the weekly **Update base image digests** workflow opens the bump PR.
+
+The scan gate covers what a merge can fix: a fixable HIGH/CRITICAL finding in the
+**language layers** (our dependencies) fails the build. **OS-layer** findings are
+pinned to the newest base digest available and are fixed by an upstream rebuild —
+the weekly bump delivers it — so they are reported into Code Scanning rather than
+blocking a release that cannot resolve them.
+
+Base-image findings still need triage when the bump lands late. Check what is open:
+
+```bash
+gh run list --workflow=security-scan.yml --limit 3
+gh run view <run-id> --log | grep -E "CRITICAL|HIGH" | head
+```
