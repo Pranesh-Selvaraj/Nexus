@@ -4,6 +4,14 @@ All notable changes to Nexus are documented here. The format is based on [Keep a
 
 Releases are listed newest first. Every release uses the same layout: a `## [X.Y.Z] - YYYY-MM-DD` heading, an emoji on each section, and one emoji-prefixed, single-line entry per change. The release workflow extracts the section matching the pushed tag and publishes it verbatim as the GitHub Release body. Nexus is pre-1.0: the line continues in small, contained steps (`0.3.1 → 0.4.0 → … → 0.4.5`), and a feature-heavy release gets a patch bump rather than a new major.
 
+## [Unreleased]
+
+The image scan is now about the release it is named after. `security-scan.yml` resolved its target as `:latest` while triggering on tag pushes, in parallel with the `Release` job that is still building that image — so the scan for `v0.4.21` reported the development dependencies `v0.4.21` had just removed, failed the language-layer gate, and named a release whose image it never looked at. The reference now derives from the tag (`:<version>`), and the job waits, bounded at twenty minutes, for that tag to exist in the registry before scanning, which removes the race without coupling the two workflows. The release step is also idempotent: publishing a release by hand before the workflow reached that step failed the run with `already_exists`, which is what turned the `v0.4.20` release run red; it now rewrites the notes from `CHANGELOG.md` when the release already exists, so the page and the file cannot disagree.
+
+### 🔧 Changed
+
+- 🔍 **The security scan inspects the tag it runs for** (`:<version>`, not `:latest`) and waits for the image to reach the registry, so a release can no longer be judged by its predecessor's findings; the release publish step updates an existing release instead of failing (#170).
+
 ## [0.4.21] - 2026-12-01
 
 A patch release for a defect that should never have shipped: the published backend image could not start.
