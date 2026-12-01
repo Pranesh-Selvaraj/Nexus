@@ -97,7 +97,7 @@ test('pwa: installable shell and offline review that syncs', async ({
   expect(due.result.data.some((entry) => entry.id === cardId)).toBe(true);
 
   // --- review it with the network off ------------------------------------
-  await page.getByRole('button', { name: 'Practice', exact: true }).click();
+  await page.getByRole('radio', { name: 'Practice', exact: true }).click();
   await page.getByRole('tab', { name: 'Review', exact: true }).click();
   await expect(page.getByText('Offline question')).toBeVisible({
     timeout: 20_000,

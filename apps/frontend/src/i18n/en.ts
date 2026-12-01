@@ -89,6 +89,20 @@ export const en = {
   home: {
     eyebrow: 'Learning portal',
     weekTitle: 'The week ahead',
+    today: 'Today',
+    planDue: 'waiting across',
+    planClear:
+      'Nothing is due. {{sources}} sources across {{threads}} threads are ready to be asked about.',
+    planReviewed_one: 'You reviewed {{count}} card today.',
+    planReviewed_other: 'You reviewed {{count}} cards today.',
+    planHint: 'Pick a thread and continue where you stopped.',
+    planWaiting:
+      'Nothing is due. {{threads}} threads are waiting for a first source.',
+    planEmpty: 'A blank weave — nothing is set up yet.',
+    planEmptyHint: 'Create a topic, add a source or two, and ask it something.',
+    startReview: 'Start review',
+    threads: 'Threads',
+    allThreads: 'All threads',
     title: 'What do you want to learn today?',
     subtitle:
       'Bring a book, a lecture, a web page or a picture. Ask questions, practise with exercises, and review what you want to remember — technology, languages, art, anything.',

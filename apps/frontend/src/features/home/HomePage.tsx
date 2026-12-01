@@ -63,31 +63,16 @@ export function HomePage({
       new Date(`${date}T00:00:00`),
     );
 
-  const stats = [
-    [
-      t('home.stats.topics'),
-      data?.totals.topics ?? 0,
-      t('home.stats.topicsHint'),
-    ],
-    [
-      t('home.stats.sources'),
-      data?.totals.documents ?? 0,
-      t('home.stats.sourcesHint'),
-    ],
-    [
-      t('home.stats.dueNow'),
-      data?.totals.dueCards ?? 0,
-      t('home.stats.dueNowHint'),
-    ],
-    [
-      t('home.stats.reviewedToday'),
-      data?.totals.reviewsToday ?? 0,
-      t('home.stats.reviewedTodayHint'),
-    ],
-  ] as const;
+  const due = data?.totals.dueCards ?? 0;
+  const threadsWithWork = (data?.topics ?? []).filter(
+    (topic) => topic.dueCount > 0,
+  );
+  const sources = data?.totals.documents ?? 0;
+  const reviewsToday = data?.totals.reviewsToday ?? 0;
+  // ~25 s a card is what a review actually costs once the answer is recalled;
+  // shown as a rounded range, never as a false-precision number.
+  const minutes = Math.max(1, Math.round((due * 25) / 60));
 
-  const nextTopic = data?.topics.find((topic) => topic.dueCount > 0);
-  const activeTopics = (data?.topics ?? []).slice(0, 6);
   const words = data?.totals.wordsIngested ?? 0;
 
   return (
@@ -101,15 +86,9 @@ export function HomePage({
               title="Nexus"
               className="mb-4 h-9 w-auto text-zinc-100 sm:h-10"
             />
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-nexus-300">
-              {t('home.eyebrow')}
-            </p>
-            <h1 className="mt-1 text-3xl font-bold tracking-tight">
+            <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
               {t('home.title')}
             </h1>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-400">
-              {t('home.subtitle')}
-            </p>
           </div>
           <button
             onClick={onCreateTopic}
@@ -119,80 +98,108 @@ export function HomePage({
           </button>
         </header>
 
-        <section
-          className="mt-7 grid grid-cols-2 gap-3 md:grid-cols-4"
-          aria-label={t('home.overview')}
-        >
-          {stats.map(([label, value, hint]) => (
-            <div
-              key={label}
-              className="rounded-2xl border border-zinc-800/80 bg-gradient-to-b from-zinc-900/80 to-zinc-900/30 px-4 py-3"
+        {/* Today: one sentence that says what to do, one action that does it. */}
+        <section className="mt-8" aria-label={t('home.today')}>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+            {t('home.today')}
+          </p>
+          <p className="mt-1.5 max-w-3xl text-xl font-medium leading-snug tracking-tight text-zinc-200 sm:text-2xl">
+            {due > 0 ? (
+              <>
+                {due} card{due === 1 ? '' : 's'} {t('home.planDue')}{' '}
+                {threadsWithWork.length} thread
+                {threadsWithWork.length === 1 ? '' : 's'} —{' '}
+                <span className="text-nexus-300">≈ {minutes} min</span>.
+              </>
+            ) : (data?.topics.length ?? 0) > 0 ? (
+              t('home.planClear', {
+                sources,
+                threads: data?.topics.length ?? 0,
+              })
+            ) : (
+              t('home.planEmpty')
+            )}
+          </p>
+          <p className="mt-1.5 text-[13px] text-zinc-500">
+            {(data?.topics.length ?? 0) === 0
+              ? t('home.planEmptyHint')
+              : reviewsToday > 0
+                ? t('home.planReviewed', { count: reviewsToday })
+                : t('home.planHint')}
+          </p>
+
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            {threadsWithWork[0] ? (
+              <button
+                onClick={() => onStartReview(threadsWithWork[0]!.id)}
+                className="rounded-xl bg-nexus-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-nexus-500"
+              >
+                {t('home.startReview')}
+              </button>
+            ) : (
+              <button
+                onClick={onCreateTopic}
+                className="rounded-xl bg-nexus-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-nexus-500"
+              >
+                {t('home.createTopic')}
+              </button>
+            )}
+            <button
+              onClick={onOpenCalendar}
+              className="rounded-xl border border-line px-4 py-2 text-sm text-zinc-300 transition-colors hover:bg-surface-hover"
             >
-              <p className="text-[11px] uppercase tracking-wider text-zinc-500">
-                {label}
-              </p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-zinc-100">
-                {value.toLocaleString()}
-              </p>
-              <p className="mt-0.5 text-[11px] text-zinc-600">{hint}</p>
-            </div>
-          ))}
+              {t('calendar.title')}
+            </button>
+            <button
+              onClick={onOpenTopics}
+              className="rounded-xl px-3 py-2 text-sm text-zinc-500 transition-colors hover:text-zinc-200"
+            >
+              {t('home.allThreads')} →
+            </button>
+          </div>
         </section>
 
         {overview.isLoading && (
           <p className="mt-8 text-sm text-zinc-500">{t('home.loading')}</p>
         )}
 
-        {data && data.topics.length === 0 && (
-          <section className="mt-8 rounded-2xl border border-dashed border-zinc-700 bg-zinc-900/30 p-8 text-center">
-            <h2 className="text-lg font-semibold text-zinc-200">
-              {t('home.emptyTitle')}
-            </h2>
-            <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-zinc-400">
-              {t('home.emptyBody')}
-            </p>
-            <button
-              onClick={onCreateTopic}
-              className="mt-4 rounded-xl bg-nexus-600 px-4 py-2 text-sm font-semibold text-white hover:bg-nexus-500"
-            >
-              {t('home.createTopic')}
-            </button>
-          </section>
-        )}
-
+        {/* The week, as a strip of pearls rather than seven little cards. */}
         {week.data && (
-          <section className="mt-8">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-400">
-              {t('home.weekTitle')}
-            </h2>
-            <div className="mt-3 grid grid-cols-7 gap-1.5">
+          <section className="mt-7">
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
               {weekDays.map((date) => {
                 const day = weekDaysData.find((entry) => entry.date === date);
                 const isToday = date === toIsoDate(new Date());
+                const count = day?.due ?? 0;
                 return (
                   <button
                     key={date}
                     onClick={onOpenCalendar}
-                    aria-label={`${date}: ${day?.due ?? 0} ${t('calendar.legendDue')}`}
-                    className={`rounded-xl border p-2 text-start transition-colors ${
-                      isToday
-                        ? 'border-nexus-600/50 bg-nexus-600/10'
-                        : 'border-zinc-800 bg-zinc-900/40 hover:border-zinc-700'
+                    aria-label={`${date}: ${count} ${t('calendar.legendDue')}`}
+                    className={`flex min-w-[3.2rem] flex-col items-center gap-1 rounded-lg px-2 py-1.5 transition-colors ${
+                      isToday ? 'bg-nexus-600/15' : 'hover:bg-surface-hover'
                     }`}
                   >
-                    <span className="block text-[10px] uppercase tracking-wide text-zinc-500">
+                    <span className="text-[9px] uppercase tracking-wide text-zinc-600">
                       {weekdayShort(date)}
                     </span>
                     <span
-                      className={`mt-0.5 block text-sm font-semibold tabular-nums ${
-                        isToday ? 'text-nexus-200' : 'text-zinc-200'
+                      className={`text-[13px] font-semibold tabular-nums ${
+                        isToday ? 'text-nexus-200' : 'text-zinc-300'
                       }`}
                     >
                       {Number(date.slice(8, 10))}
                     </span>
-                    <span className="mt-0.5 block text-[10px] tabular-nums text-amber-300/90">
-                      {(day?.due ?? 0) > 0 ? `${day?.due} due` : '—'}
-                    </span>
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        count > 0 ? 'bg-amber-400' : 'bg-zinc-800'
+                      }`}
+                      title={
+                        count > 0
+                          ? `${count} ${t('calendar.legendDue')}`
+                          : undefined
+                      }
+                    />
                   </button>
                 );
               })}
@@ -200,140 +207,84 @@ export function HomePage({
           </section>
         )}
 
-        {activeTopics.length > 0 && (
-          <section className="mt-8">
+        {/* Threads: a continuation, not a grid of tiles. */}
+        {(data?.topics.length ?? 0) > 0 && (
+          <section className="mt-9" aria-label={t('home.threads')}>
             <div className="flex items-baseline justify-between">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-400">
-                Continue learning
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+                {t('home.threads')}
               </h2>
               <button
                 onClick={onOpenTopics}
-                className="text-xs text-zinc-500 hover:text-zinc-300"
+                className="text-[11px] text-zinc-500 transition-colors hover:text-zinc-300"
               >
-                All topics →
+                {t('home.allThreads')} →
               </button>
             </div>
-            <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {activeTopics.map((topic) => (
-                <article
-                  key={topic.id}
-                  className="flex flex-col rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 transition-colors hover:border-zinc-700"
-                >
-                  <div className="flex items-start justify-between gap-2">
+
+            <ul className="relative mt-3">
+              {/* One line runs through every thread: the point is that study is
+                  a continuation, so the list is a spine and each topic a bead. */}
+              <span
+                aria-hidden
+                className="absolute inset-y-2 start-[7px] w-px bg-gradient-to-b from-transparent via-line to-transparent"
+              />
+              {(data?.topics ?? []).slice(0, 8).map((topic) => {
+                const active = topic.dueCount > 0;
+                return (
+                  <li key={topic.id} className="relative ps-7">
                     <button
                       onClick={() => onOpenTopic(topic.id)}
-                      className="min-w-0 text-left"
+                      className="group flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-start transition-colors hover:bg-surface-hover"
                     >
-                      <h3 className="truncate text-sm font-semibold text-zinc-100">
-                        {topic.name}
-                      </h3>
-                      <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-zinc-500">
-                        {topic.description ?? 'A learning space'}
-                      </p>
-                    </button>
-                    {topic.dueCount > 0 && (
-                      <span className="shrink-0 rounded-full bg-amber-950/60 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
-                        {topic.dueCount} due
+                      <span
+                        aria-hidden
+                        className={`absolute start-[1px] top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full border-2 transition-colors ${
+                          active
+                            ? 'border-amber-400/80 bg-amber-400/30'
+                            : 'border-zinc-700 bg-rail'
+                        }`}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13px] font-medium text-zinc-100">
+                          {topic.name}
+                        </span>
+                        <span className="block truncate text-[11px] text-zinc-500">
+                          {topic.documentCount} source
+                          {topic.documentCount === 1 ? '' : 's'} ·{' '}
+                          {relativeTime(topic.lastActivityAt)}
+                          {topic.processingCount > 0
+                            ? ` · ${topic.processingCount} processing`
+                            : ''}
+                        </span>
                       </span>
-                    )}
-                  </div>
-                  <dl className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-zinc-500">
-                    <div>
-                      <dt className="inline">Sources: </dt>
-                      <dd className="inline text-zinc-300">
-                        {topic.documentCount}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="inline">Activity: </dt>
-                      <dd className="inline text-zinc-300">
-                        {relativeTime(topic.lastActivityAt)}
-                      </dd>
-                    </div>
-                    {topic.processingCount > 0 && (
-                      <div className="text-amber-400">
-                        <dt className="inline">Processing: </dt>
-                        <dd className="inline">{topic.processingCount}</dd>
-                      </div>
-                    )}
-                  </dl>
-                  <div className="mt-3 flex gap-2">
-                    <button
-                      onClick={() => onOpenTopic(topic.id)}
-                      className="flex-1 rounded-lg bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700"
-                    >
-                      Learn
+                      {active ? (
+                        <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-amber-300">
+                          {topic.dueCount} due
+                        </span>
+                      ) : (
+                        <span className="shrink-0 text-[10px] text-zinc-600">
+                          quiet
+                        </span>
+                      )}
+                      <span
+                        aria-hidden
+                        className="shrink-0 text-[11px] text-zinc-600 transition-transform group-hover:translate-x-0.5 group-hover:text-zinc-300"
+                      >
+                        →
+                      </span>
                     </button>
-                    <button
-                      onClick={() =>
-                        topic.dueCount > 0
-                          ? onStartReview(topic.id)
-                          : onOpenTopic(topic.id)
-                      }
-                      className="flex-1 rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-800"
-                    >
-                      {topic.dueCount > 0
-                        ? `Review ${topic.dueCount}`
-                        : 'Practice'}
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </section>
-        )}
-
-        <div className="mt-8 grid gap-4 lg:grid-cols-2">
-          {nextTopic && (
-            <section className="rounded-2xl border border-nexus-700/40 bg-nexus-950/20 p-5">
-              <h2 className="text-sm font-semibold text-nexus-200">
-                Suggested next step
-              </h2>
-              <p className="mt-1 text-sm leading-relaxed text-zinc-400">
-                <strong className="text-zinc-200">{nextTopic.name}</strong> has{' '}
-                {nextTopic.dueCount} card{nextTopic.dueCount === 1 ? '' : 's'}{' '}
-                due. A short review now keeps the material fresh.
-              </p>
-              <button
-                onClick={() => onStartReview(nextTopic.id)}
-                className="mt-3 rounded-lg bg-nexus-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-nexus-500"
-              >
-                Start review
-              </button>
-            </section>
-          )}
-
-          <section className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-5">
-            <h2 className="text-sm font-semibold text-zinc-300">
-              Suggested activities
-            </h2>
-            <ul className="mt-2 space-y-1.5 text-xs text-zinc-400">
-              <li>
-                <strong className="text-zinc-200">
-                  Ask a grounded question
-                </strong>{' '}
-                about one of your sources; answers cite the passage.
-              </li>
-              <li>
-                <strong className="text-zinc-200">Generate flashcards</strong>{' '}
-                from a document and review them with spaced repetition.
-              </li>
-              <li>
-                <strong className="text-zinc-200">Take a quiz</strong> generated
-                from your material, then review the mistakes.
-              </li>
-              <li>
-                <strong className="text-zinc-200">Practise a language</strong>{' '}
-                with dictation, pronunciation and vocabulary mining.
-              </li>
+                  </li>
+                );
+              })}
             </ul>
             {words > 0 && (
-              <p className="mt-3 text-[11px] text-zinc-600">
-                {words.toLocaleString()} words indexed across your topics.
+              <p className="ms-7 mt-2 text-[11px] text-zinc-600">
+                {words.toLocaleString()} words woven across your threads.
               </p>
             )}
           </section>
-        </div>
+        )}
 
         {(data?.recentDocuments.length ?? 0) > 0 && (
           <section className="mt-8 pb-8">

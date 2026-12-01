@@ -51,9 +51,9 @@ test('deep links: topic, mode, study sub-view and Back/Forward', async ({
   await expect(page.getByRole('heading', { name: 'Highlights' })).toBeVisible();
 
   // --- mode switching rewrites the URL -----------------------------------
-  await page.getByRole('button', { name: 'Learn', exact: true }).click();
+  await page.getByRole('radio', { name: 'Learn', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/topics/${workspaceId}$`));
-  await page.getByRole('button', { name: 'Language', exact: true }).click();
+  await page.getByRole('radio', { name: 'Language', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/topics/${workspaceId}/language$`));
 
   // --- Back and Forward follow the history -------------------------------

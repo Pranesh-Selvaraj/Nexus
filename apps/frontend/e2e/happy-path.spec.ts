@@ -101,7 +101,7 @@ test('workspace -> upload -> index -> streamed chat answer', async ({
   ).toHaveClass(/text-emerald-400/);
 
   // --- study loop: generate cards, review one, save a highlight --------
-  await page.getByRole('button', { name: 'Practice', exact: true }).click();
+  await page.getByRole('radio', { name: 'Practice', exact: true }).click();
   await page.getByRole('tab', { name: 'Decks' }).click();
   await page.getByLabel('Document', { exact: true }).selectOption({ index: 1 });
   await page.getByRole('button', { name: 'Generate' }).click();
@@ -123,7 +123,7 @@ test('workspace -> upload -> index -> streamed chat answer', async ({
   await page.getByRole('button', { name: /Good/ }).click();
 
   // The selection toolbar saves a highlight into the study notes.
-  await page.getByRole('button', { name: 'Learn', exact: true }).click();
+  await page.getByRole('radio', { name: 'Learn', exact: true }).click();
   const answer = page
     .locator('p')
     .filter({ hasText: 'Stub answer: Nexus is a retrieval-augmented' })
@@ -140,7 +140,7 @@ test('workspace -> upload -> index -> streamed chat answer', async ({
     'socratic',
   );
 
-  await page.getByRole('button', { name: 'Practice', exact: true }).click();
+  await page.getByRole('radio', { name: 'Practice', exact: true }).click();
   await page.getByRole('tab', { name: 'Quizzes' }).click();
   await page
     .getByLabel('Quiz document', { exact: true })

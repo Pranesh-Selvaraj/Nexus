@@ -10,6 +10,7 @@ import { UploadDropzone } from '../documents/UploadDropzone';
 import { VoiceChatPanel } from '../voice/VoiceChatPanel';
 import { useToast } from '../../components/Toast';
 import { useTranslation } from '../../i18n';
+import { ModeSwitch } from './ModeSwitch';
 import {
   TOPIC_KIND_LABELS,
   topicKindSchema,
@@ -62,7 +63,10 @@ const TABS: {
   {
     id: 'voice',
     labelKey: 'topic.tabs.voice',
-    hint: 'Talk to your tutor',
+    // Distinct from the Voice panel's own headline: the bar describes the
+    // lens, the panel describes what you do in it, and repeating the same
+    // sentence twice on one screen reads as a bug.
+    hint: 'Spoken practice, transcribed',
     requires: 'voiceTutor',
   },
   {
@@ -317,29 +321,20 @@ export function TopicPage({
         )}
       </header>
 
-      {/* Learning modes. */}
-      <nav
-        className="flex items-center gap-1 overflow-x-auto border-b border-zinc-800/80 px-3 py-1.5"
-        aria-label={t('topic.learningModes')}
-      >
-        {TABS.filter(
+      {/* Learning modes as a lens bar (see ModeSwitch): the same sources, a
+          different thing to do with them. */}
+      <ModeSwitch
+        modes={TABS.filter(
           (item) => !item.requires || workspace?.capabilities[item.requires],
-        ).map((item) => (
-          <button
-            key={item.id}
-            onClick={() => setTab(item.id)}
-            title={item.hint}
-            aria-pressed={tab === item.id}
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-              tab === item.id
-                ? 'bg-nexus-600/20 text-nexus-100 ring-1 ring-nexus-600/40'
-                : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200'
-            }`}
-          >
-            {t(item.labelKey)}
-          </button>
-        ))}
-      </nav>
+        ).map((item) => ({
+          id: item.id,
+          label: t(item.labelKey),
+          hint: item.hint,
+          ...(item.requires ? { requires: item.requires } : {}),
+        }))}
+        active={tab}
+        onSelect={(mode) => setTab(mode)}
+      />
 
       {tab === 'learn' &&
         (workspace.metadata?.starterPrompts?.length ?? 0) > 0 && (

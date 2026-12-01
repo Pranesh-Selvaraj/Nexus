@@ -32,23 +32,23 @@ test('topic kinds: the picker decides which modes a topic has', async ({
   await page.goto(`/topics/${idOf(language)}`, { waitUntil: 'networkidle' });
   for (const mode of ['Learn', 'Practice', 'Voice', 'Language']) {
     await expect(
-      page.getByRole('button', { name: mode, exact: true }),
+      page.getByRole('radio', { name: mode, exact: true }),
     ).toBeVisible();
   }
 
   // --- a technology topic does not ----------------------------------------
   await page.goto(`/topics/${idOf(technology)}`, { waitUntil: 'networkidle' });
   await expect(
-    page.getByRole('button', { name: 'Learn', exact: true }),
+    page.getByRole('radio', { name: 'Learn', exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Practice', exact: true }),
+    page.getByRole('radio', { name: 'Practice', exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Voice', exact: true }),
+    page.getByRole('radio', { name: 'Voice', exact: true }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole('button', { name: 'Language', exact: true }),
+    page.getByRole('radio', { name: 'Language', exact: true }),
   ).toHaveCount(0);
 
   // The API refuses the feature even when the UI never offers it.
