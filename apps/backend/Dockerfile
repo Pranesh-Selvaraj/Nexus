@@ -29,10 +29,34 @@ COPY packages packages
 # Compile backend to dist (test files excluded via tsconfig.build.json)
 RUN pnpm --filter @nexus/backend build
 
+# @nexus/contracts is consumed from source (`main: ./src/index.ts`): tsx and
+# vite handle that in development, but the runtime image only has `node`, whose
+# type stripping resolves `.js` specifiers literally — and the package's own
+# imports are written as `.js`. Emitting JavaScript next to the sources in the
+# build stage gives the runtime those files without changing how the repo is
+# developed or tested (#166).
+RUN pnpm --filter @nexus/contracts exec tsc --noEmit false \
+    --outDir /tmp/contracts-js --declaration false \
+  && cp -r /tmp/contracts-js/. packages/contracts/src/
+
 # NOTE: no pnpm prune/deploy here - pnpm 11's prod-pruning removes the
 # workspace top-level symlinks (node_modules/@nexus/shared-types), which
-# breaks resolution at runtime. The runtime stage ships the full store
-# instead; image size is a fair trade for correctness in a self-hosted app.
+# breaks resolution at runtime. The prod-only tree is installed separately in
+# the runtime stage from the same lockfile and the same workspace layout, so
+# the symlinks stay valid and nothing dev-only travels into production.
+
+# --- Prod dependencies: the runtime store ---------------------------------
+# Installed from the lockfile alone, with `--prod`, in the same workspace
+# layout as the build stage. Running `pnpm install --prod` inside the runtime
+# stage (rather than copying the build stage's store) is what keeps esbuild,
+# cross-spawn and the test tooling out of a production image (#166).
+FROM base AS prod-deps
+WORKDIR /app
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+COPY apps/backend/package.json apps/backend/package.json
+COPY apps/frontend/package.json apps/frontend/package.json
+COPY packages/contracts/package.json packages/contracts/package.json
+RUN pnpm install --prod --frozen-lockfile
 
 # --- Runtime stage ---------------------------------------------------------
 FROM base AS runtime
@@ -41,7 +65,7 @@ WORKDIR /app/apps/backend
 
 COPY --from=build /app/apps /app/apps
 COPY --from=build /app/packages /app/packages
-COPY --from=build /app/node_modules /app/node_modules
+COPY --from=prod-deps /app/node_modules /app/node_modules
 
 # pnpm (isolated linker) puts each workspace package's dependency symlinks in
 # the package-local node_modules dir; the shared .pnpm store lives at the
@@ -54,7 +78,12 @@ COPY --from=build /app/node_modules /app/node_modules
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
     tesseract-ocr poppler-utils postgresql-client \
-  && rm -rf /var/lib/apt/lists/*
+  && rm -rf /var/lib/apt/lists/* \
+  # npm ships its own dependency tree inside the base image and none of it is
+  # used at runtime; the container only runs `node`. Removing it removes a
+  # dozen advisories that could never be fixed by a merge (#166).
+  && rm -rf /usr/local/lib/node_modules/npm \
+    /usr/local/bin/npm /usr/local/bin/npx
 
 # Uploads dir must be writable by the node user (uid 1000). When an empty
 # named volume is mounted here, Docker seeds it with these permissions.

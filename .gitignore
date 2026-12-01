@@ -33,3 +33,7 @@ CLAUDE.md
 
 # Locale packs are operator data, never product code (ADR 0010).
 /locales/
+
+# JavaScript emitted next to the contracts sources for the runtime image (see
+# apps/backend/Dockerfile); the repository itself consumes the TypeScript.
+packages/contracts/src/**/*.js
