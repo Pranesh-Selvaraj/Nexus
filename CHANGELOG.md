@@ -4,6 +4,26 @@ All notable changes to Nexus are documented here. The format is based on [Keep a
 
 Releases are listed newest first. Every release uses the same layout: a `## [X.Y.Z] - YYYY-MM-DD` heading, an emoji on each section, and one emoji-prefixed, single-line entry per change. The release workflow extracts the section matching the pushed tag and publishes it verbatim as the GitHub Release body. Nexus is pre-1.0: the line continues in small, contained steps (`0.3.1 → 0.4.0 → … → 0.4.5`), and a feature-heavy release gets a patch bump rather than a new major.
 
+## [0.4.21] - 2026-12-01
+
+A patch release for a defect that should never have shipped: the published backend image could not start.
+
+The container died in the module resolver before it reached its own boot sequence. `@nexus/contracts` is consumed from source — the package's `main` points at `src/index.ts`, and its internal imports are written with `.js` specifiers because that is what a bundler-aware TypeScript setup emits. tsx and vite map those specifiers in development, and Node 22's native type stripping happily executes the `.ts` entry file, but it resolves `./contracts/api-v1.js` literally. No `.js` files existed in that package, because it had no build step: the repository only ever type-checks it. So `node dist/apps/backend/src/index.js` failed immediately with `ERR_MODULE_NOT_FOUND` in the published image, and had done so for at least one release — nothing in CI ran the image, so nothing caught it. The build stage now compiles the contracts package's JavaScript next to its sources before the workspace is copied into the runtime stage; development and tests keep consuming the TypeScript, so no local workflow changes.
+
+The same investigation found the image shipping its development dependencies. The runtime stage copied the build stage's entire pnpm store — the full dependency graph, including `@esbuild/linux-x64`, `cross-spawn` and the test tooling — which is why the image scan reported 12 fixable HIGH/CRITICAL findings in the language layer, the one layer the gate fails on precisely because a merge can fix it. A separate stage now installs a production-only tree from the same lockfile in the same workspace layout, so the symlinks the runtime depends on stay valid while nothing dev-only travels with it. npm is also removed from the runtime image: the container runs `node`, never npm, and npm's own dependency tree inside the base image accounted for eight of those findings, including advisories that no Nexus release could ever resolve.
+
+Verification was done against the built image rather than at the level of the Dockerfile: the entrypoint now reaches `[boot] waiting for database` instead of dying in the resolver, the store contains no `esbuild`, `cross-spawn`, `vitest` or `playwright`, no global npm remains, and `express`, `bullmq`, `pg` and `openai` all resolve. The same failure was reproduced on the previously published `0.4.19` image before the fix, so the defect and its remedy are both demonstrated, not assumed.
+
+### 🐛 Fixed
+
+- 🚑 **The published backend image starts.** `@nexus/contracts` is consumed from source with `.js` specifiers in its internal imports; Node resolves those literally, and the package was never compiled, so the container failed with `ERR_MODULE_NOT_FOUND` before booting. The build stage now emits the package's JavaScript next to its sources for the runtime image, leaving the repository's use of the TypeScript untouched (#167).
+- 🧹 **The image no longer ships development dependencies.** The runtime stage copied the build stage's whole pnpm store, which put `@esbuild/linux-x64`, `cross-spawn` and the test tooling inside a production container and produced 12 fixable HIGH/CRITICAL findings in the image scan's language layer. A production-only install now provides the runtime store in the same workspace layout, so the workspace symlinks stay valid (#166).
+- 📦 **npm is removed from the runtime image.** The container only runs `node`; npm's bundled dependency tree accounted for eight of those findings, none of which a Nexus release could fix.
+
+### 🧪 Changed
+
+- 🔍 **The image is verified by running it**, not by reading the Dockerfile: the fix was checked by building the image, starting the entrypoint, and inspecting the dependency store and the global npm installation inside the container.
+
 ## [0.4.20] - 2026-12-01
 
 A product-correction release in two parts: one feature removed because it was not earning its keep, and one control added because the product was answering a narrower question than people were asking.
