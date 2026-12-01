@@ -4,13 +4,19 @@ All notable changes to Nexus are documented here. The format is based on [Keep a
 
 Releases are listed newest first. Every release uses the same layout: a `## [X.Y.Z] - YYYY-MM-DD` heading, an emoji on each section, and one emoji-prefixed, single-line entry per change. The release workflow extracts the section matching the pushed tag and publishes it verbatim as the GitHub Release body. Nexus is pre-1.0: the line continues in small, contained steps (`0.3.1 → 0.4.0 → … → 0.4.5`), and a feature-heavy release gets a patch bump rather than a new major.
 
-## [Unreleased]
+## [0.4.20] - 2026-12-01
 
 A product-correction release in two parts: one feature removed because it was not earning its keep, and one control added because the product was answering a narrower question than people were asking.
 
 The removal is the sidebar's personal folders. They worked — two tables, a router, a tree builder, collapsible groups, a per-topic move menu, a per-device memory of which groups were folded — and they were the wrong shape for the problem. Organising five topics into folders takes longer than reading five topic names, so the folders stayed empty while the rail kept an "unfiled" catch-all under an empty "Learning" group, and a topic with cards due could sit below a folder that had nothing in it. Folders also introduced a second order (manual, per user) beside the one the product already knows (what needs attention), and the two disagreed. The tables, router, tree builder, tests, spec and interface are gone, migration `0027` drops `folders` and `folder_assignments`, and the rail is a flat list of topics with their source counts and a `+` that goes to the gallery where topics are created. Filing decisions are not migrated because they were personal organisation only, and nothing referenced them.
 
 The addition is a plain chat. Every conversation used to retrieve from the topic's documents, and every prompt told the model to answer only from them and cite them — correct for a topic, wrong for the ordinary question a learner asks mid-session ("what is a monad?", "remind me what a p-value is") when the material has nothing on it. **Sources on** keeps the grounded behaviour; switching to **Plain chat** sends `grounded: false`, and the server skips retrieval entirely (no embedding request, no search), emits no source event, stores no sources with the answer, and swaps the system prompt for one without the citation rules that would otherwise make the model cite a list it was never given. The choice is stored on the conversation, so reopening a plain chat stays plain, and the rail marks it `plain` before you open it. Recent conversations now also appear in the rail under your topics, so a chat is reachable without remembering which topic it belonged to.
+
+### 🔒 Security
+
+- 🔎 **The image scan fails only on what a merge can fix.** The weekly Trivy job failed on every fixable HIGH/CRITICAL finding, including OS-layer advisories inside the base image — findings no pull request can resolve, because the remedy is a newer base digest that arrived only when someone remembered to bump it. A permanently red check that nobody can turn green is a check people learn to ignore, so the gate is now split by what a merge can act on: language-layer findings in the image we build fail the job, OS-layer findings are reported to Code Scanning without failing, and the runbook states the triage rule instead of leaving it to interpretation (#149).
+- 📌 **Base image digests stay current on their own.** Both images were pinned by digest, which made a scan reproduce and a base bump a one-line reviewable diff — but the pins only moved by hand. `scripts/base-digests.mjs` reads the `FROM` lines, asks the registry for the current digest of each tag and rewrites the pins (unit-tested, with a `--check` mode); a weekly workflow opens a pull request when a digest moved, and a new **Base image digests** CI job fails when the pins drift, so a stale pin is caught in review rather than by a scanner months later.
+- 🪲 **cross-spawn pinned past GHSA-ghv9-86vm-4v8m.** A new advisory (command injection on Windows when spawning batch files) affected `cross-spawn@7.0.6`, pulled in by eslint and its plugins; the Dependency audit job failed on it for every pull request. The workspace override pins `>=7.1.0 <8` — the fix is a patch release, and moving a dev tool to a new major to satisfy an advisory buys risk the advisory does not justify (#163).
 
 ### ➕ Added
 
@@ -20,6 +26,10 @@ The addition is a plain chat. Every conversation used to retrieve from the topic
 ### ➖ Removed
 
 - 🗂️ **Personal sidebar folders (#157, reversing #137).** The `folders` router, the `folder_assignments` table, the tree builder and its tests, the per-topic `⋯` move menu, the collapsible groups and the remembered fold state are removed. Migration `0027` drops both tables; topics are untouched by the change, and the rail renders one flat list ordered by the API. See [ADR 0013](docs/decisions/0013-chat-grounding-and-flat-rail.md) for why the feature did not earn its complexity.
+
+### 🐛 Fixed
+
+- 🔑 **An API key with no value can be set from the UI.** The secret field rendered its action button only when a value already existed (`displayValue || decryptionFailed`), so an unset provider key showed "unset" and offered no control at all — the one thing the settings page exists for could only be done by editing the environment. The button is always rendered now, labelled **Set**, **Change** or **Re-enter** from the field's state and disabled while the section is read-only, and an e2e spec sets a key, saves, and checks that the stored value is masked and the button becomes Change (#155).
 
 ### 🔧 Changed
 
