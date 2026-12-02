@@ -189,6 +189,47 @@ on a phone. A single global typography choice forces one of them to be wrong.
 theme). Malformed or partial values fall back to defaults per field, so a
 hand-edited entry cannot break the layout.
 
+### 11. A turn keeps every answer it produced
+
+Regenerating no longer deletes the previous answer. Each assistant row carries an
+`answer_history` (versions plus the active index); the row's own
+`content`/`sources`/`usage` stay a denormalised copy of the active version, so
+history, export and retrieval need no change. The footer shows `‹ 2/3 ›` and
+`chat.selectAnswer` switches version.
+
+**Why:** regenerating is usually "show me a different explanation", not "forget
+the first one"; keeping both makes comparison possible and makes a bad
+regeneration recoverable.
+
+**Consequences:** one migration adds a nullable JSONB column, capped at five
+versions per turn (older ones are dropped). A row written before the feature
+seeds its first version on the next regeneration. The cap is a storage decision,
+not a product one; it can be raised without a schema change.
+
+### 12. A 👎 carries an optional reason
+
+Feedback accepts a one-line comment (280 characters), stored on the message and
+shown under the answer. Choosing 👍 clears it.
+
+**Why:** a bare thumb tells you a change was worse, not what was wrong with it.
+
+**Consequences:** the comment is per message and per user only in the sense that
+the row is shared by the conversation's readers; it is not a private note.
+
+### 13. Archive is the reversible alternative to delete
+
+`conversations.archived_at` hides a conversation from the history list and from
+the cross-topic recent list while keeping its rows. The chat header archives the
+open conversation; an always-open **Archived (n)** section in the history panel
+restores one.
+
+**Why:** a long study thread is expensive to rebuild, and deleting is the only
+destructive action the chat surface offered.
+
+**Consequences:** archived conversations still count against storage and remain
+reachable by id (a link keeps working). Deleting remains available for the cases
+where removal is the point.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
@@ -208,6 +249,11 @@ hand-edited entry cannot break the layout.
   half (keep both, compare side by side) with no schema change.
 - **Blocking the composer during streaming.** Rejected: it turns a moment of
   thinking into a wait.
+- **A branch tree on messages.** Rejected again for answer versions: the useful
+  part is comparing answers to the _same_ question, which a version list covers
+  with one nullable column instead of a parent pointer and a current-leaf model.
+- **Soft-delete with a trash bin.** Rejected in favour of archive: trash implies
+  a retention clock, and the point here is keeping a thread you still want.
 - **A prompt-level "only use these sources" instruction instead of a filter.**
   Rejected: the model can ignore it, and the other documents would still be sent
   as context.

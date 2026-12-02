@@ -12,6 +12,8 @@ The interface now treats a provider as a set of capabilities instead of one form
 
 Answers became checkable rather than merely readable. Citation numbers are assigned per document and stay stable for the whole conversation, so "source 3" three answers later is the same document; `[n]` is a button that opens the evidence beside the transcript — one card per document with its number, a relevance band instead of a percentage, whether the answer actually cited it, and every passage with page and heading. "Ask about this passage" turns evidence into the next question. A question can also be scoped: typing `@` in the composer picks sources, and the scope is enforced in retrieval (both the vector and keyword arms) rather than requested in the prompt, so an unnamed document can never become a citation.
 
+A turn now keeps every answer it produced. Regenerating used to delete the answer it replaced, so the thing a learner wants to compare against was gone; each turn keeps up to five answers with one active, the footer shows `‹ 2/3 ›`, and switching restores either without re-asking the model. The row's own content stays a copy of the active version, so history, export and retrieval needed no change. A 👎 gained a one-line reason, stored with the vote and shown under the answer, because a bare thumb says a change was worse without saying what was wrong. Conversations can be archived instead of deleted — hidden from the history and recent lists, restorable from an Archived section — since a long study thread is expensive to rebuild.
+
 The chat surface was finished where it leaked: `/` opens six learning moves as editable prompts, `⌘K` finds pages, topics, recent conversations and actions, an unsent draft and reading position survive switching conversations, a question typed mid-answer is queued instead of dropped, and editing a question forks the conversation so the answer you were comparing against is kept. Reading comfort — text size, reading width, message spacing — became a per-device setting.
 
 ### ✨ Added
@@ -23,6 +25,9 @@ The chat surface was finished where it leaked: `/` opens six learning moves as e
 - ⌨️ **`/` learning moves and a `⌘K` palette.** Six moves insert editable prompts (never send them), and one keystroke finds pages, topics, recent conversations and two actions; both are keyboard-first and leave focus in the composer (#173).
 - ✏️ **Editing a question forks the conversation.** Saving copies every earlier turn into a new conversation titled `… (edited)` and asks the edited question there, so the original answer is preserved for comparison; no schema change (#178).
 - 🗂️ **Questions typed while an answer streams are queued.** Up to three wait in a removable chip row and the first sends when the stream ends — including after a failure — through the same path a typed message uses (#178).
+- 🔁 **Every answer is kept per turn.** Regenerating appends a version instead of deleting the previous answer; the footer switches between them (`‹ 2/3 ›`) and `chat.selectAnswer` makes the chosen one current, with the row's content kept as its denormalised copy so existing queries are unchanged (#178).
+- 🗒️ **A 👎 can carry a reason.** The vote stores an optional one-line comment and shows it under the answer, so a retrieval change can be judged on more than a count (#178).
+- 🗄️ **Archive instead of delete.** A conversation can be archived from the chat header: it leaves the history and recent lists and is restorable from an always-visible Archived section (#178).
 - 📖 **Reading comfort is per device.** Text size, reading width and message spacing are separate settings applied before first paint, so a phone and a wide monitor can each be comfortable (#178).
 
 ### 🔧 Changed
