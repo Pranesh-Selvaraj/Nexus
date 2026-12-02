@@ -248,6 +248,24 @@ leaving the composer to do it loses the thread.
 becomes citable when ready. The panel is honest about that ("usable once
 indexing finishes") instead of implying the next answer will use it.
 
+### 15. Saved prompts are personal, and variables are derived
+
+A prompt library lives in a `prompts` table owned by the user (not the topic): how
+you ask is personal and should follow you between topics. A prompt appears in the
+composer as a `/` command whose name is a slug of its label. `{{variable}}`
+placeholders are parsed from the body on read, never stored, and the composer asks
+for their values before inserting; a blank value leaves the placeholder visible
+rather than silently emptying the instruction.
+
+**Why:** the instructions a learner repeats are the expensive part of asking, and
+storing variable metadata separately would let it drift from the text the moment
+someone edits a prompt.
+
+**Consequences:** two prompts cannot share a name for one user (a unique index,
+surfaced as a clear conflict). Variables are limited to short identifiers so a
+`{{...}}` inside prose or code is left alone. The composer form is a small panel,
+not a modal, so focus stays near the text being written.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
@@ -275,6 +293,11 @@ indexing finishes") instead of implying the next answer will use it.
 - **Auto-scoping a newly attached source.** Rejected: the document is still
   indexing, so the first question would be answered from nothing and look like a
   retrieval failure rather than a timing one.
+- **Workspace-shared prompt libraries.** Rejected for now: a shared library needs
+  roles, attribution and an edit story, and the personal library is the useful
+  half. Filed as a follow-up rather than half-built.
+- **Storing variables next to the body.** Rejected: two sources of truth for one
+  fact, and the first edit desynchronises them.
 - **A prompt-level "only use these sources" instruction instead of a filter.**
   Rejected: the model can ignore it, and the other documents would still be sent
   as context.
