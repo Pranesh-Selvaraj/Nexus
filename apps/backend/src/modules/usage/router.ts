@@ -1,13 +1,22 @@
 import { and, eq, gte, lt, sql } from 'drizzle-orm';
-import { usageRangeInputSchema, type UsageSummary } from '@nexus/contracts';
+import {
+  usageRangeInputSchema,
+  type UsageByUser,
+  type UsageSummary,
+} from '@nexus/contracts';
 
 import { db } from '../../platform/db/index.js';
 import {
   conversations,
   messages,
+  users,
   workspaces,
 } from '../../platform/db/schema/index.js';
-import { protectedProcedure, t } from '../../platform/auth/context.js';
+import {
+  ownerProcedure,
+  protectedProcedure,
+  t,
+} from '../../platform/auth/context.js';
 import { workspaceAccessPredicate } from '../workspaces/access.service.js';
 import { getSettingNumber } from '../settings/settings.service.js';
 
@@ -50,6 +59,89 @@ async function safeZone(candidate: string | undefined): Promise<string> {
 }
 
 export const usageRouter = t.router({
+  /**
+   * Usage per account (owner only).
+   *
+   * Attribution comes from `messages.user_id`, which is written with each turn.
+   * Rows written before that column existed have no owner and are returned as a
+   * null row labelled "unattributed" — an honest gap rather than a guess.
+   */
+  byUser: ownerProcedure
+    .input(usageRangeInputSchema)
+    .query(async ({ input }): Promise<UsageByUser[]> => {
+      const timeZone = await safeZone(input.timeZone);
+      const tz = sql.raw(`'${timeZone}'`);
+      const start = DATE_RE.test(input.from) ? input.from : '1970-01-01';
+      const end = DATE_RE.test(input.to) ? input.to : start;
+      const endDate = new Date(`${end}T00:00:00Z`);
+      endDate.setUTCDate(endDate.getUTCDate() + 1);
+      const endExclusive = endDate.toISOString().slice(0, 10);
+
+      const promptTokens = sql<number>`COALESCE(SUM((${messages.usage} ->> 'promptTokens')::bigint), 0)::bigint`;
+      const completionTokens = sql<number>`COALESCE(SUM((${messages.usage} ->> 'completionTokens')::bigint), 0)::bigint`;
+      const totalTokens = sql<number>`COALESCE(SUM((${messages.usage} ->> 'totalTokens')::bigint), 0)::bigint`;
+
+      const rows = await db
+        .select({
+          userId: messages.userId,
+          email: users.email,
+          name: users.name,
+          answers: sql<number>`COUNT(*)::int`,
+          promptTokens,
+          completionTokens,
+          totalTokens,
+          topics: sql<number>`COUNT(DISTINCT ${conversations.workspaceId})::int`,
+          lastActiveAt: sql<string | null>`MAX(${messages.createdAt})`,
+        })
+        .from(messages)
+        .innerJoin(conversations, eq(conversations.id, messages.conversationId))
+        .innerJoin(workspaces, eq(workspaces.id, conversations.workspaceId))
+        .leftJoin(users, eq(users.id, messages.userId))
+        .where(
+          and(
+            eq(messages.role, 'assistant'),
+            sql`${messages.usage} IS NOT NULL`,
+            gte(
+              sql`(${messages.createdAt} AT TIME ZONE ${tz})::date`,
+              sql`${start}::date`,
+            ),
+            lt(
+              sql`(${messages.createdAt} AT TIME ZONE ${tz})::date`,
+              sql`${endExclusive}::date`,
+            ),
+          ),
+        )
+        .groupBy(messages.userId, users.email, users.name)
+        .orderBy(
+          sql`SUM((${messages.usage} ->> 'totalTokens')::bigint) DESC NULLS LAST`,
+        );
+
+      const [promptPrice, completionPrice] = await Promise.all([
+        getSettingNumber('usage.pricePromptPer1k'),
+        getSettingNumber('usage.priceCompletionPer1k'),
+      ]);
+
+      return rows.map((row) => ({
+        userId: row.userId,
+        email: row.email,
+        name: row.name,
+        answers: Number(row.answers),
+        promptTokens: Number(row.promptTokens),
+        completionTokens: Number(row.completionTokens),
+        totalTokens: Number(row.totalTokens),
+        costUsd: estimateCostUsd(
+          Number(row.promptTokens),
+          Number(row.completionTokens),
+          promptPrice,
+          completionPrice,
+        ),
+        topics: Number(row.topics),
+        lastActiveAt: row.lastActiveAt
+          ? new Date(row.lastActiveAt).toISOString()
+          : null,
+      }));
+    }),
+
   summary: protectedProcedure
     .input(usageRangeInputSchema)
     .query(async ({ ctx, input }): Promise<UsageSummary> => {

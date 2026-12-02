@@ -27,6 +27,11 @@ export function UsageCard() {
   const from = toIsoDate(new Date(now.getFullYear(), now.getMonth(), 1));
   const to = toIsoDate(new Date(now.getFullYear(), now.getMonth() + 1, 0));
   const usage = trpc.usage.summary.useQuery({ from, to, timeZone });
+  const permissions = trpc.settings.permissions.useQuery(undefined);
+  const byUser = trpc.usage.byUser.useQuery(
+    { from, to, timeZone },
+    { enabled: permissions.data?.canEditInstance === true },
+  );
 
   const data = usage.data;
   const number = new Intl.NumberFormat(locale);
@@ -37,6 +42,63 @@ export function UsageCard() {
       <p className="text-[11px] leading-relaxed text-zinc-500">
         {t('settings.usage.scope', { from, to })}
       </p>
+
+      {permissions.data?.canEditInstance && (
+        <div>
+          <p className="text-[11px] font-medium text-zinc-300">By account</p>
+          <p className="mt-0.5 text-[11px] leading-relaxed text-zinc-500">
+            Answers are attributed to the account that asked. Turns stored
+            before attribution existed appear as “unattributed” rather than
+            being guessed at.
+          </p>
+          <table className="mt-2 w-full text-[11px]">
+            <thead>
+              <tr className="text-start text-[10px] uppercase tracking-wider text-zinc-500">
+                <th className="py-1 text-start font-medium">Account</th>
+                <th className="py-1 text-end font-medium">Answers</th>
+                <th className="py-1 text-end font-medium">Tokens</th>
+                <th className="py-1 text-end font-medium">Cost</th>
+                <th className="py-1 text-end font-medium">Topics</th>
+                <th className="py-1 text-end font-medium">Last active</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {(byUser.data ?? []).map((row) => (
+                <tr key={row.userId ?? 'unattributed'}>
+                  <td className="max-w-[14rem] truncate py-1.5 text-zinc-300">
+                    {row.email ?? 'unattributed'}
+                    {row.name ? ` · ${row.name}` : ''}
+                  </td>
+                  <td className="py-1.5 text-end tabular-nums text-zinc-400">
+                    {number.format(row.answers)}
+                  </td>
+                  <td className="py-1.5 text-end tabular-nums text-zinc-400">
+                    {number.format(row.totalTokens)}
+                  </td>
+                  <td className="py-1.5 text-end tabular-nums text-zinc-400">
+                    {row.costUsd == null ? '—' : `$${row.costUsd.toFixed(2)}`}
+                  </td>
+                  <td className="py-1.5 text-end tabular-nums text-zinc-400">
+                    {number.format(row.topics)}
+                  </td>
+                  <td className="py-1.5 text-end text-zinc-500">
+                    {row.lastActiveAt
+                      ? new Date(row.lastActiveAt).toLocaleDateString()
+                      : '—'}
+                  </td>
+                </tr>
+              ))}
+              {(byUser.data ?? []).length === 0 && (
+                <tr>
+                  <td colSpan={6} className="py-3 text-zinc-500">
+                    No answers with reported tokens in this period.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {usage.isLoading && (
         <p className="text-[11px] text-zinc-600">{t('common.loading')}</p>

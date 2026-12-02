@@ -873,6 +873,7 @@ export const chatRouter = t.router({
                 .values({
                   conversationId: conversation,
                   role: 'user',
+                  userId: ctx.user.id,
                   content: input.message,
                   attachments:
                     attachedImageIds.length > 0
@@ -1089,6 +1090,7 @@ export const chatRouter = t.router({
             const messageId = conversation
               ? await persistAssistantMessage(
                   conversation,
+                  ctx.user.id,
                   answer,
                   numberedSources,
                   usage,
@@ -1116,6 +1118,7 @@ export const chatRouter = t.router({
             if (conversation) {
               await persistAssistantMessage(
                 conversation,
+                ctx.user.id,
                 message,
                 [],
                 null,
@@ -1229,6 +1232,7 @@ async function conversationSources(
 
 async function persistAssistantMessage(
   conversationId: string,
+  userId: string,
   content: string,
   sources: Source[],
   usage: {
@@ -1294,6 +1298,7 @@ async function persistAssistantMessage(
       conversationId,
       role: 'assistant',
       kind,
+      userId,
       content,
       sources: sources.length > 0 ? sources : null,
       usage,

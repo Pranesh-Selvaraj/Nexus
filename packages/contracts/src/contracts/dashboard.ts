@@ -79,3 +79,23 @@ export const usageSummarySchema = z.object({
   ),
 });
 export type UsageSummary = z.infer<typeof usageSummarySchema>;
+
+/**
+ * Usage attributed to one account. Rows written before attribution existed are
+ * grouped under a null `userId` and labelled "unattributed" rather than guessed
+ * at, because a wrong attribution is worse than an honest gap.
+ */
+export const usageByUserSchema = z.object({
+  userId: z.string().uuid().nullable(),
+  email: z.string().nullable(),
+  name: z.string().nullable(),
+  answers: z.number().int().nonnegative(),
+  promptTokens: z.number().int().nonnegative(),
+  completionTokens: z.number().int().nonnegative(),
+  totalTokens: z.number().int().nonnegative(),
+  costUsd: z.number().nullable(),
+  /** Topics this account asked in, within the range. */
+  topics: z.number().int().nonnegative(),
+  lastActiveAt: z.string().nullable(),
+});
+export type UsageByUser = z.infer<typeof usageByUserSchema>;

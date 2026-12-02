@@ -12,6 +12,7 @@ import type { RetrievalDebug, Source } from '@nexus/contracts';
 import type { AnswerHistory } from '../../../modules/chat/answer-history.js';
 import { messageKindEnum, messageRoleEnum } from './enums.js';
 import { workspaces } from './workspaces.js';
+import { users } from './auth.js';
 
 export const conversations = pgTable(
   'conversations',
@@ -87,6 +88,14 @@ export const messages = pgTable(
      * version, so history, export and retrieval keep working unchanged.
      */
     answerHistory: jsonb('answer_history').$type<AnswerHistory | null>(),
+    /**
+     * Who asked. Null for rows written before attribution existed, and for
+     * turns in a temporary chat (which stores nothing). Usage analytics group by
+     * this, so "unattributed" is a visible bucket rather than a silent guess.
+     */
+    userId: uuid('user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
     /** Retrieval debug payload for the inspector (candidates, scores, query). */
     retrievalDebug: jsonb('retrieval_debug').$type<RetrievalDebug | null>(),
     createdAt: timestamp('created_at', { withTimezone: true })
