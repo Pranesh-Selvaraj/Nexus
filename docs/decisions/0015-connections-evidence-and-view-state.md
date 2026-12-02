@@ -342,6 +342,25 @@ operator can disable the mode with `0`. `partsWithinCutoff` was considered and
 dropped: sending the first N characters of a long document would answer from a
 truncated source without saying so.
 
+### 20. The source viewer shows text first and the original second
+
+"Open source" in the evidence drawer opens a panel with the document's text
+grouped by page — the same text the answer was given — scrolled to the cited page,
+plus **Open original**, which serves the stored file from
+`GET /api/documents/:id/file` behind the same workspace predicate as every other
+document read.
+
+**Why:** the evidence drawer proves which passages were used; the reader still
+needs to check them in context. Text-first works for every ingested format (and is
+searchable/selectable), while the original matters for PDFs and images.
+
+**Consequences:** inline serving is limited to PDFs, images and textual formats;
+HTML is served as `text/plain` because a stored page that runs script on this
+origin is stored XSS, and office/archive/audio files download instead. The
+response is capped at 400 000 characters and says when it is truncated. Page
+anchors exist only where the chunks carry a page, so a page-less format opens at
+the top.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
@@ -390,6 +409,11 @@ truncated source without saying so.
 - **Truncating a too-large document to the cutoff.** Rejected: a partial document
   answers confidently from text the learner did not choose, which is worse than
   falling back to retrieval.
+- **Serving every original inline.** Rejected: HTML on the app's own origin is
+  stored XSS, and a DOCX/EPUB/zip has nothing to render.
+- **An embedded PDF viewer component.** Rejected for now: the browser's own
+  viewer behind an authenticated route is smaller, works on mobile and cannot
+  drift from the file the answer used.
 - **A prompt-level "only use these sources" instruction instead of a filter.**
   Rejected: the model can ignore it, and the other documents would still be sent
   as context.
