@@ -65,6 +65,40 @@ export const messageSearchHitSchema = z.object({
 });
 export type MessageSearchHit = z.infer<typeof messageSearchHitSchema>;
 
+export const MAX_TAGS_PER_CONVERSATION = 8;
+export const MAX_TAG_LENGTH = 24;
+
+/**
+ * Normalise a tag list for storage: trim, drop empties, collapse case-insensitive
+ * duplicates (keeping the first spelling), cap the count and each length. Pure,
+ * because the same rules must apply in the composer and on the server.
+ */
+export function normalizeTags(input: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const tags: string[] = [];
+  for (const raw of input) {
+    const tag = raw.trim().replace(/\s+/g, ' ').slice(0, MAX_TAG_LENGTH);
+    if (tag === '') continue;
+    const key = tag.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    tags.push(tag);
+    if (tags.length >= MAX_TAGS_PER_CONVERSATION) break;
+  }
+  return tags;
+}
+
+export const tagsInputSchema = z.object({
+  conversationId: z.string().uuid(),
+  tags: z.array(z.string().max(60)).max(50),
+});
+
+export const tagCountSchema = z.object({
+  tag: z.string(),
+  conversations: z.number().int().positive(),
+});
+export type TagCount = z.infer<typeof tagCountSchema>;
+
 export const conversationIdSchema = z.object({
   conversationId: z.string().uuid(),
 });
@@ -81,6 +115,8 @@ export const conversationDTOSchema = z.object({
   grounded: z.boolean(),
   /** Archived conversations stay in the database but out of the history list. */
   archived: z.boolean().optional(),
+  /** Free-form tags for cross-topic recall. */
+  tags: z.array(z.string()).optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

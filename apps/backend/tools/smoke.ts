@@ -2965,6 +2965,55 @@ try {
     });
   }
 
+  // --- conversation tags ----------------------------------------------
+  {
+    const tagTopic = await fetchJson('/trpc/workspace.create', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Tagged conversations' }),
+    });
+    const tagTopicId = tagTopic.body?.result?.data?.id;
+    const seeded = await seedConversation(tagTopicId);
+    const tagged = await fetchJson('/trpc/chat.setTags', {
+      method: 'POST',
+      body: JSON.stringify({
+        conversationId: seeded,
+        // Duplicates (case-insensitive) and blanks are normalised away.
+        tags: ['exams', 'Exams', '  ', 'chapter 4'],
+      }),
+    });
+    print(
+      'chat.setTags normalises and stores tags',
+      JSON.stringify(tagged.body?.result?.data?.tags) ===
+        JSON.stringify(['exams', 'chapter 4']),
+      tagged.body?.result?.data,
+    );
+
+    const taggedList = await fetchJson(
+      `/trpc/chat.listByWorkspace?input=${encodeURIComponent(JSON.stringify({ workspaceId: tagTopicId }))}`,
+      { method: 'GET' },
+    );
+    print(
+      'chat.listByWorkspace returns each conversation’s tags',
+      JSON.stringify(taggedList.body?.result?.data?.[0]?.tags) ===
+        JSON.stringify(['exams', 'chapter 4']),
+    );
+
+    const tagCounts = await fetchJson('/trpc/chat.tags', { method: 'GET' });
+    print(
+      'chat.tags lists the tags with their conversation counts',
+      (tagCounts.body?.result?.data ?? []).some(
+        (row: { tag: string; conversations: number }) =>
+          row.tag === 'exams' && row.conversations >= 1,
+      ),
+      (tagCounts.body?.result?.data ?? []).slice(0, 3),
+    );
+
+    await fetchJson('/trpc/workspace.delete', {
+      method: 'POST',
+      body: JSON.stringify({ workspaceId: tagTopicId }),
+    });
+  }
+
   // --- shared collections ---------------------------------------------
   {
     // A collection is a workspace; a topic includes its chunks without copying

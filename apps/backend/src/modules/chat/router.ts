@@ -12,12 +12,15 @@ import {
   type PersonaDTO,
   type RetrievalDebug,
   type MessageSearchHit,
+  type TagCount,
   type Source,
 } from '@nexus/contracts';
 import {
   chatFeedbackInputSchema,
   chatStreamInputSchema,
+  normalizeTags,
   selectAnswerInputSchema,
+  tagsInputSchema,
   conversationIdSchema,
   conversationSettingsInputSchema,
   workspaceIdSchema,
@@ -66,6 +69,7 @@ function toConversationDTO(row: {
   model: string | null;
   reasoningEffort: string | null;
   grounded: boolean;
+  tags?: string[] | null;
   archivedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -79,6 +83,7 @@ function toConversationDTO(row: {
     model: row.model ?? null,
     reasoningEffort: row.reasoningEffort ?? null,
     grounded: row.grounded,
+    tags: row.tags ?? [],
     archived: row.archivedAt != null,
     createdAt: new Date(row.createdAt).toISOString(),
     updatedAt: new Date(row.updatedAt).toISOString(),
@@ -239,6 +244,7 @@ export const chatRouter = t.router({
           model: conversations.model,
           reasoningEffort: conversations.reasoningEffort,
           grounded: conversations.grounded,
+          tags: conversations.tags,
           archivedAt: conversations.archivedAt,
           createdAt: conversations.createdAt,
           updatedAt: conversations.updatedAt,
@@ -269,6 +275,7 @@ export const chatRouter = t.router({
         workspaceName: workspaces.name,
         title: conversations.title,
         grounded: conversations.grounded,
+        tags: conversations.tags,
         updatedAt: conversations.updatedAt,
         message_count: sql<number>`(
           SELECT COUNT(*)::int FROM messages m
@@ -291,6 +298,7 @@ export const chatRouter = t.router({
       workspaceName: row.workspaceName,
       title: row.title,
       grounded: row.grounded,
+      tags: row.tags ?? [],
       messageCount: Number(row.message_count),
       updatedAt: row.updatedAt.toISOString(),
     }));
@@ -564,6 +572,46 @@ export const chatRouter = t.router({
         .where(eq(messages.id, row.id));
       return { saved: true };
     }),
+
+  /**
+   * Replace a conversation's tags. Tags are free-form and personal in practice,
+   * so they are normalised (trimmed, deduplicated case-insensitively, capped)
+   * rather than validated against a registry that would need its own lifecycle.
+   */
+  setTags: protectedProcedure
+    .input(tagsInputSchema)
+    .mutation(async ({ ctx, input }): Promise<{ tags: string[] }> => {
+      await assertConversationOwnership(
+        ctx.user.id,
+        input.conversationId,
+        'editor',
+      );
+      const tags = normalizeTags(input.tags);
+      await db
+        .update(conversations)
+        .set({ tags })
+        .where(eq(conversations.id, input.conversationId));
+      return { tags };
+    }),
+
+  /** Every tag the caller can see, with how many conversations carry it. */
+  tags: protectedProcedure.query(async ({ ctx }): Promise<TagCount[]> => {
+    const result = await db.execute<{ tag: string; conversations: number }>(sql`
+      SELECT tag, COUNT(*)::int AS conversations
+      FROM conversations c
+      CROSS JOIN LATERAL jsonb_array_elements_text(c.tags) AS tag
+      JOIN workspaces ON workspaces.id = c.workspace_id
+      WHERE ${workspaceAccessPredicate(ctx.user.id)}
+        AND c.archived_at IS NULL
+      GROUP BY tag
+      ORDER BY conversations DESC, tag ASC
+      LIMIT 100
+    `);
+    return (result.rows ?? []).map((row) => ({
+      tag: row.tag,
+      conversations: Number(row.conversations),
+    }));
+  }),
 
   /**
    * Show a different answer for the same question. Regenerating keeps every

@@ -39,6 +39,15 @@ export const conversations = pgTable(
      */
     grounded: boolean('grounded').notNull().default(true),
     /**
+     * Free-form tags for cross-topic recall ("exam-1", "chapter-4"). A JSONB
+     * array with a GIN index: filtering is by containment, and a tag is removed
+     * by rewriting the rows that carry it, so there is no tag registry to drift.
+     */
+    tags: jsonb('tags')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    /**
      * Archived conversations stay in the database and out of the history list.
      * Archiving is the reversible alternative to deleting a long study thread.
      */
@@ -50,7 +59,10 @@ export const conversations = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [index('conversations_workspace_id_idx').on(table.workspaceId)],
+  (table) => [
+    index('conversations_workspace_id_idx').on(table.workspaceId),
+    index('conversations_tags_idx').using('gin', table.tags),
+  ],
 );
 
 export const messages = pgTable(

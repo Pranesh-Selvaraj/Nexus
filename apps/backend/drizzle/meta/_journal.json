@@ -239,6 +239,13 @@
       "when": 1796217454604,
       "tag": "0033_faithful_roughhouse",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796219234431,
+      "tag": "0034_charming_randall",
+      "breakpoints": true
     }
   ]
 }
