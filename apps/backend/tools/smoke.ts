@@ -3007,8 +3007,9 @@ try {
   cookie = freshCookie;
   print('auth re-login after revoking all sessions', relogin.status === 200);
 
-  // This instance has no SETTINGS_SECRET: storing a provider secret must fail
-  // with an actionable error instead of writing plaintext.
+  // This instance has no SETTINGS_SECRET: storing a provider secret must work
+  // anyway, by generating a key beside the uploads, and must never write
+  // plaintext. The stored value is asserted to be ciphertext, not the key.
   const authSecretSave = await fetchJsonAuth(
     AUTH_BASE,
     '/trpc/settings.update',
@@ -3018,10 +3019,22 @@ try {
       body: JSON.stringify({ key: 'openai.apiKey', value: 'sk-123456' }),
     },
   );
+  const authSecretList = await fetchJsonAuth(AUTH_BASE, '/trpc/settings.list', {
+    method: 'GET',
+    headers: { cookie },
+  });
+  const savedSecret = (authSecretList.body?.result?.data ?? []).find(
+    (setting: { key: string }) => setting.key === 'openai.apiKey',
+  );
   print(
-    'auth settings.update secret without SETTINGS_SECRET rejected',
-    authSecretSave.body?.error?.data?.code === 'BAD_REQUEST' &&
-      String(authSecretSave.body?.error?.message).includes('SETTINGS_SECRET'),
+    'auth settings.update secret works without SETTINGS_SECRET (key generated)',
+    authSecretSave.body?.result?.data?.displayValue === 'sk-…3456' &&
+      savedSecret?.secretConfigured === true &&
+      savedSecret?.decryptionFailed === false,
+    {
+      display: authSecretSave.body?.result?.data?.displayValue,
+      configured: savedSecret?.secretConfigured,
+    },
   );
 
   // authenticated upload works, anonymous upload is rejected

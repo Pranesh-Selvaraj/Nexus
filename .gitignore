@@ -37,3 +37,7 @@ CLAUDE.md
 # JavaScript emitted next to the contracts sources for the runtime image (see
 # apps/backend/Dockerfile); the repository itself consumes the TypeScript.
 packages/contracts/src/**/*.js
+
+# Generated settings-encryption key (see docs/decisions/0016).
+.settings-secret
+settings.key

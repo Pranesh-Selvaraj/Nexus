@@ -7,6 +7,7 @@ import {
   protectedProcedure,
   t,
 } from '../../platform/auth/context.js';
+import { settingsSecretFromFile } from './secret-key.js';
 import {
   assertSecretsAvailable,
   encryptionKeyConfigured,
@@ -113,6 +114,11 @@ export const settingsRouter = t.router({
    */
   permissions: protectedProcedure.query(({ ctx }) => ({
     canEditInstance: isInstanceOwner(ctx.user),
+    /**
+     * True when the encryption key was generated on this instance rather than
+     * supplied through SETTINGS_SECRET, so the panel can say where it lives.
+     */
+    secretsKeyFromFile: settingsSecretFromFile(),
   })),
 
   /**

@@ -750,19 +750,26 @@ function readCachedSetting(key: string): string | null {
   return hit.value;
 }
 
+import { resolveSettingsSecret } from './secret-key.js';
+
 // ---------------------------------------------------------------------------
-// Secret encryption (AES-256-GCM, key from SETTINGS_SECRET env)
+// Secret encryption (AES-256-GCM; key from SETTINGS_SECRET, or generated)
 // ---------------------------------------------------------------------------
 
 export function encryptionKeyConfigured(): boolean {
-  return Boolean(process.env.SETTINGS_SECRET);
+  return resolveSettingsSecret() !== null;
 }
 
+/**
+ * The key itself: `SETTINGS_SECRET` when set, otherwise the generated key next to
+ * the uploads (see secret-key.ts). Throwing is now reserved for the one case the
+ * user cannot fix in the UI — a read-only filesystem with no env value.
+ */
 function encryptionKey(): Buffer {
-  const secret = process.env.SETTINGS_SECRET;
+  const secret = resolveSettingsSecret();
   if (!secret) {
     throw new Error(
-      'SETTINGS_SECRET is not set - add it to .env to manage secret settings (e.g. the OpenAI API key) from the UI',
+      'Secret settings cannot be stored: SETTINGS_SECRET is not set and the key file could not be written. Set SETTINGS_SECRET in .env, or point SETTINGS_SECRET_FILE at a writable path.',
     );
   }
   return createHash('sha256').update(secret).digest();
@@ -1091,11 +1098,11 @@ export async function updateSetting(
   return view;
 }
 
-/** Secret values cannot be stored when SETTINGS_SECRET is missing. */
+/** Secret values cannot be stored when no key can be resolved. */
 export function assertSecretsAvailable(): void {
   if (!encryptionKeyConfigured()) {
     throw new Error(
-      'SETTINGS_SECRET is not set - add it to .env to manage secret settings (e.g. the OpenAI API key) from the UI',
+      'Secret settings cannot be stored: SETTINGS_SECRET is not set and the key file could not be written. Set SETTINGS_SECRET in .env, or point SETTINGS_SECRET_FILE at a writable path.',
     );
   }
 }

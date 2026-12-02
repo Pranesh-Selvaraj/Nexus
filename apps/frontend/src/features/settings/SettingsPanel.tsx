@@ -660,10 +660,23 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                     </SettingsCard>
 
                     <p className="px-1 text-[11px] leading-relaxed text-zinc-600">
-                      API keys are encrypted at rest (AES-256-GCM with{' '}
-                      <code>SETTINGS_SECRET</code>) and never shown in full —
-                      only a masked preview. Keys provided by the environment
-                      carry an “env” badge.
+                      API keys are encrypted at rest (AES-256-GCM) and never
+                      shown in full — only a masked preview. Keys provided by
+                      the environment carry an “env” badge.
+                      {permissions.data?.secretsKeyFromFile ? (
+                        <>
+                          {' '}
+                          This instance generated its own encryption key (
+                          <code>.settings-secret</code> beside the uploads); set{' '}
+                          <code>SETTINGS_SECRET</code> to manage it yourself,
+                          and keep that file with your data.
+                        </>
+                      ) : (
+                        <>
+                          {' '}
+                          The key comes from <code>SETTINGS_SECRET</code>.
+                        </>
+                      )}
                     </p>
                   </>
                 )}
