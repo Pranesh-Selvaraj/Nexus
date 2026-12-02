@@ -504,6 +504,10 @@ The **Models & providers** section opens with a **Connections** panel: the five 
 
 Inheritance is resolved on the server: a role with an empty base URL, key or model reuses the chat connection. A remote endpoint with no usable key fails before any request is sent — Nexus never sends the `.env.example` placeholder as a credential — and a provider that serves embeddings from another origin (see above) is called out with the exact URL to paste.
 
+### Usage by account
+
+**Settings → Usage & cost** shows, for the instance owner, a **By account** table for the selected month: answers, tokens, estimated cost, how many topics the account asked in, and when it was last active. Attribution comes from `messages.user_id`, written with each turn; turns stored before attribution existed appear as **unattributed** rather than being guessed at. The `AUTH_LOGIN_RATE_LIMIT` environment variable (default 10 per 15 minutes) raises the login limiter for a shared address or a test suite that signs in repeatedly.
+
 ### Retrieval evaluation
 
 **Settings → Search & retrieval → Retrieval evaluation** keeps a **golden set** per topic: a question plus the documents a correct answer must cite. **Run evaluation** retrieves for every question through the same pipeline chat uses and reports **Recall@k**, **MRR** and **nDCG@k**, with the previous run's value as a delta ("+8 pts", "no change") and a per-question rank or miss. Runs are stored, so a chunking, ranking or embedding change becomes a comparison rather than an opinion. The set is editor-scoped (a run spends the instance's embedding quota) and capped at 100 questions.

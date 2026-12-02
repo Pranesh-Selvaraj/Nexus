@@ -380,6 +380,25 @@ _documents_, not chunks: the learner's question is "did it find the paper", and
 chunk-level recall is unstable across chunker changes — precisely the changes this
 tool exists to judge. An empty set is refused rather than reported as 0.
 
+### 22. Usage is attributed to the account that asked, or to nobody
+
+Every message row records `user_id` — for the user turn and the answer — and
+`usage.byUser` groups answers by that column. Rows written before the column
+existed have no owner and are returned as a null row labelled "unattributed".
+
+**Why:** "which account spent these tokens" has exactly one honest source: who
+asked. Inferring it from the workspace owner would be wrong the moment a topic
+has more than one member.
+
+**Consequences:** one migration adds a nullable, `set null` foreign key. The
+unattributed bucket is visible, not hidden, and disappears as history ages out.
+`usage.byUser` is owner-only (it names accounts); the totals and the per-topic
+breakdown stay available to any member of the topic. While verifying, two related
+gaps were fixed: the login limiter is now configurable
+(`AUTH_LOGIN_RATE_LIMIT`) so a suite or a shared NAT address is not locked out,
+and `apps/backend/tools/` is now typechecked — an undefined variable had reached
+the smoke script precisely because it was excluded.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
@@ -439,6 +458,10 @@ tool exists to judge. An empty set is refused rather than reported as 0.
 - **An LLM-judge faithfulness score in the same run.** Rejected for now: it needs
   a judge model and a rubric, and a number whose reliability is unproven is worse
   than a number that measures one thing well.
+- **Attributing usage to the workspace owner.** Rejected: wrong as soon as a topic
+  has more than one member, and silently so.
+- **Hiding unattributed history.** Rejected: a visible gap is a fact; a guess is
+  a lie with a number attached.
 - **A prompt-level "only use these sources" instruction instead of a filter.**
   Rejected: the model can ignore it, and the other documents would still be sent
   as context.
