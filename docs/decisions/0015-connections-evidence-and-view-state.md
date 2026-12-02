@@ -266,6 +266,23 @@ surfaced as a clear conflict). Variables are limited to short identifiers so a
 `{{...}}` inside prose or code is left alone. The composer form is a small panel,
 not a modal, so focus stays near the text being written.
 
+### 16. Body search lives in the palette, ranked by full text
+
+`chat.search` runs a full-text query over `messages.content` with
+`websearch_to_tsquery('simple', …)` and returns up to twenty hits with a
+Postgres-generated excerpt, scoped by the same workspace-access predicate as
+every other list. The palette shows them as an **In messages** group for queries
+of two or more characters, debounced so typing does not search per keystroke.
+
+**Why:** "where did I read that?" is the other half of navigation, and the answer
+is usually a sentence inside an old answer, not the conversation title.
+
+**Consequences:** the excerpt is plain text (Postgres's `<b>` markers are
+stripped, never rendered as HTML). The search is an exact scan: there is no
+`messages` full-text index yet, which is fine for personal corpora and filed as a
+follow-up rather than hidden. A hit opens its conversation, not the exact message,
+because the conversation route has no message anchor yet.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
@@ -298,6 +315,10 @@ not a modal, so focus stays near the text being written.
   half. Filed as a follow-up rather than half-built.
 - **Storing variables next to the body.** Rejected: two sources of truth for one
   fact, and the first edit desynchronises them.
+- **A separate search screen.** Rejected: the palette already answers "where is
+  it?", and a second surface would duplicate the ranking and the access rules.
+- **Searching titles only.** Rejected: the question is almost always answered by
+  a phrase in the body, and titles are generated from the first question.
 - **A prompt-level "only use these sources" instruction instead of a filter.**
   Rejected: the model can ignore it, and the other documents would still be sent
   as context.
