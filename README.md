@@ -545,7 +545,7 @@ A **collection** is a set of sources several topics can use without copying anyt
 
 ### Usage by account
 
-**Settings → Usage & cost** shows, for the instance owner, a **By account** table for the selected month: answers, tokens, estimated cost, how many topics the account asked in, and when it was last active. Attribution comes from `messages.user_id`, written with each turn; turns stored before attribution existed appear as **unattributed** rather than being guessed at. The `AUTH_LOGIN_RATE_LIMIT` environment variable (default 10 per 15 minutes) raises the login limiter for a shared address or a test suite that signs in repeatedly.
+**Settings → Usage & cost** shows, for the instance owner, a **By account** table for the selected month: answers, tokens, estimated cost, how many topics the account asked in, and when it was last active. **API spend is counted too.** Calls to `/api/v1/ask` and `/api/v1/chat/completions` are not stored as conversations, but their tokens are real: they are recorded against the account and topic and shown as a separate **API** line (calls, tokens, estimate) and a per-account API column, so chat usage and integration usage stay distinguishable while the total stays honest. Attribution comes from `messages.user_id` for chat and `api_usage.user_id` for the API; turns stored before attribution existed appear as **unattributed** rather than being guessed at, and an account that only drives the API still appears in the report instead of vanishing. The `AUTH_LOGIN_RATE_LIMIT` environment variable (default 10 per 15 minutes) raises the login limiter for a shared address or a test suite that signs in repeatedly.
 
 ### Retrieval evaluation
 

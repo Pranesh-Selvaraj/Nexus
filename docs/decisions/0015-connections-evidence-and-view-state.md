@@ -536,6 +536,24 @@ price of the index. The smoke suite asserts the plan uses the index (with
 sequential scans disabled, because a tiny table would otherwise hide the question)
 so a future schema change cannot silently remove it.
 
+### 31. API spend is recorded without storing the conversation
+
+`api_usage` records one row per API call (account, topic, endpoint, model,
+tokens), written best-effort after the answer is ready. `usage.summary` reports it
+as a separate `api` block, scoped by the same workspace predicate as the chat
+totals; `usage.byUser` merges API calls into each account's row and adds accounts
+that only ever called the API.
+
+**Why:** an integration that quietly spends the instance's tokens is an honesty
+gap — the report said "no usage" while the provider bill grew. Storing the
+conversation would have polluted a learner's history with machine traffic, which
+the endpoint deliberately avoids.
+
+**Consequences:** one migration. The API block is separate from `answers` so "how
+much did the tutor answer" stays truthful. Rows are best-effort: a failed insert
+loses a report line, never the caller's answer. Deleting a topic nulls the row's
+`workspace_id` (spend still belongs to the account) rather than deleting it.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
@@ -631,6 +649,10 @@ so a future schema change cannot silently remove it.
   the same shape the chunk index already uses.
 - **Keeping the exact scan and documenting the cost.** Rejected: "works at personal
   scale" stops being true the moment someone imports a year of notes.
+- **Storing API answers as conversations to reuse usage accounting.** Rejected:
+  machine traffic in a learner's history is worse than a second small table.
+- **Counting API calls as `answers`.** Rejected: it would inflate the tutor's
+  numbers and make the two kinds of spend indistinguishable.
 - **A prompt-level "only use these sources" instruction instead of a filter.**
   Rejected: the model can ignore it, and the other documents would still be sent
   as context.
