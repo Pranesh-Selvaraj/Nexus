@@ -3149,6 +3149,38 @@ try {
       },
     );
 
+    const compared = await fetchJson('/trpc/playground.compare', {
+      method: 'POST',
+      body: JSON.stringify({
+        models: ['stub-chat-model', 'stub-chat-model', 'other-model'],
+        messages: [{ role: 'user', content: 'What is retrieval?' }],
+      }),
+    });
+    const comparedResults = compared.body?.result?.data?.results ?? [];
+    print(
+      'playground.compare answers each model independently',
+      comparedResults.length === 2 &&
+        comparedResults.every(
+          (entry: { content: string | null; model: string }) =>
+            String(entry.content ?? '').includes('Stub answer'),
+        ),
+      {
+        results: comparedResults.map((entry: { model: string }) => entry.model),
+      },
+    );
+
+    const compareTooFew = await fetchJson('/trpc/playground.compare', {
+      method: 'POST',
+      body: JSON.stringify({
+        models: ['stub-chat-model'],
+        messages: [{ role: 'user', content: 'x' }],
+      }),
+    });
+    print(
+      'playground.compare needs at least two models',
+      compareTooFew.body?.error?.data?.code === 'BAD_REQUEST',
+    );
+
     const playgroundInvalid = await fetchJson('/trpc/playground.run', {
       method: 'POST',
       body: JSON.stringify({ messages: [] }),
