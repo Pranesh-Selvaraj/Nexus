@@ -5,6 +5,7 @@ import type { ProviderRole, RoleProbe } from '@nexus/contracts';
 import type { SectionId } from './sections';
 
 import { trpc } from '../../platform/trpc';
+import { ProviderSetup } from '../onboarding/ProviderSetup';
 import {
   connectionState,
   endpointLabel,
@@ -51,6 +52,7 @@ export function ConnectionsPanel({
     Partial<Record<ProviderRole, RoleProbe>>
   >({});
   const [testing, setTesting] = useState<ProviderRole | null>(null);
+  const [setupOpen, setSetupOpen] = useState(false);
 
   const roles = useMemo(
     () => orderRoles(connections.data?.roles ?? []),
@@ -108,21 +110,34 @@ export function ConnectionsPanel({
           {readyCount}/{roles.length} connections ready
           {!secretsAvailable && ' · API keys cannot be saved yet'}
         </p>
-        {canProbe ? (
-          <button
-            type="button"
-            onClick={runAll}
-            disabled={testAll.isPending || testing !== null}
-            className="min-h-8 rounded-lg border border-line px-2.5 py-1 text-[11px] text-zinc-300 transition-colors hover:bg-surface-hover disabled:opacity-40"
-          >
-            {testAll.isPending ? 'Testing…' : 'Test all'}
-          </button>
-        ) : (
-          <span className="text-[11px] text-zinc-500">
-            Only the instance owner can probe connections
-          </span>
-        )}
+        <span className="flex flex-wrap items-center gap-1.5">
+          {canProbe && (
+            <button
+              type="button"
+              onClick={() => setSetupOpen(true)}
+              className="min-h-8 rounded-lg bg-nexus-600 px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:bg-nexus-500"
+            >
+              Set up a provider
+            </button>
+          )}
+          {canProbe ? (
+            <button
+              type="button"
+              onClick={runAll}
+              disabled={testAll.isPending || testing !== null}
+              className="min-h-8 rounded-lg border border-line px-2.5 py-1 text-[11px] text-zinc-300 transition-colors hover:bg-surface-hover disabled:opacity-40"
+            >
+              {testAll.isPending ? 'Testing…' : 'Test all'}
+            </button>
+          ) : (
+            <span className="text-[11px] text-zinc-500">
+              Only the instance owner can probe connections
+            </span>
+          )}
+        </span>
       </div>
+
+      {setupOpen && <ProviderSetup onClose={() => setSetupOpen(false)} />}
 
       {!secretsAvailable && (
         <p className="border-b border-amber-900/40 bg-amber-950/20 px-5 py-2 text-[11px] leading-relaxed text-amber-300">

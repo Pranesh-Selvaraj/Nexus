@@ -1,6 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 
 import { useTranslation } from '../../i18n';
+import { ProviderSetup } from '../onboarding/ProviderSetup';
 import { trpc } from '../../platform/trpc';
 import { NexusLockup } from '../../components/NexusLockup';
 import { toIsoDate, upcomingDays } from '../study/calendar-grid';
@@ -38,6 +39,17 @@ export function HomePage({
   const { t } = useTranslation();
   const overview = trpc.dashboard.overview.useQuery(undefined);
   const data = overview.data;
+
+  // First run: an instance with no usable provider cannot answer anything, so
+  // Home says so once and offers the setup instead of waiting for the first
+  // failed question. Only the owner can fix it, so only the owner sees it.
+  const connections = trpc.settings.connections.useQuery(undefined);
+  const permissions = trpc.settings.permissions.useQuery(undefined);
+  const [setupOpen, setSetupOpen] = useState(false);
+  const needsSetup =
+    connections.isSuccess &&
+    connections.data.roles.every((role) => !role.ready) &&
+    permissions.data?.canEditInstance === true;
 
   // Next seven days of due cards (issue #138): "due now" is one number, this
   // shows whether tomorrow is worse.
@@ -97,6 +109,38 @@ export function HomePage({
             + {t('home.newTopic')}
           </button>
         </header>
+
+        {needsSetup && (
+          <section
+            aria-label="Provider setup"
+            className="mt-6 rounded-xl border border-amber-800/60 bg-amber-950/25 px-4 py-3"
+          >
+            <p className="text-[13px] font-medium text-amber-200">
+              Nexus is not connected to a provider yet
+            </p>
+            <p className="mt-1 max-w-2xl text-[12px] leading-relaxed text-amber-200/80">
+              Answers and source indexing both need an endpoint. It takes three
+              steps: choose a provider, paste its key (a local server needs
+              none), then verify.
+            </p>
+            <button
+              type="button"
+              onClick={() => setSetupOpen(true)}
+              className="mt-2 rounded-lg bg-amber-500 px-3 py-1.5 text-[12px] font-semibold text-amber-950 transition-colors hover:bg-amber-400"
+            >
+              Set up a provider
+            </button>
+          </section>
+        )}
+
+        {setupOpen && (
+          <ProviderSetup
+            onClose={() => {
+              setSetupOpen(false);
+              void connections.refetch();
+            }}
+          />
+        )}
 
         {/* Today: one sentence that says what to do, one action that does it. */}
         <section className="mt-8" aria-label={t('home.today')}>

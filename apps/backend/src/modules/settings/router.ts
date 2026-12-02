@@ -185,26 +185,56 @@ export const settingsRouter = t.router({
   /**
    * List models served by the configured chat provider (OpenAI-compatible
    * `GET {baseUrl}/models`). Returns ids for the settings panel.
+   *
+   * Optional overrides let the setup wizard probe an endpoint *before* saving
+   * it, so a wrong URL fails while the user is still looking at the field. They
+   * are owner-only: they make the server call an arbitrary URL with an arbitrary
+   * key, which is a credential-spending action.
    */
-  listModels: protectedProcedure.mutation(
-    async (): Promise<{ models: string[]; error: string | null }> => {
-      const config = await getProviderConfig('chat');
-      const hint = endpointPathHint(config.baseUrl);
-      try {
-        const client = probeClient(config);
-        const list = await client.models.list();
-        return {
-          models: list.data.map((m) => m.id).sort(),
-          error: null,
+  listModels: protectedProcedure
+    .input(
+      z
+        .object({
+          baseUrl: z.string().max(500).optional(),
+          apiKey: z.string().max(4000).optional(),
+        })
+        .optional(),
+    )
+    .mutation(
+      async ({
+        ctx,
+        input,
+      }): Promise<{ models: string[]; error: string | null }> => {
+        if (
+          (input?.baseUrl !== undefined || input?.apiKey !== undefined) &&
+          !isInstanceOwner(ctx.user)
+        ) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'Only the instance owner can probe a draft endpoint',
+          });
+        }
+        const saved = await getProviderConfig('chat');
+        const config = {
+          baseUrl: input?.baseUrl?.trim() ?? saved.baseUrl,
+          apiKey: input?.apiKey?.trim() || saved.apiKey,
         };
-      } catch (err) {
-        return {
-          models: [],
-          error: `Could not reach ${providerLabel(config.baseUrl)}: ${errMessage(err)}${hint ? ` (${hint})` : ''}`,
-        };
-      }
-    },
-  ),
+        const hint = endpointPathHint(config.baseUrl);
+        try {
+          const client = probeClient(config);
+          const list = await client.models.list();
+          return {
+            models: list.data.map((m) => m.id).sort(),
+            error: null,
+          };
+        } catch (err) {
+          return {
+            models: [],
+            error: `Could not reach ${providerLabel(config.baseUrl)}: ${errMessage(err)}${hint ? ` (${hint})` : ''}`,
+          };
+        }
+      },
+    ),
 
   /**
    * List models served by the embedding provider (dedicated embedding
