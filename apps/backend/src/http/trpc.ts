@@ -1,5 +1,6 @@
 import { adminRouter } from '../modules/settings/admin.router.js';
 import { accountRouter } from '../modules/account/router.js';
+import { collectionRouter } from '../modules/workspaces/collection.router.js';
 import { apiKeyRouter } from '../modules/api-keys/router.js';
 import { artifactsRouter } from '../modules/study/artifacts.router.js';
 import { chatRouter } from '../modules/chat/router.js';
@@ -64,6 +65,7 @@ export const appRouter = t.router({
   artifacts: artifactsRouter,
   notes: notesRouter,
   account: accountRouter,
+  collection: collectionRouter,
   prompts: promptsRouter,
   settings: settingsRouter,
   voice: voiceRouter,

@@ -509,6 +509,22 @@ async function wholeDocumentSources(
  * `AND c.document_id IN (...)` for a scoped question, empty otherwise. Ids are
  * validated UUIDs (see the chat router) and each one is bound, never inlined.
  */
+/**
+ * `AND c.workspace_id IN (...)` for the topic plus its attached collections.
+ * Collections keep their own documents and chunks; this is the read that makes
+ * their sources available in the topic without copying anything.
+ */
+function workspaceScope(workspaceIds: readonly string[]) {
+  const unique = [...new Set(workspaceIds)];
+  if (unique.length === 1) {
+    return sql`AND c.workspace_id = ${unique[0]}`;
+  }
+  return sql`AND c.workspace_id IN (${sql.join(
+    unique.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  )})`;
+}
+
 function documentScope(documentIds: readonly string[]) {
   if (documentIds.length === 0) return sql``;
   return sql`AND c.document_id IN (${sql.join(
@@ -518,7 +534,7 @@ function documentScope(documentIds: readonly string[]) {
 }
 
 async function fetchVectorCandidates(
-  workspaceId: string,
+  workspaceIds: readonly string[],
   embedding: number[],
   model: string,
   dims: number,
@@ -544,6 +560,7 @@ async function fetchVectorCandidates(
   // Scope (issue #60 / composer mentions): answer only from the sources the
   // learner named. Empty means the whole topic. Each id is a bound parameter.
   const scope = documentScope(documentIds);
+  const workspaceFilter = workspaceScope(workspaceIds);
   const castType = sql.raw(
     `${dimension > 2000 ? 'halfvec' : 'vector'}(${dimension})`,
   );
@@ -554,7 +571,8 @@ async function fetchVectorCandidates(
              (1 - ((c.embedding::${castType}) <=> ${vectorLiteral}::${castType})) AS similarity
       FROM chunks c
       JOIN documents d ON d.id = c.document_id
-      WHERE c.workspace_id = ${workspaceId}
+      WHERE true
+        ${workspaceFilter}
         AND c.embedding_dims = ${dimsLiteral}
         AND (c.embedding_model = ${model} OR c.embedding_model IS NULL)
         ${scope}
@@ -583,12 +601,13 @@ async function fetchVectorCandidates(
 }
 
 async function fetchKeywordCandidates(
-  workspaceId: string,
+  workspaceIds: readonly string[],
   query: string,
   language: string,
   documentIds: string[] = [],
 ): Promise<RawCandidate[]> {
   const scope = documentScope(documentIds);
+  const workspaceFilter = workspaceScope(workspaceIds);
   const result = await db.execute(
     sql`
       SELECT c.id, c.content, c.document_id, d.title, c.metadata,
@@ -596,7 +615,8 @@ async function fetchKeywordCandidates(
              ts_rank(c.content_fts, websearch_to_tsquery(${language}::regconfig, ${query})) AS keyword_rank
       FROM chunks c
       JOIN documents d ON d.id = c.document_id
-      WHERE c.workspace_id = ${workspaceId}
+      WHERE true
+        ${workspaceFilter}
         AND c.content_fts IS NOT NULL
         AND c.content_fts @@ websearch_to_tsquery(${language}::regconfig, ${query})
         ${scope}
@@ -675,8 +695,15 @@ export async function retrieveForChat(params: {
    * or absent searches the whole topic.
    */
   documentIds?: string[];
+  /**
+   * Collections attached to the topic. Their chunks are searched like the
+   * topic's own; the caller is responsible for checking the reader may open
+   * each one.
+   */
+  collectionIds?: string[];
 }): Promise<RetrievalResult> {
   const scope = params.documentIds ?? [];
+  const workspaceIds = [params.workspaceId, ...(params.collectionIds ?? [])];
   const [
     profileSetting,
     queryRewrite,
@@ -759,8 +786,8 @@ export async function retrieveForChat(params: {
   const embedding = await embedTextCached(searchQuery);
   const [vectorHits, keywordHits] = await timedStage('candidates', () =>
     Promise.all([
-      fetchVectorCandidates(params.workspaceId, embedding, model, dims, scope),
-      fetchKeywordCandidates(params.workspaceId, searchQuery, language, scope),
+      fetchVectorCandidates(workspaceIds, embedding, model, dims, scope),
+      fetchKeywordCandidates(workspaceIds, searchQuery, language, scope),
     ]),
   );
 

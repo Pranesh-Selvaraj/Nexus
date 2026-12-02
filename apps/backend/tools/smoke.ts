@@ -2965,6 +2965,131 @@ try {
     });
   }
 
+  // --- shared collections ---------------------------------------------
+  {
+    // A collection is a workspace; a topic includes its chunks without copying
+    // them. Proven end to end: the golden-question run below retrieves from a
+    // document that lives only in the collection.
+    // Its own topic: the first smoke workspace is deleted earlier in the run.
+    const collectionTopic = await fetchJson('/trpc/workspace.create', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Collection topic' }),
+    });
+    const collectionTopicId = collectionTopic.body?.result?.data?.id;
+
+    const collection = await fetchJson('/trpc/collection.create', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Shared physics' }),
+    });
+    const collectionId = collection.body?.result?.data?.id;
+    print('collection.create creates a collection', !!collectionId);
+
+    const collectionDoc = new FormData();
+    collectionDoc.append('workspaceId', collectionId);
+    collectionDoc.append(
+      'file',
+      new File(
+        [
+          'Entropy in a closed system never decreases; it is a state function. '.repeat(
+            20,
+          ),
+        ],
+        'entropy.txt',
+        { type: 'text/plain' },
+      ),
+    );
+    const uploaded = await fetch(`${BASE}/api/upload`, {
+      method: 'POST',
+      body: collectionDoc,
+    });
+    const collectionDocument = (await uploaded.json()) as {
+      document?: { id?: string; status?: string };
+    };
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      await sleep(1500);
+      const list = await fetchJson(
+        `/trpc/document.listByWorkspace?input=${encodeURIComponent(JSON.stringify({ workspaceId: collectionId }))}`,
+        { method: 'GET' },
+      );
+      const status = list.body?.result?.data?.[0]?.status;
+      if (status === 'ready') break;
+    }
+
+    const attach = await fetchJson('/trpc/collection.attach', {
+      method: 'POST',
+      body: JSON.stringify({ topicId: collectionTopicId, collectionId }),
+    });
+    const attachedIds = await fetchJson(
+      `/trpc/collection.forTopic?input=${encodeURIComponent(JSON.stringify({ topicId: collectionTopicId }))}`,
+      { method: 'GET' },
+    );
+    print(
+      'collection.attach makes the collection part of the topic',
+      attach.body?.result?.data?.attached === true &&
+        (attachedIds.body?.result?.data ?? []).includes(collectionId),
+    );
+
+    const sharedDocs = await fetchJson(
+      `/trpc/collection.documents?input=${encodeURIComponent(JSON.stringify({ topicId: collectionTopicId }))}`,
+      { method: 'GET' },
+    );
+    print(
+      'collection.documents lists the shared sources read-only',
+      (sharedDocs.body?.result?.data ?? []).some(
+        (document: { id?: string }) =>
+          document.id === collectionDocument.document?.id,
+      ),
+    );
+
+    // Retrieval includes the collection: a golden question that only the
+    // collection's document can answer is scored against it.
+    await fetchJson('/trpc/evaluation.create', {
+      method: 'POST',
+      body: JSON.stringify({
+        workspaceId: collectionTopicId,
+        question: 'What does entropy do in a closed system?',
+        expectedDocumentIds: [collectionDocument.document?.id],
+      }),
+    });
+    const collectionRun = await fetchJson('/trpc/evaluation.run', {
+      method: 'POST',
+      body: JSON.stringify({ workspaceId: collectionTopicId }),
+    });
+    const collectionDetail = (
+      collectionRun.body?.result?.data?.details ?? []
+    ).find(
+      (detail: { question: string }) =>
+        detail.question === 'What does entropy do in a closed system?',
+    );
+    print(
+      'retrieval searches attached collections',
+      collectionDetail?.hits?.length > 0,
+      { retrieved: collectionDetail?.retrieved?.length ?? 0 },
+    );
+
+    await fetchJson('/trpc/collection.detach', {
+      method: 'POST',
+      body: JSON.stringify({ topicId: collectionTopicId, collectionId }),
+    });
+    const afterDetach = await fetchJson(
+      `/trpc/collection.forTopic?input=${encodeURIComponent(JSON.stringify({ topicId: collectionTopicId }))}`,
+      { method: 'GET' },
+    );
+    print(
+      'collection.detach removes the access again',
+      (afterDetach.body?.result?.data ?? []).length === 0,
+    );
+
+    await fetchJson('/trpc/workspace.delete', {
+      method: 'POST',
+      body: JSON.stringify({ workspaceId: collectionId }),
+    });
+    await fetchJson('/trpc/workspace.delete', {
+      method: 'POST',
+      body: JSON.stringify({ workspaceId: collectionTopicId }),
+    });
+  }
+
   // --- retrieval evaluation -------------------------------------------
   // A golden question whose expected document is the one whose words it uses,
   // plus one that expects the *other* document, so recall is a real signal and

@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   index,
   jsonb,
   pgTable,
@@ -29,6 +30,13 @@ export const workspaces = pgTable(
      * being removed.
      */
     kind: text('kind').notNull().default('general'),
+    /**
+     * A collection is a workspace whose sources can be shared into topics. It
+     * reuses the whole workspace machinery (members, roles, uploads, chunking)
+     * so a shared library has the same permissions as everything else; it is
+     * only excluded from the topic lists.
+     */
+    isCollection: boolean('is_collection').notNull().default(false),
     // Presentation/onboarding metadata: installed domain pack, icon, plan and
     // starter prompts. Null for ordinary topics.
     metadata: jsonb('metadata').$type<WorkspaceMetadata | null>(),
@@ -88,3 +96,27 @@ export const workspaceShareLinks = pgTable(
 // ---------------------------------------------------------------------------
 // Webhooks (P-5): user-configured endpoints notified when indexing finishes
 // ---------------------------------------------------------------------------
+
+/**
+ * A topic including a collection's sources. The collection keeps its own
+ * members and documents; attaching grants the topic's retrieval access to them,
+ * and nothing is copied.
+ */
+export const workspaceCollections = pgTable(
+  'workspace_collections',
+  {
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    collectionId: uuid('collection_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.workspaceId, table.collectionId] }),
+    index('workspace_collections_collection_idx').on(table.collectionId),
+  ],
+);

@@ -1,9 +1,12 @@
-import { sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 
 import type { WorkspaceRole } from '@nexus/contracts';
 
 import { db } from '../../platform/db/index.js';
-import { workspaces } from '../../platform/db/schema/index.js';
+import {
+  workspaceCollections,
+  workspaces,
+} from '../../platform/db/schema/index.js';
 import { ApiError } from '../../platform/errors.js';
 
 export const ROLE_RANK: Record<WorkspaceRole, number> = {
@@ -75,4 +78,27 @@ export function canEdit(role: WorkspaceRole | undefined): boolean {
 
 export function isOwner(role: WorkspaceRole | undefined): boolean {
   return role === 'owner';
+}
+
+/**
+ * Collections attached to a topic that this reader may actually open.
+ *
+ * An attachment is a grant to the collection's sources, but a membership can be
+ * revoked after the attach, so every read re-checks the reader's own access.
+ */
+export async function readableCollectionIds(
+  userId: string,
+  workspaceId: string,
+): Promise<string[]> {
+  const rows = await db
+    .select({ collectionId: workspaceCollections.collectionId })
+    .from(workspaceCollections)
+    .innerJoin(workspaces, eq(workspaces.id, workspaceCollections.collectionId))
+    .where(
+      and(
+        eq(workspaceCollections.workspaceId, workspaceId),
+        workspaceAccessPredicate(userId),
+      ),
+    );
+  return rows.map((row) => row.collectionId);
 }

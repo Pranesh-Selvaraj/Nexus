@@ -232,6 +232,13 @@
       "when": 1796216510745,
       "tag": "0032_pink_catseye",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796217454604,
+      "tag": "0033_faithful_roughhouse",
+      "breakpoints": true
     }
   ]
 }

@@ -24,7 +24,10 @@ import {
 } from '@nexus/contracts';
 
 import { db } from '../../platform/db/index.js';
-import { workspaceAccessPredicate } from '../workspaces/access.service.js';
+import {
+  readableCollectionIds,
+  workspaceAccessPredicate,
+} from '../workspaces/access.service.js';
 import { assertWorkspaceAccessTrpc } from '../workspaces/access.trpc.js';
 import {
   conversations,
@@ -991,9 +994,20 @@ export const chatRouter = t.router({
               input.documentIds && input.documentIds.length > 0
                 ? await topicDocumentIds(input.workspaceId, input.documentIds)
                 : undefined;
+            // Collections attached to this topic are searched with it. The
+            // attachment is a grant to the collection's sources, so the
+            // reader's own access is re-checked here: a membership can be
+            // revoked after the attach.
+            const attachedCollections = await readableCollectionIds(
+              ctx.user.id,
+              input.workspaceId,
+            );
             const retrieval = grounded
               ? await retrieveForChat({
                   workspaceId: input.workspaceId,
+                  ...(attachedCollections.length > 0
+                    ? { collectionIds: attachedCollections }
+                    : {}),
                   query,
                   history,
                   ...(conversation ? { sessionId: conversation } : {}),
