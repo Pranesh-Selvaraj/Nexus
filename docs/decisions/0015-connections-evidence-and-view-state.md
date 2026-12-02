@@ -503,6 +503,23 @@ surface, and a chat with four answers needs a different (and much larger) design
 than an honest grid. Requests are capped at four models to bound cost, and the
 existing playground rules apply — nothing is stored.
 
+### 29. Rail previews show content, not metadata
+
+Hovering (or focusing) a topic or conversation row opens a card after 350 ms: for
+a topic, its kind, role and source count; for a conversation, its topic, size,
+when it changed and the **last answer** (fetched by `chat.preview`, trimmed to 220
+characters, access-checked). The card is `pointer-events-none` — it annotates a
+row, it is not something to click into — and closes on leave, blur, scroll or
+Escape.
+
+**Why:** a title alone does not identify a conversation you last opened weeks
+ago, and opening it to find out costs a navigation and loses your place.
+
+**Consequences:** the conversation query runs only while the card is open, so
+sweeping the rail costs nothing. The card is a dialog for the accessibility tree
+(named by the row) but ignores the pointer, which is the compromise that keeps it
+from stealing hover from the row underneath.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
@@ -591,6 +608,8 @@ existing playground rules apply — nothing is stored.
 - **Comparison inside chat.** Rejected: four answer bubbles per turn is a layout
   and cost decision that chat has not earned yet; the playground is the honest
   place to start.
+- **Preview cards with actions (open, delete, tag).** Rejected: a hover card is
+  read, not operated; adding buttons turns a glance into a target you can miss.
 - **A prompt-level "only use these sources" instruction instead of a filter.**
   Rejected: the model can ignore it, and the other documents would still be sent
   as context.
