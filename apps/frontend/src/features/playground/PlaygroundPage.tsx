@@ -18,6 +18,16 @@ export function PlaygroundPage() {
   const toast = useToast();
   const utils = trpc.useUtils();
   const [systemPrompt, setSystemPrompt] = useState('');
+  const [mode, setMode] = useState<'single' | 'compare'>('single');
+  const [models, setModels] = useState('');
+  const [comparison, setComparison] = useState<
+    Array<{
+      model: string;
+      content: string | null;
+      usage: { totalTokens: number } | null;
+      error: string | null;
+    }>
+  >([]);
   const [temperature, setTemperature] = useState('');
   const [turns, setTurns] = useState<PlaygroundMessage[]>([
     { role: 'user', content: '' },
@@ -31,6 +41,10 @@ export function PlaygroundPage() {
 
   const run = trpc.playground.run.useMutation({
     onSuccess: (data) => setResult(data),
+    onError: (error) => toast.push({ kind: 'error', message: error.message }),
+  });
+  const compare = trpc.playground.compare.useMutation({
+    onSuccess: (data) => setComparison(data.results),
     onError: (error) => toast.push({ kind: 'error', message: error.message }),
   });
   const savePrompt = trpc.prompts.create.useMutation({
@@ -68,7 +82,35 @@ export function PlaygroundPage() {
           </p>
         </header>
 
-        <div className="mt-5 grid gap-4 lg:grid-cols-2">
+        <div
+          role="radiogroup"
+          aria-label="Playground mode"
+          className="mt-4 inline-flex items-center gap-0.5 rounded-lg border border-line p-0.5"
+        >
+          {(
+            [
+              ['single', 'Single model'],
+              ['compare', 'Compare models'],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={mode === value}
+              onClick={() => setMode(value)}
+              className={`rounded-md px-3 py-1 text-[11px] transition-colors ${
+                mode === value
+                  ? 'bg-surface-hover text-zinc-100'
+                  : 'text-zinc-500 hover:text-zinc-300'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <section aria-label="Prompt" className="space-y-3">
             <label className="block">
               <span className="text-[11px] font-medium text-zinc-400">
@@ -104,10 +146,48 @@ export function PlaygroundPage() {
                   className="mt-1 w-full rounded-lg border border-line bg-surface-hover px-2.5 py-1.5 text-[12px] text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-nexus-500"
                 />
               </label>
+              {mode === 'compare' && (
+                <label className="w-full">
+                  <span className="text-[11px] font-medium text-zinc-400">
+                    Models to compare (comma separated, 2–4)
+                  </span>
+                  <input
+                    value={models}
+                    onChange={(event) => setModels(event.target.value)}
+                    aria-label="Models to compare"
+                    placeholder="gpt-4o-mini, kimi-k3"
+                    className="mt-1 w-full rounded-lg border border-line bg-surface-hover px-2.5 py-1.5 text-[12px] text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-nexus-500"
+                  />
+                </label>
+              )}
               <button
                 type="button"
                 onClick={() => {
                   const parsed = Number(temperature);
+                  const parsedModels = models
+                    .split(',')
+                    .map((model) => model.trim())
+                    .filter((model) => model !== '');
+                  if (mode === 'compare') {
+                    if (parsedModels.length < 2) {
+                      toast.push({
+                        kind: 'error',
+                        message: 'Name at least two models to compare',
+                      });
+                      return;
+                    }
+                    compare.mutate({
+                      models: parsedModels,
+                      messages: filled,
+                      ...(systemPrompt.trim() === ''
+                        ? {}
+                        : { systemPrompt: systemPrompt.trim() }),
+                      ...(temperature.trim() !== '' && Number.isFinite(parsed)
+                        ? { temperature: parsed }
+                        : {}),
+                    });
+                    return;
+                  }
                   run.mutate({
                     messages: filled,
                     ...(systemPrompt.trim() === ''
@@ -118,10 +198,14 @@ export function PlaygroundPage() {
                       : {}),
                   });
                 }}
-                disabled={!canRun}
+                disabled={!canRun || (mode === 'compare' && compare.isPending)}
                 className="rounded-lg bg-nexus-600 px-3 py-1.5 text-[12px] font-medium text-white transition-colors hover:bg-nexus-500 disabled:opacity-40"
               >
-                {run.isPending ? 'Running…' : 'Run'}
+                {run.isPending || compare.isPending
+                  ? 'Running…'
+                  : mode === 'compare'
+                    ? 'Compare'
+                    : 'Run'}
               </button>
             </div>
 
@@ -197,31 +281,65 @@ export function PlaygroundPage() {
           </section>
 
           <section aria-label="Result" className="space-y-3">
-            <div className="rounded-xl border border-line bg-surface p-3">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] font-medium text-zinc-400">
-                  Completion
-                </p>
-                {result && (
-                  <span className="text-[10px] text-zinc-500">
-                    {result.model}
-                    {result.usage
-                      ? ` · ${result.usage.totalTokens} tokens`
-                      : ''}
-                  </span>
+            {mode === 'compare' && (
+              <div className="space-y-3">
+                {comparison.map((entry) => (
+                  <div
+                    key={entry.model}
+                    className="rounded-xl border border-line bg-surface p-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="truncate font-mono text-[11px] text-zinc-300">
+                        {entry.model}
+                      </p>
+                      <span className="shrink-0 text-[10px] text-zinc-500">
+                        {entry.usage ? `${entry.usage.totalTokens} tokens` : ''}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 whitespace-pre-wrap text-[12px] leading-relaxed text-zinc-200">
+                      {entry.error ? (
+                        <span className="text-amber-300">{entry.error}</span>
+                      ) : (
+                        entry.content
+                      )}
+                    </div>
+                  </div>
+                ))}
+                {comparison.length === 0 && (
+                  <p className="rounded-xl border border-dashed border-line px-3 py-6 text-center text-[11px] text-zinc-500">
+                    Name two to four models, then Compare. Answers appear side
+                    by side; nothing is ranked for you.
+                  </p>
                 )}
               </div>
-              <div
-                aria-live="polite"
-                className="mt-2 min-h-32 whitespace-pre-wrap text-[12px] leading-relaxed text-zinc-200"
-              >
-                {result?.content ?? (
-                  <span className="text-zinc-600">
-                    Nothing yet — write a turn and press Run.
-                  </span>
-                )}
+            )}
+            {mode === 'single' && (
+              <div className="rounded-xl border border-line bg-surface p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-medium text-zinc-400">
+                    Completion
+                  </p>
+                  {result && (
+                    <span className="text-[10px] text-zinc-500">
+                      {result.model}
+                      {result.usage
+                        ? ` · ${result.usage.totalTokens} tokens`
+                        : ''}
+                    </span>
+                  )}
+                </div>
+                <div
+                  aria-live="polite"
+                  className="mt-2 min-h-32 whitespace-pre-wrap text-[12px] leading-relaxed text-zinc-200"
+                >
+                  {result?.content ?? (
+                    <span className="text-zinc-600">
+                      Nothing yet — write a turn and press Run.
+                    </span>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
 
             {systemPrompt.trim() !== '' && (
               <div className="rounded-xl border border-line p-3">

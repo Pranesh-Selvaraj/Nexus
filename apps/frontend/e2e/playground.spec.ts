@@ -55,3 +55,27 @@ test('a prompt can be tried and saved from the playground', async ({
     });
   }
 });
+
+test('two models can be compared on the same turns', async ({ page }) => {
+  await page.goto('/playground', { waitUntil: 'networkidle' });
+
+  await page.getByRole('radio', { name: 'Compare models' }).click();
+  await page
+    .getByLabel('Models to compare')
+    .fill('stub-chat-model, other-model');
+  await page
+    .getByRole('textbox', { name: 'Turn 1', exact: true })
+    .fill('What is hybrid retrieval?');
+  await page.getByRole('button', { name: 'Compare', exact: true }).click();
+
+  // One card per model, each with its own answer and token count.
+  const result = page.getByRole('region', { name: 'Result' });
+  await expect(result.getByText('stub-chat-model')).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(result.getByText('other-model')).toBeVisible();
+  await expect(
+    result.getByText(/Stub answer: Nexus is a retrieval-augmented/),
+  ).toHaveCount(2);
+  await expect(result.getByText(/tokens/).first()).toBeVisible();
+});
