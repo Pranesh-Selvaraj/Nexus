@@ -213,3 +213,85 @@ async function lastAnswerSources(
   );
   return (answers.at(-1)?.sources ?? []).map((source) => source.title);
 }
+
+test('mod+K finds a phrase inside a past answer and opens its conversation', async ({
+  page,
+}) => {
+  const api = apiBase();
+  const workspaceId = await createTopic(page, `Search E2E ${Date.now()}`);
+  await page.goto(`/topics/${workspaceId}`, { waitUntil: 'networkidle' });
+  await page.locator('input[type="file"][accept*=".txt"]').setInputFiles({
+    name: `search-${Date.now()}.txt`,
+    mimeType: 'text/plain',
+    buffer: Buffer.from(
+      'Chloroplasts convert light energy into chemical energy during photosynthesis. '.repeat(
+        20,
+      ),
+    ),
+  });
+  await page
+    .locator('li', { hasText: 'search-' })
+    .last()
+    .getByText(/chunks? indexed/)
+    .waitFor({ timeout: 30_000 });
+
+  const composer = page.getByRole('textbox', { name: 'Message' });
+  await composer.fill('How do chloroplasts store energy?');
+  await composer.press('Enter');
+  await expect
+    .poll(
+      async () => {
+        const conversations = (await (
+          await page.request.get(
+            `${api}/trpc/chat.listByWorkspace?input=${encodeURIComponent(
+              JSON.stringify({ workspaceId }),
+            )}`,
+          )
+        ).json()) as { result: { data: Array<{ id: string }> } };
+        const id = conversations.result.data[0]?.id;
+        if (!id) return 0;
+        const messages = (await (
+          await page.request.get(
+            `${api}/trpc/chat.messages?input=${encodeURIComponent(
+              JSON.stringify({ conversationId: id }),
+            )}`,
+          )
+        ).json()) as { result: { data: unknown[] } };
+        return messages.result.data.length;
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(2);
+
+  // The search itself is what the palette calls.
+  const hits = (await (
+    await page.request.get(
+      `${api}/trpc/chat.search?input=${encodeURIComponent(
+        JSON.stringify({ query: 'chloroplasts' }),
+      )}`,
+    )
+  ).json()) as {
+    result: { data: Array<{ conversationId: string; snippet: string }> };
+  };
+  expect(hits.result.data.length).toBeGreaterThan(0);
+  const hit = hits.result.data[0]!;
+  expect(hit.snippet.toLowerCase()).toContain('chloroplasts');
+
+  // …and the palette renders it under "In messages" and opens that conversation.
+  await page.keyboard.press('Control+k');
+  const search = page.getByRole('textbox', { name: 'Search Nexus' });
+  await search.fill('chloroplasts');
+  const palette = page.getByRole('dialog', { name: 'Search Nexus' });
+  await expect(palette.getByText('In messages')).toBeVisible({
+    timeout: 10_000,
+  });
+  const option = palette
+    .getByRole('option')
+    .filter({ hasText: /chloroplasts/i })
+    .first();
+  await expect(option).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(
+    new RegExp(`/conversations/${hit.conversationId}$`),
+  );
+});

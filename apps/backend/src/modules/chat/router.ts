@@ -11,6 +11,7 @@ import {
   type ConversationDTO,
   type PersonaDTO,
   type RetrievalDebug,
+  type MessageSearchHit,
   type Source,
 } from '@nexus/contracts';
 import {
@@ -291,6 +292,71 @@ export const chatRouter = t.router({
       updatedAt: row.updatedAt.toISOString(),
     }));
   }),
+
+  /**
+   * Search message bodies across every topic the caller can read (#82).
+   *
+   * The palette answers "where did I read that?" without opening topics one by
+   * one. Access uses the same predicate as every other list, so a hit can never
+   * come from a workspace the caller is not a member of. Ranking is full-text
+   * relevance; the excerpt is produced by Postgres with the markup stripped, so
+   * the client renders plain text.
+   */
+  search: protectedProcedure
+    .input(z.object({ query: z.string().trim().min(2).max(200) }))
+    .query(async ({ ctx, input }): Promise<MessageSearchHit[]> => {
+      const result = await db.execute<{
+        message_id: string;
+        conversation_id: string;
+        conversation_title: string;
+        workspace_id: string;
+        workspace_name: string;
+        role: 'user' | 'assistant';
+        snippet: string;
+        created_at: Date;
+      }>(sql`
+        SELECT m.id AS message_id,
+               m.conversation_id,
+               c.title AS conversation_title,
+               c.workspace_id,
+               workspaces.name AS workspace_name,
+               m.role,
+               m.created_at,
+               ts_headline(
+                 'simple',
+                 m.content,
+                 websearch_to_tsquery('simple', ${input.query}),
+                 'MaxWords=24, MinWords=10'
+               ) AS snippet
+        FROM messages m
+        JOIN conversations c ON c.id = m.conversation_id
+        JOIN workspaces ON workspaces.id = c.workspace_id
+        WHERE ${workspaceAccessPredicate(ctx.user.id)}
+          AND to_tsvector('simple', m.content)
+              @@ websearch_to_tsquery('simple', ${input.query})
+        ORDER BY ts_rank(
+                   to_tsvector('simple', m.content),
+                   websearch_to_tsquery('simple', ${input.query})
+                 ) DESC,
+                 m.created_at DESC
+        LIMIT 20
+      `);
+      return (result.rows ?? []).map((row) => ({
+        messageId: row.message_id,
+        conversationId: row.conversation_id,
+        conversationTitle: row.conversation_title,
+        workspaceId: row.workspace_id,
+        workspaceName: row.workspace_name,
+        role: row.role,
+        // ts_headline marks the match with <b>…</b>; the palette renders plain
+        // text, so the markers are removed rather than trusted as HTML.
+        snippet: row.snippet
+          .replace(/<\/?b>/g, '')
+          .replace(/\s+/g, ' ')
+          .trim(),
+        createdAt: new Date(row.created_at).toISOString(),
+      }));
+    }),
 
   /**
    * One conversation by id, with its topic. Used by `/conversations/:id` deep

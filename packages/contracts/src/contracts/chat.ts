@@ -51,6 +51,20 @@ export const chatStreamInputSchema = z.object({
 });
 export type ChatStreamInput = z.infer<typeof chatStreamInputSchema>;
 
+/** One hit from searching message bodies across every topic the caller can read. */
+export const messageSearchHitSchema = z.object({
+  messageId: z.string().uuid(),
+  conversationId: z.string().uuid(),
+  conversationTitle: z.string(),
+  workspaceId: z.string().uuid(),
+  workspaceName: z.string(),
+  role: z.enum(['user', 'assistant']),
+  /** Plain-text excerpt around the match, with the provider's markup stripped. */
+  snippet: z.string(),
+  createdAt: z.string(),
+});
+export type MessageSearchHit = z.infer<typeof messageSearchHitSchema>;
+
 export const conversationIdSchema = z.object({
   conversationId: z.string().uuid(),
 });

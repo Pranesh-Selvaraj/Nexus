@@ -18,7 +18,8 @@ export interface PaletteConversation {
   workspaceName: string;
 }
 
-export type PaletteItemKind = 'page' | 'topic' | 'conversation' | 'action';
+export type PaletteItemKind =
+  'page' | 'topic' | 'conversation' | 'message' | 'action';
 
 export interface PaletteItem {
   id: string;
@@ -83,12 +84,21 @@ export const PALETTE_PAGES: readonly PaletteItem[] = [
  * the destinations and the most recent topics, so opening the palette is itself
  * useful.
  */
+export interface PaletteMessage {
+  messageId: string;
+  conversationId: string;
+  conversationTitle: string;
+  workspaceName: string;
+  snippet: string;
+}
+
 export function paletteItems(
   topics: readonly PaletteTopic[],
   query: string,
   options: {
     recentTopics?: number;
     conversations?: readonly PaletteConversation[];
+    messages?: readonly PaletteMessage[];
   } = {},
 ): PaletteItem[] {
   const needle = query.trim().toLowerCase();
@@ -121,10 +131,23 @@ export function paletteItems(
   const matches = (item: { label: string; hint: string }) =>
     `${item.label} ${item.hint}`.toLowerCase().includes(needle);
 
+  // Message hits come from the server's full-text search, so they are shown as
+  // returned rather than re-filtered here: the server already decided relevance.
+  const messageItems: PaletteItem[] = (options.messages ?? []).map(
+    (message) => ({
+      id: `message-${message.messageId}`,
+      kind: 'message',
+      label: message.snippet || message.conversationTitle,
+      hint: message.workspaceName,
+      path: `/conversations/${message.conversationId}`,
+    }),
+  );
+
   return [
     ...PALETTE_PAGES.filter(matches),
     ...topicItems.filter(matches),
     ...conversationItems.filter(matches),
+    ...messageItems,
   ];
 }
 

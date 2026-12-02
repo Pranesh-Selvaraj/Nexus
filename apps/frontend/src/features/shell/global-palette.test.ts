@@ -76,6 +76,34 @@ describe('conversations in the palette', () => {
   });
 });
 
+describe('message hits', () => {
+  const messages = [
+    {
+      messageId: 'm1',
+      conversationId: 'c1',
+      conversationTitle: 'Photosynthesis questions',
+      workspaceName: 'Biology',
+      snippet: 'chloroplasts convert light energy into chemical energy',
+    },
+  ];
+
+  it('appears as a destination that opens its conversation', () => {
+    const items = paletteItems([], 'chloroplasts', { messages });
+    const hit = items.find((item) => item.kind === 'message');
+    expect(hit?.path).toBe('/conversations/c1');
+    expect(hit?.label).toContain('chloroplasts');
+    expect(hit?.hint).toBe('Biology');
+  });
+
+  it('is not shown when the server returned none', () => {
+    expect(
+      paletteItems([], 'chloroplasts', { messages: [] }).some(
+        (item) => item.kind === 'message',
+      ),
+    ).toBe(false);
+  });
+});
+
 describe('moveIndex', () => {
   it('wraps in both directions', () => {
     expect(moveIndex(0, 1, 3)).toBe(1);

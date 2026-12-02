@@ -26,6 +26,13 @@ interface Props {
 export function GlobalPalette({ open, onClose, onNavigate, onAction }: Props) {
   const topics = trpc.workspace.list.useQuery(undefined, { enabled: open });
   const recent = trpc.chat.recent.useQuery(undefined, { enabled: open });
+  // Body search runs only for a real query, and only while the palette is open.
+  const [debounced, setDebounced] = useState('');
+  const searchable = debounced.trim().length >= 2;
+  const hits = trpc.chat.search.useQuery(
+    { query: debounced.trim() },
+    { enabled: open && searchable },
+  );
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -44,10 +51,31 @@ export function GlobalPalette({ open, onClose, onNavigate, onAction }: Props) {
       })),
     [recent.data],
   );
-  const items = useMemo(
-    () => paletteItems(topicList, query, { conversations: conversationList }),
-    [topicList, conversationList, query],
+  const messageList = useMemo(
+    () =>
+      (hits.data ?? []).map((hit) => ({
+        messageId: hit.messageId,
+        conversationId: hit.conversationId,
+        conversationTitle: hit.conversationTitle,
+        workspaceName: hit.workspaceName,
+        snippet: hit.snippet,
+      })),
+    [hits.data],
   );
+  const items = useMemo(
+    () =>
+      paletteItems(topicList, query, {
+        conversations: conversationList,
+        messages: searchable ? messageList : [],
+      }),
+    [topicList, conversationList, messageList, query, searchable],
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    const timer = window.setTimeout(() => setDebounced(query), 180);
+    return () => window.clearTimeout(timer);
+  }, [query, open]);
 
   useEffect(() => {
     if (!open) return;
@@ -94,6 +122,7 @@ export function GlobalPalette({ open, onClose, onNavigate, onAction }: Props) {
     { kind: 'action', title: 'Do' },
     { kind: 'topic', title: 'Topics' },
     { kind: 'conversation', title: 'Conversations' },
+    { kind: 'message', title: 'In messages' },
   ];
   let offset = 0;
 
