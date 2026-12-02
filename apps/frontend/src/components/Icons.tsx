@@ -144,3 +144,11 @@ export const IconFlask = ({ className }: { className?: string }) => (
     <path d="M7.2 14h9.6" />
   </Svg>
 );
+
+/** A bell: notifications waiting for you. */
+export const IconBell = ({ className }: { className?: string }) => (
+  <Svg className={className}>
+    <path d="M18 8.5a6 6 0 1 0-12 0c0 5-2 6.5-2 6.5h16s-2-1.5-2-6.5Z" />
+    <path d="M10 19a2 2 0 0 0 4 0" />
+  </Svg>
+);

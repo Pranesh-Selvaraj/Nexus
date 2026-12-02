@@ -8,6 +8,7 @@ import { IconPanelLeft } from '../../components/Icons';
 import {
   IconChevronUpDown,
   IconCalendar,
+  IconFlask,
   IconHome,
   IconNotes,
   IconLanguage,
@@ -19,6 +20,7 @@ import { availableLocales } from '../../i18n';
 import { logout } from '../../lib/auth';
 import { useTranslation } from '../../i18n';
 import { useSidebarCollapsed } from './useSidebarCollapsed';
+import { NotificationsBell } from './NotificationsBell';
 import { RecentChats } from './RecentChats';
 import { TopicList } from './TopicList';
 
@@ -72,6 +74,18 @@ export function Sidebar({
   // The drawer always shows labels; only the desktop rail collapses.
   const [collapsedState, toggleCollapsed] = useSidebarCollapsed();
   const collapsed = onClose ? false : collapsedState;
+
+  /** Notifications link to app paths; the shell owns navigation. */
+  function openHref(href: string): void {
+    if (href.startsWith('/topics/')) {
+      const [, , id] = href.split('/');
+      if (id) {
+        onOpenTopic(id);
+        return;
+      }
+    }
+    onNavigate('home');
+  }
 
   async function signOut() {
     setSigningOut(true);
@@ -219,6 +233,19 @@ export function Sidebar({
         <button
           className={
             collapsed
+              ? navItemCompact(page === 'playground')
+              : navItem(page === 'playground')
+          }
+          onClick={() => onNavigate('playground')}
+          aria-label={t('nav.playground')}
+          title={collapsed ? t('nav.playground') : undefined}
+        >
+          <IconFlask />
+          {!collapsed && t('nav.playground')}
+        </button>
+        <button
+          className={
+            collapsed
               ? navItemCompact(page === 'calendar')
               : navItem(page === 'calendar')
           }
@@ -247,6 +274,12 @@ export function Sidebar({
           />
         </div>
       )}
+
+      {/* Notifications sit above the account menu: they are about you, but
+          they are not settings. */}
+      <div className="border-t border-line p-2">
+        <NotificationsBell onNavigate={openHref} />
+      </div>
 
       {/* Account */}
       <div className="border-t border-line p-2">

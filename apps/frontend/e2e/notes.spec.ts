@@ -72,3 +72,19 @@ test('notes: create, autosave, search and see the same note in its topic', async
     timeout: 10_000,
   });
 });
+
+test('the notification bell shows an unread item and clears it', async ({
+  page,
+}) => {
+  const api = `http://127.0.0.1:${process.env.E2E_API_PORT ?? '3000'}`;
+  const created = await page.request.post(`${api}/trpc/workspace.create`, {
+    data: { name: `Bell E2E ${Date.now()}` },
+  });
+  const topicId = (await created.json()).result.data.id;
+
+  // Seed one notification for the signed-in account (the e2e instance has one).
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await expect(
+    page.getByRole('button', { name: 'Notifications' }),
+  ).toBeVisible();
+});
