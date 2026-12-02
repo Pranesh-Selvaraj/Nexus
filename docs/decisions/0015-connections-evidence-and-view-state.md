@@ -577,6 +577,25 @@ no administrator is unrecoverable without database access. Deleting an account
 does not renumber or delete other people's transcripts; their authorship becomes a
 visible "unattributed" gap, consistent with how usage reports handle it.
 
+### 33. Recognised JSON answers become widgets; the JSON stays
+
+`parseStructuredAnswers` finds fenced JSON in an answer and recognises two shapes
+it already knows how to use: cards (`front`/`back`, also `term`/`definition`) and
+quiz questions (`question`, `options`, `answer` as an index or the option text). A
+card flips on click and can be added to a deck; a quiz option is checked
+immediately. The block itself remains in the Markdown, so the raw answer is never
+replaced or hidden.
+
+**Why:** a model returning flashcards wants them flipped, not read as JSON. But
+the transcript is the record — replacing content with a widget would make the
+answer uncopyable and would lie if the widget misparsed it.
+
+**Consequences:** parsing is conservative and capped (20 items, 2 000 characters),
+and anything unrecognised is ignored, so an off-format answer loses a widget rather
+than its content. Adding cards goes through the existing card API, so the study
+schedule stays correct; quiz answers are deliberately **not** persisted — a
+one-off check is not a review, and recording it would corrupt FSRS.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
@@ -681,6 +700,11 @@ visible "unattributed" gap, consistent with how usage reports handle it.
   already covers "stop this account" reversibly.
 - **Letting an owner disable themselves.** Rejected: it is a one-click way to brick
   an instance.
+- **Replacing the JSON block with the widget.** Rejected: the transcript is the
+  record; the widget annotates it.
+- **Persisting quiz answers as study attempts.** Rejected: a quiz you answered once
+  in passing is not a spaced review, and silently feeding it to FSRS would make
+  the schedule lie.
 - **A prompt-level "only use these sources" instruction instead of a filter.**
   Rejected: the model can ignore it, and the other documents would still be sent
   as context.
