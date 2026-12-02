@@ -284,7 +284,17 @@ const server = createServer(async (req, res) => {
           ? 'One question:\n\n```json\n' +
             JSON.stringify(QUIZ, null, 2) +
             '\n```\n'
-          : null;
+          : /\bshow me a diff\b/i.test(promptText)
+            ? 'Here is the change:\n\n```diff\n' +
+              '--- a/retrieval.ts\n' +
+              '+++ b/retrieval.ts\n' +
+              '@@ -1,2 +1,3 @@\n' +
+              ' const fused = fuseRrf(vector, keyword);\n' +
+              '-return fused.slice(0, k);\n' +
+              '+const ordered = fused.sort(byScore);\n' +
+              '+return ordered.slice(0, k);\n' +
+              '```\n'
+            : null;
 
       const answer =
         widgetAnswer ??

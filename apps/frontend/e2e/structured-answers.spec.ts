@@ -81,3 +81,22 @@ test('quiz questions render as options with immediate feedback', async ({
     }),
   ).toHaveClass(/emerald/);
 });
+
+test('a diff answer distinguishes added and removed lines', async ({
+  page,
+}) => {
+  await topicWithSource(page, `Diff widget ${Date.now()}`);
+  const composer = page.getByRole('textbox', { name: 'Message' });
+  await composer.fill('Show me a diff of the change');
+  await composer.press('Enter');
+
+  const log = page.getByRole('log');
+  await expect(log.getByText(/2 added · 1 removed/)).toBeVisible({
+    timeout: 30_000,
+  });
+  // The removed line is readable as text, not as a single grey block.
+  await expect(log.getByText('return fused.slice(0, k);')).toBeVisible();
+  await expect(
+    log.getByText('const ordered = fused.sort(byScore);'),
+  ).toBeVisible();
+});
