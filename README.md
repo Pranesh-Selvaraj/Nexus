@@ -504,6 +504,10 @@ The **Models & providers** section opens with a **Connections** panel: the five 
 
 Inheritance is resolved on the server: a role with an empty base URL, key or model reuses the chat connection. A remote endpoint with no usable key fails before any request is sent — Nexus never sends the `.env.example` placeholder as a credential — and a provider that serves embeddings from another origin (see above) is called out with the exact URL to paste.
 
+### Playground
+
+`/playground` sends **exactly the turns you write** to the configured chat model — no retrieval, no conversation, nothing stored — with an optional system prompt and temperature. It is where an instruction is tuned before it becomes a saved prompt: **Save as prompt** hands the system prompt to the library, where it appears as a `/` command and its `{{variables}}` are asked for. It is a real route, so it is linkable and reachable from the sidebar or `⌘K`.
+
 ### Tagging conversations
 
 A conversation can carry up to eight free-form **tags** (`#chapter-4`, `#exams`) added from its header; they show on the history row and in the `⌘K` palette, so typing a tag finds the chats that carry it. Tags are normalised rather than registered: trimmed, deduplicated case-insensitively, capped, and removed by taking them off the conversations that carry them — there is no tag registry to keep in sync.

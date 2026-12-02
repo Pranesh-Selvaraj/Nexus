@@ -435,6 +435,24 @@ conversations that carry it is the whole lifecycle.
 conversation drops it. Tags are per conversation and visible to everyone who can
 read that conversation — they are labels, not access control.
 
+### 25. The playground is a raw completion, not a chat
+
+`playground.run` sends the caller's turns and optional system prompt to the chat
+provider with no retrieval, no conversation row and no persistence, returning the
+content, the model the provider reports and the token usage. It is a route
+(`/playground`), not a settings panel, because it produces something you keep
+(a saved prompt) and should be linkable.
+
+**Why:** tuning an instruction needs a place where nothing else is happening —
+the chat always adds retrieval, history and a persona, which is exactly what you
+want to isolate while judging a prompt.
+
+**Consequences:** it uses the same provider client, so a broken provider fails
+here the same way it fails in chat (and the error is the provider's own message).
+Nothing is stored; "save as prompt" is an explicit second action through the
+prompt library, which keeps the two features honest about what they each own.
+Turns are capped at 20 and 8 000 characters, matching the chat's own limits.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
@@ -505,6 +523,10 @@ read that conversation — they are labels, not access control.
 - **A tag registry with rename/colour management.** Rejected for now: it is a
   schema and three screens for a personal recall aid; a value array has no
   lifecycle to maintain.
+- **A playground inside Settings.** Rejected: it is a working surface with an
+  output you keep, not a configuration form, and it deserves a URL.
+- **Making the playground persist conversations.** Rejected: it would become a
+  second chat; the prompt library is the only durable output it needs.
 - **A prompt-level "only use these sources" instruction instead of a filter.**
   Rejected: the model can ignore it, and the other documents would still be sent
   as context.
