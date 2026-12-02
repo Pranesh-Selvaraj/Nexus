@@ -504,6 +504,8 @@ The **Models & providers** section opens with a **Connections** panel: the five 
 
 Inheritance is resolved on the server: a role with an empty base URL, key or model reuses the chat connection. A remote endpoint with no usable key fails before any request is sent — Nexus never sends the `.env.example` placeholder as a credential — and a provider that serves embeddings from another origin (see above) is called out with the exact URL to paste.
 
+**Message search is indexed.** `messages.content_fts` is a generated `tsvector` column (`to_tsvector('simple', content)`) with a GIN index, and the palette's search filters and ranks on it — so searching history is an index scan rather than a `to_tsvector` over every message.
+
 **Previews.** Hovering a topic or a recent chat in the rail shows what is inside without opening it: a topic's kind, role and source count (or "no sources yet"), and a chat's topic, size, when it last changed and **the last answer**, so a three-week-old conversation is recognisable at a glance. The card also opens on keyboard focus, closes on Escape or scroll, and fetches the answer only while it is open.
 
 **Compare models.** The playground has a _Compare models_ mode: name two to four models, send the same turns and system prompt to each, and read the answers side by side with their own token counts. Each call settles independently, so a model that fails shows its error in its own card instead of hiding the others — and nothing is ranked or merged automatically. The same turns go to every model, which is what makes the comparison mean something.

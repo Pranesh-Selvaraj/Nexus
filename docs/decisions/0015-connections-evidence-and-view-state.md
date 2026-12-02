@@ -520,6 +520,22 @@ sweeping the rail costs nothing. The card is a dialog for the accessibility tree
 (named by the row) but ignores the pointer, which is the compromise that keeps it
 from stealing hover from the row underneath.
 
+### 30. Message search reads a generated, indexed tsvector
+
+`messages.content_fts` is generated from the content with the `simple`
+configuration and backed by a GIN index; `chat.search` filters and ranks on that
+column. The generation is done by Postgres (`GENERATED ALWAYS … STORED`), so the
+column cannot drift from the text and no write path had to change.
+
+**Why:** the first version was an exact scan that computed `to_tsvector` per row —
+correct, and visibly slow once history grows. `simple` (not `english`) matches how
+the palette query is built, so it works for any language without a second column.
+
+**Consequences:** the column adds storage proportional to message text; that is the
+price of the index. The smoke suite asserts the plan uses the index (with
+sequential scans disabled, because a tiny table would otherwise hide the question)
+so a future schema change cannot silently remove it.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
@@ -610,6 +626,11 @@ from stealing hover from the row underneath.
   place to start.
 - **Preview cards with actions (open, delete, tag).** Rejected: a hover card is
   read, not operated; adding buttons turns a glance into a target you can miss.
+- **An expression index on `to_tsvector('simple', content)`.** Rejected in favour
+  of a generated column: the column can be selected and ranked directly, and it is
+  the same shape the chunk index already uses.
+- **Keeping the exact scan and documenting the cost.** Rejected: "works at personal
+  scale" stops being true the moment someone imports a year of notes.
 - **A prompt-level "only use these sources" instruction instead of a filter.**
   Rejected: the model can ignore it, and the other documents would still be sent
   as context.
