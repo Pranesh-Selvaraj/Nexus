@@ -259,6 +259,18 @@ export const SETTING_DEFS: SettingDef[] = [
     group: 'retrieval',
   },
   {
+    key: 'rag.fullTextMaxChars',
+    label: 'Whole-document cutoff (characters)',
+    description:
+      'When a question is scoped to named sources and they fit within this many characters, their full text is sent instead of retrieved passages — complete and cheaper. 0 disables it and always uses retrieval.',
+    type: 'number',
+    env: null,
+    default: 50000,
+    min: 0,
+    max: 500000,
+    group: 'retrieval',
+  },
+  {
     key: 'rag.maxContextTokens',
     label: 'Context budget (tokens)',
     description:

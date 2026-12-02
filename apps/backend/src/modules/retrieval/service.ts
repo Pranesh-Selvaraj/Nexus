@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import { sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 
 import type {
   RetrievalCandidate,
@@ -9,6 +9,7 @@ import type {
 } from '@nexus/contracts';
 
 import { db } from '../../platform/db/index.js';
+import { chunks, documents } from '../../platform/db/schema/index.js';
 import {
   assertChatConfigured,
   embedTextCached,
@@ -18,6 +19,7 @@ import {
 import { getOpenAIClient, sessionHeaders } from '../chat/openai-client.js';
 import { retrievalDuration } from '../../platform/observability/metrics.js';
 import { safeFtsLanguage } from './language.js';
+import { assembleDocument, shouldSendWholeDocument } from './full-text.js';
 import {
   getSetting,
   getSettingBoolean,
@@ -53,6 +55,8 @@ export interface SourceHit {
   cited?: boolean;
   /** True when the source came from an image attached to the question. */
   attached?: boolean;
+  /** True when the source is a document's full text, not a retrieved passage. */
+  fullText?: boolean;
 }
 
 export interface RetrievalProfileConfig {
@@ -429,6 +433,79 @@ export async function rerankHits(
 // ---------------------------------------------------------------------------
 
 /**
+ * The scoped documents as whole sources, or null when they do not fit (or any of
+ * them has no text). Null means "use retrieval": a partial answer assembled from
+ * a document that is too large would truncate silently.
+ */
+async function wholeDocumentSources(
+  workspaceId: string,
+  documentIds: readonly string[],
+  cutoffChars: number,
+): Promise<{ sources: SourceHit[] } | null> {
+  const rows = await db
+    .select({
+      documentId: chunks.documentId,
+      content: chunks.content,
+      metadata: chunks.metadata,
+      tokenCount: chunks.tokenCount,
+      title: documents.title,
+      fileType: documents.fileType,
+    })
+    .from(chunks)
+    .innerJoin(documents, eq(documents.id, chunks.documentId))
+    .where(
+      and(
+        eq(chunks.workspaceId, workspaceId),
+        inArray(chunks.documentId, [...documentIds]),
+        isNull(documents.deletedAt),
+      ),
+    );
+
+  const byDocument = new Map<string, typeof rows>();
+  for (const row of rows) {
+    const list = byDocument.get(row.documentId) ?? [];
+    list.push(row);
+    byDocument.set(row.documentId, list);
+  }
+  if (byDocument.size !== documentIds.length) return null;
+
+  const sources: SourceHit[] = [];
+  for (const documentId of documentIds) {
+    const documentChunks = byDocument.get(documentId) ?? [];
+    const assembled = assembleDocument(
+      documentChunks.map((row) => ({
+        content: row.content,
+        chunkIndex: row.metadata?.chunkIndex ?? 0,
+        page: row.metadata?.page ?? null,
+        pageEnd: row.metadata?.pageEnd ?? null,
+        headingPath: row.metadata?.headingPath ?? [],
+      })),
+    );
+    if (!shouldSendWholeDocument(assembled.chars, cutoffChars)) return null;
+    const first = documentChunks[0];
+    sources.push({
+      id: `${documentId}:full`,
+      documentId,
+      title: first?.title ?? 'Untitled',
+      fileType: first?.fileType ?? null,
+      content: assembled.text,
+      page: assembled.page,
+      pageEnd: assembled.pageEnd,
+      headingPath: assembled.headingPath,
+      // Whole-document context is complete by construction; relevance is not a
+      // per-passage score here, so it is reported as full support.
+      similarity: 1,
+      vectorScore: 1,
+      keywordScore: 1,
+      fusedScore: 1,
+      tokenCount: Math.ceil(assembled.chars / 4),
+      fullText: true,
+    });
+  }
+  return { sources };
+}
+
+/**
  * `AND c.document_id IN (...)` for a scoped question, empty otherwise. Ids are
  * validated UUIDs (see the chat router) and each one is bound, never inlined.
  */
@@ -636,6 +713,41 @@ export async function retrieveForChat(params: {
     vectorWeight,
     keywordWeight,
   });
+
+  // A scoped question about short sources is answered from the documents
+  // themselves: complete, and cheaper than embedding the query. Above the cutoff
+  // the retrieved passages remain the right answer.
+  const fullTextCutoff = await getSettingNumber('rag.fullTextMaxChars');
+  if (scope.length > 0 && fullTextCutoff > 0) {
+    const whole = await wholeDocumentSources(
+      params.workspaceId,
+      scope,
+      fullTextCutoff,
+    );
+    if (whole) {
+      return {
+        sources: whole.sources,
+        searchQuery: params.query,
+        debug: {
+          originalQuery: params.query,
+          searchQuery: params.query,
+          rewritten: false,
+          profile: config.profile,
+          reranked: false,
+          vectorCandidates: 0,
+          keywordCandidates: 0,
+          candidates: [],
+          usedTokens: whole.sources.reduce(
+            (total, source) => total + source.tokenCount,
+            0,
+          ),
+          tokenBudget: config.tokenBudget,
+          minScore: config.minScore,
+          fullText: true,
+        } as RetrievalDebug,
+      };
+    }
+  }
 
   const requestStartedAt = performance.now();
   const searchQuery = config.queryRewrite

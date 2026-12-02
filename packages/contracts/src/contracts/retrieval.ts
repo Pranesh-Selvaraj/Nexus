@@ -28,6 +28,8 @@ export const retrievalDebugSchema = z.object({
   searchQuery: z.string(),
   rewritten: z.boolean(),
   reranked: z.boolean(),
+  /** True when the answer used scoped documents in full instead of retrieval. */
+  fullText: z.boolean().optional(),
   vectorCandidates: z.number().int(),
   keywordCandidates: z.number().int(),
   minScore: z.number(),

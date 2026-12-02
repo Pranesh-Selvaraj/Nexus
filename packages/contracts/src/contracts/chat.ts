@@ -106,6 +106,11 @@ export const sourceSchema = z.object({
   keywordScore: z.number().min(0).optional(),
   /** Reciprocal-rank-fusion score used for ordering. */
   fusedScore: z.number().min(0).optional(),
+  /**
+   * True when this source is the document's full text rather than a retrieved
+   * passage (a scoped question about a short source).
+   */
+  fullText: z.boolean().optional(),
   /** True when the final answer cited this source by number. */
   cited: z.boolean().optional(),
   /**
