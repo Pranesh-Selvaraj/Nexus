@@ -171,12 +171,22 @@ export function authRoutes(): Router {
           email: users.email,
           name: users.name,
           passwordHash: users.passwordHash,
+          disabledAt: users.disabledAt,
         })
         .from(users)
         .where(eq(users.email, email.trim().toLowerCase()))
         .limit(1);
       if (!user || !(await verifyPassword(password, user.passwordHash))) {
         res.status(401).json({ error: 'Invalid credentials' });
+        return;
+      }
+      if (user.disabledAt) {
+        // Distinct from a bad password: the credentials were right, the account
+        // is not usable, and the owner is who can change that.
+        res.status(403).json({
+          error:
+            'This account is disabled. Ask the instance owner to enable it again.',
+        });
         return;
       }
 

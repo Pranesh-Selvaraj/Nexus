@@ -267,6 +267,13 @@
       "when": 1796224803115,
       "tag": "0037_freezing_silvermane",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796225403616,
+      "tag": "0038_mature_spot",
+      "breakpoints": true
     }
   ]
 }

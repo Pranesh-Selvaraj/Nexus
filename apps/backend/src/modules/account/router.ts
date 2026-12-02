@@ -1,4 +1,5 @@
 import { TRPCError } from '@trpc/server';
+import { z } from 'zod';
 import { and, desc, eq, gt, ne, sql } from 'drizzle-orm';
 
 import type { AccountUser, SessionView } from '@nexus/contracts';
@@ -97,6 +98,7 @@ export const accountRouter = t.router({
         email: users.email,
         name: users.name,
         createdAt: users.createdAt,
+        disabledAt: users.disabledAt,
         // Plain SQL on purpose: drizzle renders `${sessions.userId}` unqualified
         // inside a select on `users`, which makes the correlated comparison
         // `user_id = id` resolve against the subquery's own table and always
@@ -117,8 +119,70 @@ export const accountRouter = t.router({
       createdAt: new Date(row.createdAt).toISOString(),
       sessionCount: Number(row.sessionCount),
       isSelf: row.id === ctx.user!.id,
+      disabled: row.disabledAt != null,
     }));
   }),
+
+  /**
+   * Disable or re-enable an account. Disabling signs it out at once and stops its
+   * API keys; nothing is deleted. An owner cannot disable themselves — that is
+   * how an instance loses its only administrator.
+   */
+  setUserDisabled: ownerProcedure
+    .input(userIdInputSchema.extend({ disabled: z.boolean() }))
+    .mutation(async ({ ctx, input }): Promise<{ disabled: boolean }> => {
+      if (input.userId === ctx.user!.id) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'You cannot disable your own account',
+        });
+      }
+      const [row] = await db
+        .update(users)
+        .set({ disabledAt: input.disabled ? new Date() : null })
+        .where(eq(users.id, input.userId))
+        .returning({ id: users.id });
+      if (!row) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'Account not found',
+        });
+      }
+      if (input.disabled) {
+        // Sessions are dropped now rather than at their next request, so the
+        // "signed out everywhere" claim is true the moment the call returns.
+        await db.delete(sessions).where(eq(sessions.userId, input.userId));
+      }
+      return { disabled: input.disabled };
+    }),
+
+  /**
+   * Delete an account and everything it owns. Cascades remove its topics (and
+   * their documents, chunks and conversations), memberships, sessions, API keys,
+   * prompts, notifications and usage rows; messages it wrote in other people's
+   * topics become unattributed rather than vanishing from the transcript.
+   */
+  deleteUser: ownerProcedure
+    .input(userIdInputSchema)
+    .mutation(async ({ ctx, input }): Promise<{ deleted: boolean }> => {
+      if (input.userId === ctx.user!.id) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'You cannot delete your own account',
+        });
+      }
+      const [row] = await db
+        .delete(users)
+        .where(eq(users.id, input.userId))
+        .returning({ id: users.id });
+      if (!row) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'Account not found',
+        });
+      }
+      return { deleted: true };
+    }),
 
   /**
    * Sign an account out everywhere. The account itself is untouched: this ends

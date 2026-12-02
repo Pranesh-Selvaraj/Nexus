@@ -110,12 +110,20 @@ export async function getUserBySessionToken(
       lastSeenAt: sessions.lastSeenAt,
       email: users.email,
       name: users.name,
+      disabledAt: users.disabledAt,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
     .where(eq(sessions.tokenHash, hashToken(token)))
     .limit(1);
   if (!session) return null;
+
+  // Disabling an account must take effect at once, not when its sessions expire:
+  // drop them and treat the request as unauthenticated.
+  if (session.disabledAt) {
+    await db.delete(sessions).where(eq(sessions.userId, session.userId));
+    return null;
+  }
 
   // Touch the row at most hourly: the list is ordered by "last used", and a
   // write on every request would be a cost with no benefit.

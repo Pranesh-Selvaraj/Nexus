@@ -3777,7 +3777,9 @@ try {
         password: 'member-secret',
       }),
     });
-    const memberCookie =
+    // Reassigned after the disable/enable block below: disabling drops the
+    // member's sessions, so this first cookie is dead afterwards.
+    let memberCookie =
       (memberLogin.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
     print(
       'member account can sign in',
@@ -3855,6 +3857,85 @@ try {
     print('a reader cannot upload sources', readerUploadRes.status === 403, {
       status: readerUploadRes.status,
     });
+
+    // --- disabling an account takes effect everywhere at once ----------
+    const ownerMe = await fetch(`${AUTH_BASE}/api/auth/me`, {
+      headers: { cookie },
+    });
+    const authUserId = ((await ownerMe.json()) as { user?: { id?: string } })
+      .user?.id;
+    const disableMember = await fetchJsonAuth(
+      AUTH_BASE,
+      '/trpc/account.setUserDisabled',
+      {
+        method: 'POST',
+        headers: { cookie },
+        body: JSON.stringify({ userId: memberId, disabled: true }),
+      },
+    );
+    const memberAfterDisable = await fetchJsonAuth(
+      AUTH_BASE,
+      '/trpc/workspace.list',
+      { method: 'GET', headers: { cookie: memberCookie } },
+    );
+    const memberRelogin = await fetch(`${AUTH_BASE}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        email: 'member@nexus.dev',
+        password: 'member-secret',
+      }),
+    });
+    print(
+      'a disabled account is signed out and cannot sign in again',
+      disableMember.body?.result?.data?.disabled === true &&
+        memberAfterDisable.body?.error?.data?.code === 'UNAUTHORIZED' &&
+        memberRelogin.status === 403,
+      {
+        sessions: memberAfterDisable.body?.error?.data?.code,
+        login: memberRelogin.status,
+      },
+    );
+
+    const selfDisable = await fetchJsonAuth(
+      AUTH_BASE,
+      '/trpc/account.setUserDisabled',
+      {
+        method: 'POST',
+        headers: { cookie },
+        body: JSON.stringify({ userId: authUserId, disabled: true }),
+      },
+    );
+    print(
+      'the owner cannot disable their own account',
+      selfDisable.body?.error?.data?.code === 'BAD_REQUEST',
+    );
+
+    const enableMember = await fetchJsonAuth(
+      AUTH_BASE,
+      '/trpc/account.setUserDisabled',
+      {
+        method: 'POST',
+        headers: { cookie },
+        body: JSON.stringify({ userId: memberId, disabled: false }),
+      },
+    );
+    const memberReloginOk = await fetch(`${AUTH_BASE}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        email: 'member@nexus.dev',
+        password: 'member-secret',
+      }),
+    });
+    memberCookie =
+      (memberReloginOk.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
+    print(
+      're-enabling an account restores sign-in',
+      enableMember.body?.result?.data?.disabled === false &&
+        memberReloginOk.status === 200 &&
+        memberCookie.startsWith('nexus_session='),
+    );
 
     const promote = await fetchJsonAuth(AUTH_BASE, '/trpc/members.updateRole', {
       method: 'POST',

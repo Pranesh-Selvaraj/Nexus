@@ -11,6 +11,12 @@ export const users = pgTable('users', {
   createdAt: timestamp('created_at', { withTimezone: true })
     .notNull()
     .defaultNow(),
+  /**
+   * A disabled account keeps its data but cannot sign in: login is refused,
+   * existing sessions are signed out, and its API keys stop authenticating. This
+   * is the reversible half of account removal.
+   */
+  disabledAt: timestamp('disabled_at', { withTimezone: true }),
 });
 
 export const sessions = pgTable(

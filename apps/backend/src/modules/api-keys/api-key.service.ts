@@ -12,7 +12,7 @@ import type {
 import { API_SCOPES } from '@nexus/contracts';
 
 import { db } from '../../platform/db/index.js';
-import { apiKeys } from '../../platform/db/schema/index.js';
+import { apiKeys, users } from '../../platform/db/schema/index.js';
 
 /** Prefix of every Nexus API key, so leaked secrets are recognisable. */
 export const API_KEY_NAMESPACE = 'ndx_';
@@ -160,6 +160,15 @@ export async function verifyApiKey(
     .where(and(eq(apiKeys.prefix, prefix), isNull(apiKeys.revokedAt)))
     .limit(1);
   if (!row) return null;
+
+  // A disabled account's keys stop authenticating immediately: disabling has to
+  // mean disabled for every credential the account has.
+  const [owner] = await db
+    .select({ disabledAt: users.disabledAt })
+    .from(users)
+    .where(eq(users.id, row.userId))
+    .limit(1);
+  if (!owner || owner.disabledAt) return null;
 
   const expected = Buffer.from(row.keyHash, 'utf8');
   const actual = Buffer.from(hashApiKey(raw), 'utf8');

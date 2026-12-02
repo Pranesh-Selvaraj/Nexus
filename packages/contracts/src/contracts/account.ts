@@ -29,6 +29,8 @@ export const accountUserSchema = z.object({
   sessionCount: z.number().int().nonnegative(),
   /** The account making the request. */
   isSelf: z.boolean(),
+  /** A disabled account keeps its data but cannot sign in. */
+  disabled: z.boolean(),
 });
 export type AccountUser = z.infer<typeof accountUserSchema>;
 

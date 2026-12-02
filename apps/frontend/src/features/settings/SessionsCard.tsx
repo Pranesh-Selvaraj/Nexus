@@ -116,6 +116,12 @@ export function AccountsCard() {
   const toast = useToast();
   const utils = trpc.useUtils();
   const users = trpc.account.users.useQuery(undefined);
+  const setDisabled = trpc.account.setUserDisabled.useMutation({
+    onSuccess: () => void utils.account.users.invalidate(),
+  });
+  const deleteUser = trpc.account.deleteUser.useMutation({
+    onSuccess: () => void utils.account.users.invalidate(),
+  });
   const revokeAll = trpc.account.revokeUserSessions.useMutation({
     onSuccess: (result) => {
       void utils.account.users.invalidate();
@@ -139,6 +145,11 @@ export function AccountsCard() {
                   you
                 </span>
               )}
+              {user.disabled && (
+                <span className="rounded border border-amber-800/60 bg-amber-950/30 px-1 text-[10px] text-amber-300">
+                  disabled
+                </span>
+              )}
             </p>
             <p className="mt-0.5 text-[11px] text-zinc-500">
               {user.email} · joined{' '}
@@ -147,15 +158,44 @@ export function AccountsCard() {
               {user.sessionCount === 1 ? '' : 's'}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => revokeAll.mutate({ userId: user.id })}
-            disabled={revokeAll.isPending || user.sessionCount === 0}
-            aria-label={`Sign out ${user.email} everywhere`}
-            className="shrink-0 rounded-lg border border-line px-2 py-1 text-[11px] text-zinc-400 transition-colors hover:bg-surface-hover hover:text-red-300 disabled:opacity-40"
-          >
-            Sign out everywhere
-          </button>
+          <span className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={() => revokeAll.mutate({ userId: user.id })}
+              disabled={revokeAll.isPending || user.sessionCount === 0}
+              aria-label={`Sign out ${user.email} everywhere`}
+              className="rounded-lg border border-line px-2 py-1 text-[11px] text-zinc-400 transition-colors hover:bg-surface-hover disabled:opacity-40"
+            >
+              Sign out
+            </button>
+            {!user.isSelf && (
+              <>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDisabled.mutate({
+                      userId: user.id,
+                      disabled: !user.disabled,
+                    })
+                  }
+                  disabled={setDisabled.isPending}
+                  aria-label={`${user.disabled ? 'Enable' : 'Disable'} ${user.email}`}
+                  className="rounded-lg border border-line px-2 py-1 text-[11px] text-zinc-400 transition-colors hover:bg-surface-hover hover:text-amber-300 disabled:opacity-40"
+                >
+                  {user.disabled ? 'Enable' : 'Disable'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => deleteUser.mutate({ userId: user.id })}
+                  disabled={deleteUser.isPending}
+                  aria-label={`Delete ${user.email}`}
+                  className="rounded-lg border border-line px-2 py-1 text-[11px] text-zinc-400 transition-colors hover:bg-surface-hover hover:text-red-300 disabled:opacity-40"
+                >
+                  Delete
+                </button>
+              </>
+            )}
+          </span>
         </li>
       ))}
       {users.isSuccess && (users.data ?? []).length === 0 && (
