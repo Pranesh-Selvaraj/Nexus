@@ -230,6 +230,24 @@ destructive action the chat surface offered.
 reachable by id (a link keeps working). Deleting remains available for the cases
 where removal is the point.
 
+### 14. Sources can be added from the composer, but not auto-scoped
+
+The composer's paperclip opens a panel with the two ways in the rail already
+offers (a file upload and a URL ingest). Both call the same server paths, so
+ingestion, limits, magic-byte validation and SSRF protection are unchanged.
+
+A newly added source is **not** automatically added to the `@` scope of the next
+question. Indexing is asynchronous; scoping to a document with no passages yet
+would produce an empty retrieval and an answer that says it does not know, for a
+reason the learner cannot see.
+
+**Why:** attaching the paper you are about to ask about is part of asking, and
+leaving the composer to do it loses the thread.
+
+**Consequences:** the source appears in the rail with its indexing state and
+becomes citable when ready. The panel is honest about that ("usable once
+indexing finishes") instead of implying the next answer will use it.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
@@ -254,6 +272,9 @@ where removal is the point.
   with one nullable column instead of a parent pointer and a current-leaf model.
 - **Soft-delete with a trash bin.** Rejected in favour of archive: trash implies
   a retention clock, and the point here is keeping a thread you still want.
+- **Auto-scoping a newly attached source.** Rejected: the document is still
+  indexing, so the first question would be answered from nothing and look like a
+  retrieval failure rather than a timing one.
 - **A prompt-level "only use these sources" instruction instead of a filter.**
   Rejected: the model can ignore it, and the other documents would still be sent
   as context.
