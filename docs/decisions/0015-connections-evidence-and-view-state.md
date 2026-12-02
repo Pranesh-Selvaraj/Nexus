@@ -648,6 +648,24 @@ keeps the display order stable across a rename instead of shuffling it.
 the whole `chat` query namespace after a change, because the header, the rail and
 the palette all read tags from different queries.
 
+### 37. Comparison inside a chat is transient, and keeping an answer re-asks
+
+`chat.compareAnswers` runs **one** retrieval pass and asks 2-4 models about it,
+collecting each answer into a string (`Promise.allSettled`, so one failing model
+cannot hide the others). Nothing is persisted. **Keep this answer** sends the
+question again through the normal `chat.ask` path with that model, so the kept
+answer is a real turn with citations, usage and history.
+
+**Why:** the value of a comparison is the shared evidence — identity of sources is
+what makes the difference meaningful. Persisting all columns would either create
+four assistant messages for one question or a schema for "alternatives" that
+nothing else uses; re-asking keeps one canonical path for what becomes history.
+
+**Consequences:** keeping costs one extra generation, which the button implies. The
+composer's send is split into `submit` (routes to a comparison when 2+ models are
+chosen) and `handleSend` (always sends), so keeping an answer cannot re-enter the
+comparison — a bug the first version had, caught by the browser test.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
@@ -757,6 +775,9 @@ the palette all read tags from different queries.
 - **Persisting quiz answers as study attempts.** Rejected: a quiz you answered once
   in passing is not a spaced review, and silently feeding it to FSRS would make
   the schedule lie.
+- **Storing every compared answer as a message.** Rejected: one question would
+  produce four assistant turns, and the transcript would stop answering "what did
+  we conclude".
 - **A tag registry table with ids.** Rejected: it exists only to be joined, and
   every rename becomes a migration of two tables. A value that is rewritten is
   simpler and cannot go stale.
