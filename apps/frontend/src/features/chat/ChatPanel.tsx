@@ -27,6 +27,7 @@ import {
   TrashIcon,
 } from './icons';
 import { CommandMenu } from './CommandMenu';
+import { PromptVariables } from './PromptVariables';
 import { ComposerSources } from './ComposerSources';
 import { MentionMenu } from './MentionMenu';
 import {
@@ -41,6 +42,7 @@ import {
   CHAT_COMMANDS,
   commandQuery,
   filterCommands,
+  promptCommand,
 } from './commands';
 import { EvidenceDock } from './EvidenceDock';
 import {
@@ -51,6 +53,7 @@ import {
   type QueuedQuestion,
 } from './queue';
 import { createViewStateStore } from './view-state';
+import { fillPromptTemplate, parsePromptVariables } from '@nexus/contracts';
 import { RetrievalInspector } from './RetrievalInspector';
 import { IconBook } from '../../components/Icons';
 import { SourcesPanel } from './SourcesPanel';
@@ -285,6 +288,12 @@ export function ChatPanel({
       if (flushTimer.current !== null) window.clearTimeout(flushTimer.current);
     },
     [],
+  );
+
+  const savedPrompts = trpc.prompts.list.useQuery(undefined);
+  const savedCommands = useMemo(
+    () => (savedPrompts.data ?? []).map((prompt) => promptCommand(prompt)),
+    [savedPrompts.data],
   );
 
   const documents = trpc.document.listByWorkspace.useQuery(
@@ -852,7 +861,10 @@ export function ChatPanel({
       setCommandMenu(null);
       return;
     }
-    const items = filterCommands(query.query);
+    const items = filterCommands(query.query, [
+      ...CHAT_COMMANDS,
+      ...savedCommands,
+    ]);
     if (items.length === 0) {
       setCommandMenu(null);
       return;
@@ -865,8 +877,28 @@ export function ChatPanel({
     }));
   }
 
+  const [promptVariables, setPromptVariables] = useState<{
+    command: (typeof CHAT_COMMANDS)[number];
+    start: number;
+    caret: number;
+    names: string[];
+  } | null>(null);
+
   function runCommand(command: (typeof CHAT_COMMANDS)[number]): void {
     if (!commandMenu) return;
+    const names = parsePromptVariables(command.template);
+    if (names.length > 0) {
+      // Ask for the values first: a prompt with an unfilled {{variable}} is an
+      // instruction the model cannot follow.
+      setPromptVariables({
+        command,
+        start: commandMenu.start,
+        caret: commandMenu.caret,
+        names,
+      });
+      setCommandMenu(null);
+      return;
+    }
     const result = applyCommand(
       input,
       commandMenu.start,
@@ -1998,6 +2030,29 @@ export function ChatPanel({
                   </div>
                 )}
                 <div className="relative flex items-end gap-2 rounded-lg border border-zinc-800 bg-zinc-900 p-1.5">
+                  {promptVariables && (
+                    <PromptVariables
+                      name={promptVariables.command.label}
+                      names={promptVariables.names}
+                      onCancel={() => setPromptVariables(null)}
+                      onInsert={(values) => {
+                        const filled = fillPromptTemplate(
+                          promptVariables.command.template,
+                          values,
+                        );
+                        const result = applyCommand(
+                          input,
+                          promptVariables.start,
+                          promptVariables.caret,
+                          { ...promptVariables.command, template: filled },
+                        );
+                        setInput(result.text);
+                        viewState.current.setDraft(result.text);
+                        pendingCaret.current = result.caret;
+                        setPromptVariables(null);
+                      }}
+                    />
+                  )}
                   {mentionMenu && (
                     <MentionMenu
                       id="composer-mentions"

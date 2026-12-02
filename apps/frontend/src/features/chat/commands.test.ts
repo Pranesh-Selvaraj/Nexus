@@ -5,6 +5,7 @@ import {
   CHAT_COMMANDS,
   commandQuery,
   filterCommands,
+  promptCommand,
   type ChatCommand,
 } from './commands';
 
@@ -82,5 +83,33 @@ describe('applyCommand', () => {
   it('places the caret at the end of the inserted template', () => {
     const result = applyCommand('/exp', 0, 4, command);
     expect(result.text.slice(0, result.caret)).toBe(command.template);
+  });
+});
+
+describe('promptCommand', () => {
+  it('turns a saved prompt into a / command with its body as the template', () => {
+    const command = promptCommand({
+      id: '11111111-1111-4111-8111-111111111111',
+      name: 'Explain like I am 12',
+      body: 'Explain {{topic}} for a beginner.',
+      variables: ['topic'],
+    });
+    expect(command).toMatchObject({
+      source: 'saved',
+      name: 'explain-like-i-am-12',
+      label: 'Explain like I am 12',
+      template: 'Explain {{topic}} for a beginner.',
+    });
+    expect(command.description).toBe('Asks for topic');
+  });
+
+  it('describes a variable-free prompt as a saved prompt', () => {
+    const command = promptCommand({
+      id: 'p1',
+      name: 'Quiz me',
+      body: 'Quiz me on this.',
+      variables: [],
+    });
+    expect(command.description).toBe('Your saved prompt');
   });
 });

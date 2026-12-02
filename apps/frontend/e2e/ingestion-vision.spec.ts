@@ -22,7 +22,10 @@ const TINY_PNG = Buffer.from(
   'base64',
 );
 
-const ARTICLE_PORT = 3210;
+// An ephemeral port: a fixed one collides with whatever else the machine runs
+// (a published container, another dev server) and fails the suite for a reason
+// that has nothing to do with Nexus.
+let articlePort = 0;
 
 const ARTICLE_HTML = `<!doctype html>
 <html><head><title>Hybrid Retrieval Explained</title></head>
@@ -47,8 +50,13 @@ test.beforeAll(async () => {
     res.end(ARTICLE_HTML);
   });
   await new Promise<void>((resolve) =>
-    articleServer?.listen(ARTICLE_PORT, () => resolve()),
+    articleServer?.listen(0, '127.0.0.1', () => resolve()),
   );
+  const address = articleServer?.address();
+  if (!address || typeof address === 'string') {
+    throw new Error('Article server did not bind to a TCP port');
+  }
+  articlePort = address.port;
 });
 
 test.afterAll(async () => {
@@ -174,7 +182,7 @@ test('image ingestion, vision analysis, vision chat and url import', async ({
   // --- url ingestion ----------------------------------------------------
   await page
     .getByPlaceholder('Paste an article or YouTube URL')
-    .fill(`http://127.0.0.1:${ARTICLE_PORT}/hybrid-retrieval`);
+    .fill(`http://127.0.0.1:${articlePort}/hybrid-retrieval`);
   await page.getByRole('button', { name: 'Add URL' }).click();
   await expect(page.getByText(/Queued the article \(\d+ words\)/)).toBeVisible({
     timeout: 30_000,
@@ -194,7 +202,7 @@ test('image ingestion, vision analysis, vision chat and url import', async ({
   // Re-importing the same URL is reported as already present.
   await page
     .getByPlaceholder('Paste an article or YouTube URL')
-    .fill(`http://127.0.0.1:${ARTICLE_PORT}/hybrid-retrieval`);
+    .fill(`http://127.0.0.1:${articlePort}/hybrid-retrieval`);
   await page.getByRole('button', { name: 'Add URL' }).click();
   await expect(page.getByText(/already in this workspace/)).toBeVisible({
     timeout: 30_000,

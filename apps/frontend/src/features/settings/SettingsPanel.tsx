@@ -27,6 +27,7 @@ import {
   type NavItem,
 } from './SettingsNav';
 import { ConnectionsPanel } from './ConnectionsPanel';
+import { PromptLibraryCard } from '../prompts/PromptLibraryCard';
 import { SettingsCard, SettingsSection } from './SettingsSection';
 import {
   CHAT_PRESETS,
@@ -702,6 +703,15 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                       ])}
                     </SettingsCard>
                   </>
+                )}
+
+                {section.id === 'tutor' && (
+                  <SettingsCard
+                    title="Prompt library"
+                    description="Saved instructions that appear as / commands in the composer. Use {{variable}} where the composer should ask you for a value."
+                  >
+                    <PromptLibraryCard />
+                  </SettingsCard>
                 )}
 
                 {section.id === 'tutor' && (

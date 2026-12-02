@@ -1,3 +1,5 @@
+import { promptSlug } from '@nexus/contracts';
+
 /**
  * The composer is a command surface, not just a text box.
  *
@@ -10,6 +12,8 @@
 
 export interface ChatCommand {
   id: string;
+  /** Where the command came from: built in, or the learner's prompt library. */
+  source?: 'builtin' | 'saved';
   /** What the learner types after the slash. */
   name: string;
   label: string;
@@ -68,6 +72,32 @@ export const CHAT_COMMANDS: readonly ChatCommand[] = [
       'Here is my explanation. Point out what is wrong or missing, cite the sources that disagree, and ask one follow-up question.',
   },
 ];
+
+/**
+ * A saved prompt as a composer command. The slug keeps `/` names typeable; the
+ * body is the template, so variables are parsed by the same rules the library
+ * uses.
+ */
+export function promptCommand(prompt: {
+  id: string;
+  name: string;
+  body: string;
+  description?: string | null;
+  variables: readonly string[];
+}): ChatCommand {
+  return {
+    id: `prompt:${prompt.id}`,
+    source: 'saved',
+    name: promptSlug(prompt.name),
+    label: prompt.name,
+    description:
+      prompt.description ??
+      (prompt.variables.length > 0
+        ? `Asks for ${prompt.variables.join(', ')}`
+        : 'Your saved prompt'),
+    template: prompt.body,
+  };
+}
 
 /**
  * The active command query, when the caret sits in a `/word` token at the
