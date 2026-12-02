@@ -321,6 +321,27 @@ request. Revoking the current session signs this browser out on its next request
 is _not_ part of this: ending sessions and removing an identity are different
 decisions.
 
+### 19. A scoped question about a short source uses the whole document
+
+When a question carries `documentIds` and the named documents together fit under
+`rag.fullTextMaxChars` (default 50 000, `0` disables), retrieval is skipped: the
+documents' chunks are assembled in reading order into one source per document,
+marked `fullText`, and the answer is generated from that. Above the cutoff the
+normal scoped retrieval runs.
+
+**Why:** "what does _this_ paper say about method?" needs the paper, not the three
+chunks that share words with the question. Below the cutoff this is both more
+complete and cheaper (no query embedding, no candidate search).
+
+**Consequences:** the assembled text is built from stored chunks, so it is exact
+for text-like formats and inherits any chunking loss for tables. A document that
+is too large falls back to retrieval instead of being truncated; a scoped
+document with no text (still indexing) also falls back, and the answer says it has
+no sources rather than inventing context. The cutoff is an instance setting, so an
+operator can disable the mode with `0`. `partsWithinCutoff` was considered and
+dropped: sending the first N characters of a long document would answer from a
+truncated source without saying so.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
@@ -366,6 +387,9 @@ decisions.
   DOM is a token in a screenshot, a log and a support ticket.
 - **A write per request for exact "last used".** Rejected: an hourly touch is
   accurate enough for a session list and costs nothing at rest.
+- **Truncating a too-large document to the cutoff.** Rejected: a partial document
+  answers confidently from text the learner did not choose, which is worse than
+  falling back to retrieval.
 - **A prompt-level "only use these sources" instruction instead of a filter.**
   Rejected: the model can ignore it, and the other documents would still be sent
   as context.
