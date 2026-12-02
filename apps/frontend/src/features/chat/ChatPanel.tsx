@@ -2,6 +2,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 
 import {
+  normalizeTags,
   VISION_MODES,
   type RetrievalDebug,
   type Source,
@@ -327,6 +328,13 @@ export function ChatPanel({
       }
     },
   });
+  const setTags = trpc.chat.setTags.useMutation({
+    onSuccess: () => {
+      void utils.chat.listByWorkspace.invalidate({ workspaceId });
+      void utils.chat.recent.invalidate();
+    },
+  });
+  const [tagDraft, setTagDraft] = useState('');
   const archiveConversation = trpc.chat.archive.useMutation({
     onSuccess: () => {
       void utils.chat.listByWorkspace.invalidate({ workspaceId });
@@ -1048,9 +1056,27 @@ export function ChatPanel({
     [conversations.data],
   );
 
-  const activeTitle = conversations.data?.find(
-    (c) => c.id === activeConversationId,
-  )?.title;
+  const activeConversation = conversations.data?.find(
+    (conversation) => conversation.id === activeConversationId,
+  );
+  const activeTitle = activeConversation?.title;
+  const activeTags = activeConversation?.tags ?? [];
+
+  function addTag(): void {
+    const tag = tagDraft.trim();
+    if (!activeConversationId || tag === '') return;
+    const next = normalizeTags([...activeTags, tag]);
+    setTagDraft('');
+    setTags.mutate({ conversationId: activeConversationId, tags: next });
+  }
+
+  function removeTag(tag: string): void {
+    if (!activeConversationId) return;
+    setTags.mutate({
+      conversationId: activeConversationId,
+      tags: activeTags.filter((existing) => existing !== tag),
+    });
+  }
 
   const streaming = pending !== null;
 
@@ -1108,6 +1134,9 @@ export function ChatPanel({
                       {' · '}
                       {conversation.messageCount} message
                       {conversation.messageCount === 1 ? '' : 's'}
+                      {conversation.tags && conversation.tags.length > 0
+                        ? ` · #${conversation.tags.join(' #')}`
+                        : ''}
                     </span>
                   </button>
                   <button
@@ -1183,6 +1212,42 @@ export function ChatPanel({
                     ? 'Saved conversation · grounded in your documents'
                     : 'Answers are grounded in your uploaded documents'}
               </p>
+              {activeConversationId && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                  {activeTags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-hover px-2 py-0.5 text-[10px] text-zinc-300"
+                    >
+                      #{tag}
+                      <button
+                        type="button"
+                        onClick={() => removeTag(tag)}
+                        aria-label={`Remove tag ${tag}`}
+                        className="text-zinc-500 hover:text-red-300"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                  <input
+                    value={tagDraft}
+                    onChange={(event) => setTagDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        addTag();
+                      }
+                      if (event.key === 'Escape') setTagDraft('');
+                    }}
+                    onBlur={() => addTag()}
+                    aria-label="Add tag"
+                    placeholder={activeTags.length === 0 ? 'Add tag…' : '+'}
+                    maxLength={24}
+                    className="w-20 rounded-full border border-dashed border-line bg-transparent px-2 py-0.5 text-[10px] text-zinc-300 outline-none placeholder:text-zinc-600 focus:border-nexus-500 focus:w-32"
+                  />
+                </div>
+              )}
               {conversations.data && conversations.data.length > 0 && (
                 <select
                   value={activeConversationId ?? ''}

@@ -48,6 +48,7 @@ export function GlobalPalette({ open, onClose, onNavigate, onAction }: Props) {
         id: conversation.id,
         title: conversation.title,
         workspaceName: conversation.workspaceName,
+        tags: conversation.tags ?? [],
       })),
     [recent.data],
   );

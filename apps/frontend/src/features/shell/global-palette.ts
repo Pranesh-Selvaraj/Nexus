@@ -16,6 +16,8 @@ export interface PaletteConversation {
   id: string;
   title: string;
   workspaceName: string;
+  /** Included in the hint so typing a tag finds its conversations. */
+  tags?: readonly string[];
 }
 
 export type PaletteItemKind =
@@ -114,7 +116,9 @@ export function paletteItems(
       id: `conversation-${conversation.id}`,
       kind: 'conversation',
       label: conversation.title,
-      hint: conversation.workspaceName,
+      hint: conversation.tags?.length
+        ? `${conversation.workspaceName} · #${conversation.tags.join(' #')}`
+        : conversation.workspaceName,
       path: `/conversations/${conversation.id}`,
     }),
   );

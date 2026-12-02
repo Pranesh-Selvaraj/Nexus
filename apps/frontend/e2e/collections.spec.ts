@@ -77,3 +77,61 @@ test('a shared collection can be attached to a topic and its sources used', asyn
     }),
   ).toHaveCount(0);
 });
+
+test('a conversation can be tagged, and the tag finds it in the palette', async ({
+  page,
+}) => {
+  const api = `http://127.0.0.1:${process.env.E2E_API_PORT ?? '3000'}`;
+  const created = await page.request.post(`${api}/trpc/workspace.create`, {
+    data: { name: `Tags E2E ${Date.now()}` },
+  });
+  const topicId = (await created.json()).result.data.id;
+  await page.goto(`/topics/${topicId}`, { waitUntil: 'networkidle' });
+
+  const composer = page.getByRole('textbox', { name: 'Message' });
+  await composer.fill('What is entropy?');
+  await composer.press('Enter');
+  await expect(
+    page
+      .locator('p')
+      .filter({ hasText: 'Stub answer: Nexus is a retrieval-augmented' })
+      .first(),
+  ).toBeVisible({ timeout: 30_000 });
+
+  // Tag the open conversation from its header.
+  const tagInput = page.getByRole('textbox', { name: 'Add tag' });
+  await expect(tagInput).toBeVisible();
+  await tagInput.fill('chapter-4');
+  await tagInput.press('Enter');
+  await expect(page.getByText('#chapter-4').first()).toBeVisible({
+    timeout: 15_000,
+  });
+
+  // It survives a reload and shows on the history row.
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(page.getByText(/chapter-4/).first()).toBeVisible();
+
+  // ⌘K finds the conversation by its tag.
+  await page.keyboard.press('Control+k');
+  const search = page.getByRole('textbox', { name: 'Search Nexus' });
+  await search.fill('chapter-4');
+  const palette = page.getByRole('dialog', { name: 'Search Nexus' });
+  await expect(
+    palette
+      .getByRole('option')
+      .filter({ hasText: /chapter-4/ })
+      .first(),
+  ).toBeVisible({ timeout: 10_000 });
+
+  // Removing the tag takes it off the conversation. The reload left the topic
+  // without an open chat, so reopen it from History first.
+  await page.keyboard.press('Escape');
+  const history = page.locator('aside').filter({ hasText: 'History' });
+  await history
+    .getByRole('button')
+    .filter({ hasText: /message/ })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'Remove tag chapter-4' }).click();
+  await expect(page.getByText('#chapter-4')).toHaveCount(0);
+});
