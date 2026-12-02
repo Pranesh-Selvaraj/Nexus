@@ -178,3 +178,40 @@ body {
   content: '▍';
   @apply animate-pulse;
 }
+
+/* ---------------------------------------------------------------------------
+   Reading comfort (Settings → Appearance). Three independent per-device
+   choices: text size, reading width, message density. Applied as attributes on
+   <html> so a change repaints without touching component state.
+   --------------------------------------------------------------------------- */
+.markdown-body {
+  font-size: 0.9375rem;
+}
+html[data-chat-font='small'] .markdown-body {
+  font-size: 0.875rem;
+}
+html[data-chat-font='large'] .markdown-body {
+  font-size: 1.0625rem;
+}
+
+.chat-reading {
+  width: 100%;
+}
+html[data-chat-width='narrow'] .chat-reading {
+  max-width: 44rem;
+  margin-inline: auto;
+}
+html[data-chat-width='comfortable'] .chat-reading {
+  max-width: 60rem;
+  margin-inline: auto;
+}
+html[data-chat-width='wide'] .chat-reading {
+  max-width: none;
+}
+
+html[data-chat-density='compact'] .chat-message {
+  padding-block: 0.25rem;
+}
+html[data-chat-density='comfortable'] .chat-message {
+  padding-block: 0.5rem;
+}

@@ -33,4 +33,6 @@ export interface PendingQuestion {
   temporary?: boolean;
   model?: string;
   reasoningEffort?: string;
+  /** Documents the question is restricted to (composer `@` mentions). */
+  documentIds?: string[];
 }

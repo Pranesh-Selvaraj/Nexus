@@ -2,91 +2,134 @@ import type { Source } from '@nexus/contracts';
 import { pct } from './utils';
 import { isImageFileType } from '@nexus/contracts';
 import { documentImageUrl } from '../../lib/document-format';
+import { citationHref } from './citations';
 
 export function SourcesPanel({
   sources,
   onInspect,
+  onOpenEvidence,
 }: {
   sources: Source[];
   onInspect?: () => void;
+  /** Open the docked evidence panel (passages beside the answer). */
+  onOpenEvidence?: () => void;
 }) {
   return (
     <div className="mt-3 border-t border-zinc-800 pt-2">
-      <div className="mb-1.5 flex items-center justify-between">
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
         <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
           Sources
         </p>
-        {onInspect && (
-          <button
-            onClick={onInspect}
-            className="text-[10px] text-nexus-300 hover:underline"
-          >
-            Why these sources?
-          </button>
-        )}
+        <span className="flex items-center gap-3">
+          {onOpenEvidence && (
+            <button
+              type="button"
+              onClick={onOpenEvidence}
+              className="text-[10px] text-nexus-300 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexus-400"
+            >
+              Read the passages
+            </button>
+          )}
+          {onInspect && (
+            <button
+              type="button"
+              onClick={onInspect}
+              className="text-[10px] text-nexus-300 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexus-400"
+            >
+              Why these sources?
+            </button>
+          )}
+        </span>
       </div>
       <div className="space-y-1">
-        {sources.map((source, i) => (
-          <details
-            key={source.id}
-            className="group rounded-lg border border-zinc-800 bg-zinc-950/60 px-2.5 py-1.5"
-          >
-            <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs text-zinc-300">
-              <span className="shrink-0 font-mono text-nexus-400">{i + 1}</span>
-              {source.cited && (
-                <span
-                  title="Cited in the answer"
-                  className="shrink-0 text-emerald-400"
+        {sources.map((source, i) => {
+          const number = source.citationNumber ?? i + 1;
+          // Passages after the first from the same document share its number;
+          // showing it muted keeps the list honest without looking like a bug.
+          const firstOfDocument =
+            sources.findIndex(
+              (other) => other.documentId === source.documentId,
+            ) === i;
+          return (
+            <details
+              key={source.id}
+              className="group rounded-lg border border-zinc-800 bg-zinc-950/60 px-2.5 py-1.5"
+            >
+              <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs text-zinc-300">
+                <a
+                  href={citationHref(source.citationNumber ?? i + 1)}
+                  onClick={(event) => {
+                    if (!onOpenEvidence) return;
+                    event.preventDefault();
+                    onOpenEvidence();
+                  }}
+                  className="shrink-0 font-mono text-nexus-400 hover:text-nexus-200"
+                  aria-label={`Source ${number}`}
+                  title={
+                    firstOfDocument
+                      ? `Source ${number}`
+                      : `Another passage from source ${number}`
+                  }
                 >
-                  ✓
-                </span>
-              )}
-              <span className="shrink-0 text-zinc-600">·</span>
-              <span className="min-w-0 flex-1 truncate">{source.title}</span>
-              {source.page != null && (
+                  <span className={firstOfDocument ? '' : 'opacity-50'}>
+                    {number}
+                  </span>
+                </a>
+                {source.cited && (
+                  <span
+                    title="Cited in the answer"
+                    className="shrink-0 text-emerald-400"
+                  >
+                    ✓
+                  </span>
+                )}
+                <span className="shrink-0 text-zinc-600">·</span>
+                <span className="min-w-0 flex-1 truncate">{source.title}</span>
+                {source.page != null && (
+                  <span className="shrink-0 text-zinc-600">
+                    p.{source.page}
+                    {source.pageEnd != null && source.pageEnd !== source.page
+                      ? `–${source.pageEnd}`
+                      : ''}
+                  </span>
+                )}
                 <span className="shrink-0 text-zinc-600">
-                  p.{source.page}
-                  {source.pageEnd != null && source.pageEnd !== source.page
-                    ? `–${source.pageEnd}`
-                    : ''}
+                  {Math.round(source.similarity * 100)}%
                 </span>
-              )}
-              <span className="shrink-0 text-zinc-600">
-                {Math.round(source.similarity * 100)}%
-              </span>
-            </summary>
-            {source.headingPath && source.headingPath.length > 0 && (
-              <p className="mt-1 text-[10px] uppercase tracking-wide text-zinc-600">
-                {source.headingPath.join(' › ')}
-              </p>
-            )}
-            {isImageFileType(source.fileType) && (
-              <div className="mt-1.5 flex items-start gap-2">
-                <img
-                  src={documentImageUrl(source.documentId)}
-                  alt=""
-                  className="h-16 w-16 shrink-0 rounded border border-zinc-800 object-cover"
-                />
-                <p className="text-[10px] text-zinc-600">
-                  {source.attached
-                    ? `Attached image - its indexed description is source ${i + 1}`
-                    : `Image source ${i + 1}`}
+              </summary>
+              {source.headingPath && source.headingPath.length > 0 && (
+                <p className="mt-1 text-[10px] uppercase tracking-wide text-zinc-600">
+                  {source.headingPath.join(' › ')}
                 </p>
-              </div>
-            )}
-            <p className="mt-1.5 whitespace-pre-wrap text-xs leading-relaxed text-zinc-500 group-open:line-clamp-none line-clamp-4">
-              {source.content}
-            </p>
-            {(source.vectorScore != null ||
-              source.keywordScore != null ||
-              source.fusedScore != null) && (
-              <p className="mt-1 text-[10px] text-zinc-600">
-                vector {pct(source.vectorScore)} · keyword{' '}
-                {pct(source.keywordScore)} · fused {pct(source.fusedScore)}
+              )}
+              {isImageFileType(source.fileType) && (
+                <div className="mt-1.5 flex items-start gap-2">
+                  <img
+                    src={documentImageUrl(source.documentId)}
+                    alt=""
+                    className="h-16 w-16 shrink-0 rounded border border-zinc-800 object-cover"
+                  />
+                  <p className="text-[10px] text-zinc-600">
+                    {source.attached
+                      ? `Attached image - its indexed description is source ${source.citationNumber ?? i + 1}`
+                      : `Image source ${source.citationNumber ?? i + 1}`}
+                  </p>
+                </div>
+              )}
+              <p className="mt-1.5 whitespace-pre-wrap text-xs leading-relaxed text-zinc-500 group-open:line-clamp-none line-clamp-4">
+                {source.content}
               </p>
-            )}
-          </details>
-        ))}
+              {(source.vectorScore != null ||
+                source.keywordScore != null ||
+                source.fusedScore != null) && (
+                <p className="mt-1 text-[10px] text-zinc-600">
+                  vector {pct(source.vectorScore)} · keyword{' '}
+                  {pct(source.keywordScore)} · fused {pct(source.fusedScore)}
+                </p>
+              )}
+            </details>
+          );
+        })}
       </div>
     </div>
   );

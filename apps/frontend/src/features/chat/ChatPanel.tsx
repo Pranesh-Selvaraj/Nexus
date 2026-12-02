@@ -26,6 +26,30 @@ import {
   StopIcon,
   TrashIcon,
 } from './icons';
+import { CommandMenu } from './CommandMenu';
+import { MentionMenu } from './MentionMenu';
+import {
+  filterMentions,
+  mentionQuery,
+  removeMentionToken,
+  scopeLabel,
+  type MentionDocument,
+} from './mentions';
+import {
+  applyCommand,
+  CHAT_COMMANDS,
+  commandQuery,
+  filterCommands,
+} from './commands';
+import { EvidenceDock } from './EvidenceDock';
+import {
+  dequeue,
+  enqueue,
+  queueLabel,
+  removeQueued,
+  type QueuedQuestion,
+} from './queue';
+import { createViewStateStore } from './view-state';
 import { RetrievalInspector } from './RetrievalInspector';
 import { IconBook } from '../../components/Icons';
 import { SourcesPanel } from './SourcesPanel';
@@ -99,6 +123,45 @@ export function ChatPanel({
     y: number;
   } | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  // Drafts and reading position are kept per conversation for this tab, so
+  // switching away and back does not lose either (see view-state.ts).
+  const viewState = useRef(createViewStateStore());
+  // `/` command palette state: which token is open and which command is active.
+  const [commandMenu, setCommandMenu] = useState<{
+    start: number;
+    caret: number;
+    items: ReturnType<typeof filterCommands>;
+    activeIndex: number;
+  } | null>(null);
+  const pendingCaret = useRef<number | null>(null);
+  // Escape dismisses the palette for the current text only; typing again
+  // reopens it. Without this the keyup handler would immediately reopen it.
+  const commandDismissed = useRef<string | null>(null);
+  // Sources the question is scoped to (`@` mentions). Empty means the topic.
+  const [scope, setScope] = useState<MentionDocument[]>([]);
+  const [mentionMenu, setMentionMenu] = useState<{
+    start: number;
+    caret: number;
+    items: MentionDocument[];
+    activeIndex: number;
+  } | null>(null);
+  const mentionDismissed = useRef<string | null>(null);
+  // Evidence the learner asked to see: the sources of one answer, and - when
+  // they clicked a `[n]` - the document to bring into view.
+  // Editing a question forks the conversation (the old answer is kept).
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(
+    null,
+  );
+  // Questions typed while an answer streams; the first one sends on completion.
+  const [queued, setQueued] = useState<QueuedQuestion[]>([]);
+  // Stream callbacks are created on an earlier render, so they read the live
+  // values through refs: whether a stream is running, and what is waiting.
+  const pendingRef = useRef<PendingQuestion | null>(null);
+  const queuedRef = useRef<QueuedQuestion[]>([]);
+  const [evidence, setEvidence] = useState<{
+    sources: Source[];
+    number: number | null;
+  } | null>(null);
   // Voice capabilities/defaults (dictation engine, TTS provider, speech).
   const voiceConfig = trpc.voice.config.useQuery(undefined);
   // Selection text being read aloud from the floating toolbar.
@@ -191,7 +254,30 @@ export function ChatPanel({
   }, [activeConversationId, historyMessages.data]);
   useEffect(() => {
     streamingRef.current = pending !== null;
+    pendingRef.current = pending;
   }, [pending]);
+
+  useEffect(() => {
+    queuedRef.current = queued;
+  }, [queued]);
+
+  // Restore what this browser was doing in the conversation being opened:
+  // the unsent draft and the reading position. A stream in flight is left
+  // alone because its own effect owns the scroll.
+  const restoredRef = useRef<string | null>(null);
+  useEffect(() => {
+    const selection = `${workspaceId}:${activeConversationId ?? 'new'}`;
+    if (restoredRef.current === selection) return;
+    restoredRef.current = selection;
+    const saved = viewState.current.use(workspaceId, activeConversationId);
+    if (!streamingRef.current) setInput(saved.draft);
+    if (saved.scrollTop > 0) {
+      requestAnimationFrame(() => {
+        const el = scrollContainerRef.current;
+        if (el) el.scrollTop = saved.scrollTop;
+      });
+    }
+  }, [activeConversationId, workspaceId]);
 
   useEffect(
     () => () => {
@@ -199,6 +285,24 @@ export function ChatPanel({
     },
     [],
   );
+
+  const documents = trpc.document.listByWorkspace.useQuery(
+    { workspaceId },
+    { enabled: grounded },
+  );
+  const mentionCandidates = useMemo<MentionDocument[]>(
+    () =>
+      (documents.data ?? [])
+        .filter((document) => document.status === 'ready')
+        .map((document) => ({
+          id: document.id,
+          title: document.title,
+          fileType: document.fileType,
+        })),
+    [documents.data],
+  );
+
+  const forkConversation = trpc.chat.fork.useMutation();
 
   const deleteConversation = trpc.chat.delete.useMutation({
     onSuccess: (_, variables) => {
@@ -396,6 +500,7 @@ export function ChatPanel({
           const sources = streamSources.current;
           const retrieval = streamRetrieval.current;
           resetStreamState();
+          pendingRef.current = null;
           setPending(null);
           setStatus('Answer complete');
           if (id) {
@@ -414,18 +519,20 @@ export function ChatPanel({
               ),
             );
           }
-          const convId = activeConversationId ?? streamStartedFor.current;
+          const convId = streamStartedFor.current ?? activeConversationId;
           if (convId) {
             void utils.chat.messages.invalidate({ conversationId: convId });
           }
           void utils.document.listByWorkspace.invalidate({ workspaceId });
           void conversations.refetch();
+          drainQueue();
           break;
         }
         case 'error': {
           const id = streamMessageId.current;
-          const convId = activeConversationId ?? streamStartedFor.current;
+          const convId = streamStartedFor.current ?? activeConversationId;
           resetStreamState();
+          pendingRef.current = null;
           setPending(null);
           setStatus('Answer failed');
           if (id) {
@@ -439,6 +546,7 @@ export function ChatPanel({
           }
           if (convId)
             void utils.chat.messages.invalidate({ conversationId: convId });
+          drainQueue();
           break;
         }
       }
@@ -457,11 +565,33 @@ export function ChatPanel({
     const el = scrollContainerRef.current;
     if (!el) return;
     setPinnedToBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 120);
+    // Pinned-to-bottom is not worth restoring: it re-pins by itself.
+    viewState.current.setScroll(
+      el.scrollHeight - el.scrollTop - el.clientHeight < 120 ? 0 : el.scrollTop,
+    );
   }
 
-  function handleSend(override?: string) {
+  function handleSend(override?: string, conversationOverride?: string | null) {
     const message = (override ?? input).trim();
-    if (!message || pending) return;
+    if (!message) return;
+    // An answer is already streaming: keep the question instead of dropping it.
+    if (pendingRef.current) {
+      const result = enqueue(queuedRef.current, message, crypto.randomUUID());
+      if (!result.accepted) {
+        toast.push({
+          kind: 'info',
+          message:
+            'Three questions are already waiting — this one was not kept.',
+        });
+      }
+      queuedRef.current = result.queue;
+      setQueued(result.queue);
+      setInput('');
+      viewState.current.setDraft('');
+      setCommandMenu(null);
+      setMentionMenu(null);
+      return;
+    }
     // Attaching images needs a vision-capable provider; the server rejects
     // the turn anyway, so block it before streaming starts.
     if (attachedImages.length > 0 && !visionReady) {
@@ -485,7 +615,10 @@ export function ChatPanel({
     setPending({
       workspaceId,
       message,
-      conversationId: activeConversationId ?? undefined,
+      conversationId:
+        conversationOverride === undefined
+          ? (activeConversationId ?? undefined)
+          : (conversationOverride ?? undefined),
       // The server builds history from persisted messages; the field is kept
       // for wire compatibility only.
       history: [],
@@ -498,8 +631,15 @@ export function ChatPanel({
       reasoningEffort: reasoningEffort || undefined,
       // Omitted when grounded, so the wire stays unchanged for the common case.
       ...(grounded ? {} : { grounded: false }),
+      ...(grounded && scope.length > 0
+        ? { documentIds: scope.map((document) => document.id) }
+        : {}),
     });
     setInput('');
+    // The draft was sent, so this conversation has nothing to restore.
+    viewState.current.setDraft('');
+    setCommandMenu(null);
+    setMentionMenu(null);
     setAttachedImages([]);
     setImagePickerOpen(false);
     setMessages((prev) => [
@@ -561,6 +701,9 @@ export function ChatPanel({
       regenerate: true,
       persona: persona ?? undefined,
       ...(grounded ? {} : { grounded: false }),
+      ...(grounded && scope.length > 0
+        ? { documentIds: scope.map((document) => document.id) }
+        : {}),
     });
     setMessages((prev) => {
       // Drop trailing assistant rows; the server replaces its stored answer.
@@ -589,7 +732,174 @@ export function ChatPanel({
       toast.push({ kind: 'error', message: `Mining failed: ${err.message}` }),
   });
 
+  // ⌘K can send the learner here from any screen; the composer is the target.
+  useEffect(() => {
+    function onFocusComposer() {
+      composerRef.current?.focus();
+    }
+    window.addEventListener('nexus:focus-composer', onFocusComposer);
+    return () =>
+      window.removeEventListener('nexus:focus-composer', onFocusComposer);
+  }, []);
+
+  /** Send the next queued question, if any, once the stream has stopped. */
+  function drainQueue(): void {
+    const { next, rest } = dequeue(queuedRef.current);
+    if (!next) return;
+    queuedRef.current = rest;
+    setQueued(rest);
+    handleSend(next.text);
+  }
+
+  function updateMentionMenu(value: string, caret: number): void {
+    if (!grounded) {
+      setMentionMenu(null);
+      return;
+    }
+    if (mentionDismissed.current === value) {
+      setMentionMenu(null);
+      return;
+    }
+    const query = mentionQuery(value, caret);
+    if (!query) {
+      setMentionMenu(null);
+      return;
+    }
+    const items = filterMentions(
+      mentionCandidates,
+      query.query,
+      scope.map((document) => document.id),
+    );
+    if (items.length === 0) {
+      setMentionMenu(null);
+      return;
+    }
+    setMentionMenu((previous) => ({
+      start: query.start,
+      caret,
+      items,
+      activeIndex: Math.min(previous?.activeIndex ?? 0, items.length - 1),
+    }));
+  }
+
+  function scopeToDocument(document: MentionDocument): void {
+    if (!mentionMenu) return;
+    // The mention token is scaffolding: the chip carries the scope, so the
+    // question text stays clean.
+    const cleaned = removeMentionToken(
+      input,
+      mentionMenu.start,
+      mentionMenu.caret,
+    );
+    setInput(cleaned.text);
+    viewState.current.setDraft(cleaned.text);
+    pendingCaret.current = cleaned.caret;
+    setScope((previous) => [...previous, document]);
+    setMentionMenu(null);
+  }
+
+  function updateCommandMenu(value: string, caret: number): void {
+    if (commandDismissed.current === value) {
+      setCommandMenu(null);
+      return;
+    }
+    const query = commandQuery(value, caret);
+    if (!query) {
+      setCommandMenu(null);
+      return;
+    }
+    const items = filterCommands(query.query);
+    if (items.length === 0) {
+      setCommandMenu(null);
+      return;
+    }
+    setCommandMenu((previous) => ({
+      start: query.start,
+      caret,
+      items,
+      activeIndex: Math.min(previous?.activeIndex ?? 0, items.length - 1),
+    }));
+  }
+
+  function runCommand(command: (typeof CHAT_COMMANDS)[number]): void {
+    if (!commandMenu) return;
+    const result = applyCommand(
+      input,
+      commandMenu.start,
+      commandMenu.caret,
+      command,
+    );
+    setInput(result.text);
+    viewState.current.setDraft(result.text);
+    pendingCaret.current = result.caret;
+    setCommandMenu(null);
+  }
+
+  useEffect(() => {
+    if (pendingCaret.current == null) return;
+    const caret = pendingCaret.current;
+    pendingCaret.current = null;
+    const el = composerRef.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(caret, caret);
+  }, [input]);
+
   function handleKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (mentionMenu) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        setMentionMenu({
+          ...mentionMenu,
+          activeIndex:
+            (mentionMenu.activeIndex +
+              (e.key === 'ArrowDown' ? 1 : mentionMenu.items.length - 1)) %
+            mentionMenu.items.length,
+        });
+        return;
+      }
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        const document = mentionMenu.items[mentionMenu.activeIndex];
+        if (document) {
+          e.preventDefault();
+          scopeToDocument(document);
+          return;
+        }
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        mentionDismissed.current = input;
+        setMentionMenu(null);
+        return;
+      }
+    }
+    if (commandMenu) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        setCommandMenu({
+          ...commandMenu,
+          activeIndex:
+            (commandMenu.activeIndex +
+              (e.key === 'ArrowDown' ? 1 : commandMenu.items.length - 1)) %
+            commandMenu.items.length,
+        });
+        return;
+      }
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        const command = commandMenu.items[commandMenu.activeIndex];
+        if (command) {
+          e.preventDefault();
+          runCommand(command);
+          return;
+        }
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        commandDismissed.current = input;
+        setCommandMenu(null);
+        return;
+      }
+    }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSend();
@@ -603,6 +913,33 @@ export function ChatPanel({
     );
     clearSelection();
     composerRef.current?.focus();
+  }
+
+  async function submitEdit(): Promise<void> {
+    if (!editing || !activeConversationId) return;
+    const text = editing.text.trim();
+    if (!text) return;
+    try {
+      const { conversationId } = await forkConversation.mutateAsync({
+        conversationId: activeConversationId,
+        messageId: editing.id,
+      });
+      setEditing(null);
+      setMessages([]);
+      setActiveConversationId(conversationId);
+      // No shell navigation here: opening `/conversations/:id` would remount
+      // this panel and drop the stream we are about to start. The forked
+      // conversation is already the active one, and the history list shows it.
+      void utils.chat.listByWorkspace.invalidate({ workspaceId });
+      void utils.chat.recent.invalidate();
+      handleSend(text, conversationId);
+    } catch (err) {
+      toast.push({
+        kind: 'error',
+        message:
+          err instanceof Error ? err.message : 'Could not start the edit',
+      });
+    }
   }
 
   function newChat() {
@@ -760,7 +1097,7 @@ export function ChatPanel({
             role="log"
             className="flex-1 overflow-y-auto"
           >
-            <div className="mx-auto max-w-3xl px-3 py-4 md:px-6 md:py-6">
+            <div className="chat-reading mx-auto px-3 py-4 md:px-6 md:py-6">
               {messages.length === 0 && !streaming && (
                 <div className="mt-16 text-center text-zinc-500" dir="auto">
                   <p className="text-sm">
@@ -793,171 +1130,265 @@ export function ChatPanel({
                     return null;
                   }
                   return (
-                    <div
-                      key={message.id}
-                      className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
-                    >
+                    <div key={message.id}>
                       <div
-                        className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
-                          message.role === 'user'
-                            ? 'bg-nexus-600 text-white'
-                            : message.error
-                              ? 'border border-red-900/60 bg-red-950/30 text-red-300'
-                              : 'border border-zinc-800 bg-zinc-900'
-                        }`}
+                        className={`chat-message flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
                       >
-                        {message.role === 'assistant' ? (
-                          <>
-                            <div className="markdown-body">
-                              {message.content ? (
-                                <Suspense
-                                  fallback={
-                                    <MarkdownFallback
-                                      content={message.content}
-                                    />
-                                  }
-                                >
-                                  <Markdown content={message.content} />
-                                </Suspense>
-                              ) : (
-                                <span className="text-zinc-500">
-                                  Thinking...
-                                </span>
-                              )}
-                            </div>
-                            {message.stopped && (
-                              <p className="mt-1.5 text-[10px] uppercase tracking-wide text-zinc-500">
-                                Stopped
-                              </p>
-                            )}
-                            {message.sources && message.sources.length > 0 && (
-                              <SourcesPanel
-                                sources={message.sources}
-                                onInspect={
-                                  message.retrieval
-                                    ? () =>
-                                        setInspector(message.retrieval ?? null)
-                                    : undefined
-                                }
-                              />
-                            )}
-                            {message.usage && (
-                              <p className="mt-1.5 text-[10px] text-zinc-600">
-                                {message.usage.totalTokens} tokens (
-                                {message.usage.promptTokens} in ·{' '}
-                                {message.usage.completionTokens} out)
-                              </p>
-                            )}
-                            {!streaming && (
-                              <div className="mt-2 border-t border-zinc-800 pt-1.5 text-[11px] text-zinc-500">
-                                <div className="flex items-center gap-3">
-                                  <button
-                                    onClick={() => copyMessage(message)}
-                                    className="hover:text-zinc-300"
+                        <div
+                          className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                            message.role === 'user'
+                              ? 'bg-nexus-600 text-white'
+                              : message.error
+                                ? 'border border-red-900/60 bg-red-950/30 text-red-300'
+                                : 'border border-zinc-800 bg-zinc-900'
+                          }`}
+                        >
+                          {message.role === 'assistant' ? (
+                            <>
+                              <div className="markdown-body">
+                                {message.content ? (
+                                  <Suspense
+                                    fallback={
+                                      <MarkdownFallback
+                                        content={message.content}
+                                      />
+                                    }
                                   >
-                                    Copy
-                                  </button>
-                                  {message.error && (
+                                    <Markdown
+                                      content={message.content}
+                                      onCitationClick={
+                                        message.sources &&
+                                        message.sources.length > 0
+                                          ? (number) =>
+                                              setEvidence({
+                                                sources: message.sources ?? [],
+                                                number,
+                                              })
+                                          : undefined
+                                      }
+                                    />
+                                  </Suspense>
+                                ) : (
+                                  <span className="text-zinc-500">
+                                    Thinking...
+                                  </span>
+                                )}
+                              </div>
+                              {message.stopped && (
+                                <p className="mt-1.5 text-[10px] uppercase tracking-wide text-zinc-500">
+                                  Stopped
+                                </p>
+                              )}
+                              {message.sources &&
+                                message.sources.length > 0 && (
+                                  <SourcesPanel
+                                    sources={message.sources}
+                                    onOpenEvidence={() =>
+                                      setEvidence({
+                                        sources: message.sources ?? [],
+                                        number: null,
+                                      })
+                                    }
+                                    onInspect={
+                                      message.retrieval
+                                        ? () =>
+                                            setInspector(
+                                              message.retrieval ?? null,
+                                            )
+                                        : undefined
+                                    }
+                                  />
+                                )}
+                              {message.usage && (
+                                <p className="mt-1.5 text-[10px] text-zinc-600">
+                                  {message.usage.totalTokens} tokens (
+                                  {message.usage.promptTokens} in ·{' '}
+                                  {message.usage.completionTokens} out)
+                                </p>
+                              )}
+                              {!streaming && (
+                                <div className="mt-2 border-t border-zinc-800 pt-1.5 text-[11px] text-zinc-500">
+                                  <div className="flex items-center gap-3">
                                     <button
-                                      onClick={regenerate}
+                                      onClick={() => copyMessage(message)}
                                       className="hover:text-zinc-300"
                                     >
-                                      Retry
+                                      Copy
                                     </button>
-                                  )}
-                                  {!message.error &&
-                                    activeConversationId !== null &&
-                                    index === messages.length - 1 && (
+                                    {message.error && (
                                       <button
                                         onClick={regenerate}
                                         className="hover:text-zinc-300"
                                       >
-                                        Regenerate
+                                        Retry
                                       </button>
                                     )}
-                                  {message.retrieval && (
-                                    <button
-                                      onClick={() =>
-                                        setInspector(message.retrieval ?? null)
-                                      }
-                                      className="hover:text-zinc-300"
-                                    >
-                                      Why?
-                                    </button>
-                                  )}
-                                  {!message.error &&
-                                    activeConversationId !== null && (
-                                      <span className="ml-auto flex items-center gap-2">
+                                    {!message.error &&
+                                      activeConversationId !== null &&
+                                      index === messages.length - 1 && (
                                         <button
-                                          onClick={() =>
-                                            setFeedback(message, 'up')
-                                          }
-                                          aria-label="Helpful answer"
-                                          title="Helpful"
-                                          className={
-                                            message.feedback === 'up'
-                                              ? 'text-emerald-400'
-                                              : 'hover:text-zinc-300'
-                                          }
+                                          onClick={regenerate}
+                                          className="hover:text-zinc-300"
                                         >
-                                          👍
+                                          Regenerate
                                         </button>
-                                        <button
-                                          onClick={() =>
-                                            setFeedback(message, 'down')
-                                          }
-                                          aria-label="Not helpful"
-                                          title="Not helpful"
-                                          className={
-                                            message.feedback === 'down'
-                                              ? 'text-red-400'
-                                              : 'hover:text-zinc-300'
-                                          }
-                                        >
-                                          👎
-                                        </button>
-                                      </span>
+                                      )}
+                                    {message.retrieval && (
+                                      <button
+                                        onClick={() =>
+                                          setInspector(
+                                            message.retrieval ?? null,
+                                          )
+                                        }
+                                        className="hover:text-zinc-300"
+                                      >
+                                        Why?
+                                      </button>
                                     )}
+                                    {!message.error &&
+                                      activeConversationId !== null && (
+                                        <span className="ml-auto flex items-center gap-2">
+                                          <button
+                                            onClick={() =>
+                                              setFeedback(message, 'up')
+                                            }
+                                            aria-label="Helpful answer"
+                                            title="Helpful"
+                                            className={
+                                              message.feedback === 'up'
+                                                ? 'text-emerald-400'
+                                                : 'hover:text-zinc-300'
+                                            }
+                                          >
+                                            👍
+                                          </button>
+                                          <button
+                                            onClick={() =>
+                                              setFeedback(message, 'down')
+                                            }
+                                            aria-label="Not helpful"
+                                            title="Not helpful"
+                                            className={
+                                              message.feedback === 'down'
+                                                ? 'text-red-400'
+                                                : 'hover:text-zinc-300'
+                                            }
+                                          >
+                                            👎
+                                          </button>
+                                        </span>
+                                      )}
+                                  </div>
+                                  {message.content && !message.error && (
+                                    <ReadAloudPlayer
+                                      text={message.content}
+                                      workspaceId={workspaceId}
+                                      config={voiceConfig.data}
+                                    />
+                                  )}
                                 </div>
-                                {message.content && !message.error && (
-                                  <ReadAloudPlayer
-                                    text={message.content}
-                                    workspaceId={workspaceId}
-                                    config={voiceConfig.data}
-                                  />
-                                )}
-                              </div>
-                            )}
-                          </>
-                        ) : (
-                          <>
-                            {message.attachments?.imageDocumentIds.length ? (
-                              <div className="mb-2 flex flex-wrap gap-1.5">
-                                {message.attachments.imageDocumentIds.map(
-                                  (imageId: string) => (
-                                    <a
-                                      key={imageId}
-                                      href={documentImageUrl(imageId)}
-                                      target="_blank"
-                                      rel="noreferrer noopener"
-                                      className="block"
-                                    >
-                                      <img
-                                        src={documentImageUrl(imageId)}
-                                        alt="Attached image"
-                                        className="max-h-40 rounded-lg border border-white/20 object-contain"
-                                      />
-                                    </a>
-                                  ),
-                                )}
-                              </div>
-                            ) : null}
-                            <p className="whitespace-pre-wrap">
-                              {message.content}
-                            </p>
-                          </>
-                        )}
+                              )}
+                            </>
+                          ) : (
+                            <>
+                              {message.attachments?.imageDocumentIds.length ? (
+                                <div className="mb-2 flex flex-wrap gap-1.5">
+                                  {message.attachments.imageDocumentIds.map(
+                                    (imageId: string) => (
+                                      <a
+                                        key={imageId}
+                                        href={documentImageUrl(imageId)}
+                                        target="_blank"
+                                        rel="noreferrer noopener"
+                                        className="block"
+                                      >
+                                        <img
+                                          src={documentImageUrl(imageId)}
+                                          alt="Attached image"
+                                          className="max-h-40 rounded-lg border border-white/20 object-contain"
+                                        />
+                                      </a>
+                                    ),
+                                  )}
+                                </div>
+                              ) : null}
+                              <p className="whitespace-pre-wrap">
+                                {message.content}
+                              </p>
+                              {activeConversationId && !streaming && (
+                                <div className="mt-1.5 flex justify-end">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setEditing({
+                                        id: message.id,
+                                        text: message.content,
+                                      })
+                                    }
+                                    aria-label="Edit question"
+                                    className="rounded px-1.5 py-0.5 text-[10px] text-white/60 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/70"
+                                  >
+                                    Edit
+                                  </button>
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </div>
                       </div>
+
+                      {editing?.id === message.id && (
+                        <div className="mt-2 rounded-xl border border-line bg-popover p-3">
+                          <label
+                            htmlFor={`edit-${message.id}`}
+                            className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500"
+                          >
+                            Edit your question
+                          </label>
+                          <textarea
+                            id={`edit-${message.id}`}
+                            value={editing.text}
+                            onChange={(event) =>
+                              setEditing({
+                                id: message.id,
+                                text: event.target.value,
+                              })
+                            }
+                            aria-label="Edit question"
+                            rows={3}
+                            dir="auto"
+                            className="mt-1.5 w-full resize-none rounded-lg border border-line bg-surface-hover px-2.5 py-2 text-sm text-zinc-100 outline-none focus:border-nexus-500"
+                          />
+                          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-[10px] leading-relaxed text-zinc-500">
+                              The current answer is kept; the edited question
+                              opens a new conversation with this history.
+                            </p>
+                            <span className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setEditing(null)}
+                                className="rounded-lg border border-line px-2.5 py-1 text-[11px] text-zinc-400 hover:bg-surface-hover"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void submitEdit()}
+                                disabled={
+                                  forkConversation.isPending ||
+                                  editing.text.trim() === ''
+                                }
+                                className="rounded-lg bg-nexus-600 px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:bg-nexus-500 disabled:opacity-50"
+                              >
+                                {forkConversation.isPending
+                                  ? 'Starting…'
+                                  : 'Save & ask'}
+                              </button>
+                            </span>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -1310,12 +1741,127 @@ export function ChatPanel({
                     </span>
                   )}
                 </div>
-                <div className="flex items-end gap-2 rounded-lg border border-zinc-800 bg-zinc-900 p-1.5">
+                {queued.length > 0 && (
+                  <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] uppercase tracking-wide text-zinc-500">
+                      {queueLabel(queued.length)}
+                    </span>
+                    {queued.map((item) => (
+                      <span
+                        key={item.id}
+                        className="inline-flex max-w-[18rem] items-center gap-1 rounded-full border border-line bg-surface-hover px-2 py-0.5 text-[11px] text-zinc-300"
+                      >
+                        <span className="truncate">{item.text}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = removeQueued(
+                              queuedRef.current,
+                              item.id,
+                            );
+                            queuedRef.current = next;
+                            setQueued(next);
+                          }}
+                          aria-label={`Remove queued question: ${item.text}`}
+                          className="shrink-0 rounded-full px-1 text-zinc-500 hover:text-zinc-200"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {grounded && scope.length > 0 && (
+                  <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] uppercase tracking-wide text-zinc-500">
+                      {scopeLabel(scope)}
+                    </span>
+                    {scope.map((document) => (
+                      <span
+                        key={document.id}
+                        className="inline-flex max-w-[16rem] items-center gap-1 rounded-full border border-nexus-700/50 bg-nexus-950/40 px-2 py-0.5 text-[11px] text-nexus-200"
+                      >
+                        <span className="truncate">{document.title}</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setScope((previous) =>
+                              previous.filter(
+                                (item) => item.id !== document.id,
+                              ),
+                            )
+                          }
+                          aria-label={`Stop scoping to ${document.title}`}
+                          className="shrink-0 rounded-full px-1 text-nexus-300 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-nexus-400"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => setScope([])}
+                      className="text-[10px] text-zinc-500 underline underline-offset-2 hover:text-zinc-300"
+                    >
+                      All sources
+                    </button>
+                  </div>
+                )}
+                <div className="relative flex items-end gap-2 rounded-lg border border-zinc-800 bg-zinc-900 p-1.5">
+                  {mentionMenu && (
+                    <MentionMenu
+                      id="composer-mentions"
+                      documents={mentionMenu.items}
+                      activeIndex={mentionMenu.activeIndex}
+                      onSelect={scopeToDocument}
+                      onHover={(index) =>
+                        setMentionMenu((menu) =>
+                          menu ? { ...menu, activeIndex: index } : menu,
+                        )
+                      }
+                    />
+                  )}
+                  {commandMenu && (
+                    <CommandMenu
+                      id="composer-commands"
+                      commands={commandMenu.items}
+                      activeIndex={commandMenu.activeIndex}
+                      onSelect={runCommand}
+                      onHover={(index) =>
+                        setCommandMenu((menu) =>
+                          menu ? { ...menu, activeIndex: index } : menu,
+                        )
+                      }
+                    />
+                  )}
                   <textarea
                     ref={composerRef}
                     value={input}
-                    onChange={(e) => setInput(e.target.value)}
+                    onChange={(e) => {
+                      setInput(e.target.value);
+                      viewState.current.setDraft(e.target.value);
+                      updateCommandMenu(
+                        e.target.value,
+                        e.target.selectionStart ?? e.target.value.length,
+                      );
+                      updateMentionMenu(
+                        e.target.value,
+                        e.target.selectionStart ?? e.target.value.length,
+                      );
+                    }}
                     onKeyDown={handleKeyDown}
+                    onKeyUp={(e) => {
+                      const caret =
+                        e.currentTarget.selectionStart ??
+                        e.currentTarget.value.length;
+                      updateCommandMenu(e.currentTarget.value, caret);
+                      updateMentionMenu(e.currentTarget.value, caret);
+                    }}
+                    onBlur={() => {
+                      setCommandMenu(null);
+                      setMentionMenu(null);
+                    }}
                     rows={2}
                     aria-label="Message"
                     // `dir="auto"` keeps an English placeholder (and an English
@@ -1323,7 +1869,9 @@ export function ChatPanel({
                     dir="auto"
                     placeholder={
                       grounded
-                        ? `Ask about the documents in "${workspaceName}"...`
+                        ? scope.length > 0
+                          ? 'Ask about the selected sources… (/ for moves, @ to add another)'
+                          : `Ask about the documents in "${workspaceName}"... (/ for moves, @ to scope)`
                         : 'Ask anything — this chat does not read your sources...'
                     }
                     className="max-h-40 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-zinc-600"
@@ -1367,8 +1915,8 @@ export function ChatPanel({
                     <button
                       onClick={() => handleSend()}
                       disabled={!input.trim()}
-                      aria-label="Send message"
-                      title="Send"
+                      aria-label={streaming ? 'Queue message' : 'Send message'}
+                      title={streaming ? 'Queue for after this answer' : 'Send'}
                       className="rounded-lg bg-nexus-600 p-2 text-white transition-colors hover:bg-nexus-500 disabled:opacity-40"
                     >
                       <SendIcon className="h-4 w-4" />
@@ -1382,6 +1930,22 @@ export function ChatPanel({
             </div>
           </div>
         </div>
+
+        {/* Evidence opens over the sources rail (wide) or as a sheet (phone),
+            so the transcript keeps its readable width either way. */}
+        {evidence && (
+          <EvidenceDock
+            sources={evidence.sources}
+            initialNumber={evidence.number}
+            onClose={() => setEvidence(null)}
+            onAsk={(prompt) => {
+              setInput(prompt);
+              viewState.current.setDraft(prompt);
+              setEvidence(null);
+              composerRef.current?.focus();
+            }}
+          />
+        )}
       </div>
 
       {selection && (
