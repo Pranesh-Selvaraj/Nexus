@@ -471,6 +471,22 @@ Usage & cost and in history — a deliberate limitation filed as a follow-up rat
 than a half-built conversation log. A client's `system` message replaces the
 instance prompt for that call rather than being silently ignored.
 
+### 27. Notifications are written best-effort, read per account
+
+A `notifications` table holds a recipient, kind, one line, an optional body and an
+in-app link. Two events write to it today: a comment (everyone who can read the
+topic, minus the author) and a source that exhausted its indexing retries (the
+topic owner). `notify()` never throws — a notification is a courtesy, and failing
+the action that caused it because the bell could not be rung is the wrong trade.
+
+**Why:** both events are invisible until someone opens the right topic and
+wonders why. One line with a link is enough to close that gap.
+
+**Consequences:** the bell polls once a minute rather than opening a socket.
+Opening the panel marks everything read, which is the acknowledgement. Email
+delivery stays the invitation system's job. The list is capped at 30 with an unread
+count for the rest, so a noisy deployment cannot grow an unbounded panel.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
@@ -549,6 +565,10 @@ instance prompt for that call rather than being silently ignored.
   cannot do itself; the value here is the topic's sources and citations.
 - **Guessing a default topic.** Rejected: answering from the wrong corpus is worse
   than a 400 that says how to name one.
+- **A websocket notification channel.** Rejected: a poll a minute is invisible at
+  this volume and costs a fraction of the machinery.
+- **Failing a comment because the notification insert failed.** Rejected: the
+  comment is the user's action; the bell is a courtesy.
 - **A prompt-level "only use these sources" instruction instead of a filter.**
   Rejected: the model can ignore it, and the other documents would still be sent
   as context.
