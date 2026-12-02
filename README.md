@@ -492,6 +492,10 @@ Most configuration can be managed from the **Settings** page in the UI (sidebar 
 
 Precedence: **UI value → environment variable → default**. Emptying a field resets it to the env/default. Each card's **Fetch models from this endpoint** button lists the models that endpoint serves — click one to select it.
 
+### First-run setup
+
+An instance with no usable provider shows one honest line on Home — "Nexus is not connected to a provider yet" — and a **Set up a provider** button that opens a three-step wizard: choose a provider (OpenAI, OpenCode Zen/Go, Ollama, another compatible endpoint), paste its key (a local server needs none) and pick a model, then **save and test**. The draft endpoint can be probed with **Fetch models** before anything is saved, and the last step is the probe's own steps — endpoint reachable, credential accepted, model served — not a "saved" toast. The same wizard is reachable from Settings → Models & providers → **Set up a provider**.
+
 ### Connections
 
 The **Models & providers** section opens with a **Connections** panel: the five jobs Nexus does — chat, embeddings, vision, dictation, read-aloud — with the endpoint and model each one actually resolved, whether the key is its own or inherited from the chat connection, and a status line. **Test** probes one role and reports ordered steps (_endpoint reachable → credential accepted → model served_), so a failure names the part to fix instead of collapsing into one provider error. **Manage** jumps to the fields for that role; **Test chat + embeddings** keeps the combined check for scripts and the smoke suite.

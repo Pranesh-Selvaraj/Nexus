@@ -283,6 +283,24 @@ stripped, never rendered as HTML). The search is an exact scan: there is no
 follow-up rather than hidden. A hit opens its conversation, not the exact message,
 because the conversation route has no message anchor yet.
 
+### 17. First-run setup is a three-step wizard, and the last step is evidence
+
+An instance with no ready connection says so on Home (owner only) and offers a
+wizard: choose a provider, enter the endpoint and key, pick a model, then save and
+test. `settings.listModels` accepts optional draft `{ baseUrl, apiKey }` overrides
+so the endpoint can be probed **before** saving; that override is owner-only,
+because it makes the server call an arbitrary URL with an arbitrary key.
+
+**Why:** the failure this feature exists for is "I cannot configure API keys" —
+the user reaches a settings page full of fields, saves something, and gets a
+provider error they cannot act on. One decision per step, and an ending that shows
+what was verified, is a different experience from a form.
+
+**Consequences:** the wizard writes the same settings keys the presets do, so the
+panel and the wizard cannot diverge. It does not replace the panel: an instance
+with a working connection never sees the wizard unless it asks for it. The Home
+banner is hidden for non-owners, who cannot fix it.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
@@ -319,6 +337,11 @@ because the conversation route has no message anchor yet.
   it?", and a second surface would duplicate the ranking and the access rules.
 - **Searching titles only.** Rejected: the question is almost always answered by
   a phrase in the body, and titles are generated from the first question.
+- **A separate onboarding route.** Rejected: setup is a five-minute, once-per-
+  instance task; a modal over Home keeps the URL space for the product itself.
+- **Saving first, then testing.** Rejected as the only path: probing the draft
+  catches a wrong URL while the field is still on screen. Saving still happens
+  before the final verification, because the probe reads the saved config.
 - **A prompt-level "only use these sources" instruction instead of a filter.**
   Rejected: the model can ignore it, and the other documents would still be sent
   as context.
