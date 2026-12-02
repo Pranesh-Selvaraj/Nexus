@@ -18,6 +18,8 @@ interface Props {
   onClose: () => void;
   /** Carry a passage into the next question. */
   onAsk: (prompt: string) => void;
+  /** Open the source document itself at this page. */
+  onOpenSource?: (documentId: string, page: number | null) => void;
 }
 
 const BAND_LABEL: Record<RelevanceBand, string> = {
@@ -53,6 +55,7 @@ function EvidenceBody({
   initialNumber,
   onClose,
   onAsk,
+  onOpenSource,
   onCloseFocus,
 }: Props & { onCloseFocus?: () => void }) {
   const groups = useMemo(() => groupSources(sources), [sources]);
@@ -131,6 +134,20 @@ function EvidenceBody({
                     >
                       {BAND_LABEL[band]}
                     </span>
+                    {onOpenSource && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onOpenSource(
+                            group.documentId,
+                            group.passages[0]?.page ?? null,
+                          )
+                        }
+                        className="rounded border border-line px-1.5 py-0.5 text-[10px] text-nexus-300 hover:bg-surface-hover"
+                      >
+                        Open source
+                      </button>
+                    )}
                     {group.cited && (
                       <span
                         className="rounded border border-emerald-800/60 bg-emerald-950/30 px-1.5 py-0.5 text-[10px] text-emerald-300"

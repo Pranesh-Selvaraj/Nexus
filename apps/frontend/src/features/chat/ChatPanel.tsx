@@ -45,6 +45,7 @@ import {
   promptCommand,
 } from './commands';
 import { EvidenceDock } from './EvidenceDock';
+import { SourceViewer } from './SourceViewer';
 import {
   dequeue,
   enqueue,
@@ -162,6 +163,11 @@ export function ChatPanel({
   // values through refs: whether a stream is running, and what is waiting.
   const pendingRef = useRef<PendingQuestion | null>(null);
   const queuedRef = useRef<QueuedQuestion[]>([]);
+  // The document behind a citation, opened at the page it was cited from.
+  const [viewingSource, setViewingSource] = useState<{
+    documentId: string;
+    page: number | null;
+  } | null>(null);
   const [evidence, setEvidence] = useState<{
     sources: Source[];
     number: number | null;
@@ -2199,6 +2205,9 @@ export function ChatPanel({
               setEvidence(null);
               composerRef.current?.focus();
             }}
+            onOpenSource={(documentId, page) =>
+              setViewingSource({ documentId, page })
+            }
           />
         )}
       </div>
@@ -2286,6 +2295,14 @@ export function ChatPanel({
             onClose={() => setSpeakSelection(null)}
           />
         </div>
+      )}
+
+      {viewingSource && (
+        <SourceViewer
+          documentId={viewingSource.documentId}
+          initialPage={viewingSource.page}
+          onClose={() => setViewingSource(null)}
+        />
       )}
 
       {inspector && (

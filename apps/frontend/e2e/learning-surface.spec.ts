@@ -225,3 +225,45 @@ test('settings: connections answer "is this connected?" per capability', async (
   });
   await expect(page.getByText('Verified just now').first()).toBeVisible();
 });
+
+test('a citation can open the source document itself', async ({ page }) => {
+  const workspaceId = await createTopic(page, `Source view E2E ${Date.now()}`);
+  await page.goto(`/topics/${workspaceId}`, { waitUntil: 'networkidle' });
+  const documentName = `source-view-${Date.now()}.txt`;
+  await addSource(page, documentName);
+
+  const composer = page.getByRole('textbox', { name: 'Message' });
+  await composer.fill('What does hybrid retrieval fuse?');
+  await composer.press('Enter');
+  await expect(
+    page
+      .locator('p')
+      .filter({ hasText: 'Stub answer: Nexus is a retrieval-augmented' })
+      .first(),
+  ).toBeVisible({ timeout: 30_000 });
+
+  await page.getByRole('button', { name: 'Read the passages' }).first().click();
+  const dock = page.getByRole('dialog', { name: 'Evidence', exact: true });
+  await dock.getByRole('button', { name: 'Open source' }).first().click();
+
+  // The document opens beside the chat, with its text and page markers.
+  const viewer = page.getByRole('dialog', { name: new RegExp(documentName) });
+  await expect(viewer).toBeVisible({ timeout: 30_000 });
+  await expect(viewer.getByText(/Page 1/)).toBeVisible();
+  await expect(
+    viewer.getByText(/Hybrid retrieval fuses vector similarity/).first(),
+  ).toBeVisible();
+  // A text source is served inline, so "Open original" is a real link.
+  await expect(
+    viewer.getByRole('link', { name: 'Open original' }),
+  ).toHaveAttribute(
+    'href',
+    `/api/documents/${await viewer
+      .getByRole('link', { name: 'Open original' })
+      .getAttribute('href')
+      .then((href) => (href ?? '').split('/').at(-2))}/file`,
+  );
+
+  await viewer.getByRole('button', { name: 'Close source' }).click();
+  await expect(viewer).toBeHidden();
+});
