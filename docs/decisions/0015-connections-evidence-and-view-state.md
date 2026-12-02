@@ -666,6 +666,24 @@ composer's send is split into `submit` (routes to a comparison when 2+ models ar
 chosen) and `handleSend` (always sends), so keeping an answer cannot re-enter the
 comparison — a bug the first version had, caught by the browser test.
 
+### 38. Digests are opt-in, hourly-checked, and never claim a delivery
+
+`users.email_digest` (`off`/`daily`/`weekly`) plus `users.digest_sent_at`; a
+repeatable worker job registered at `5 * * * *` calls `runNotificationDigests`,
+which prefilters in SQL, decides the interval in one pure function
+(`isDigestDue`), lists at most 20 unread items, and sends one plain-text mail. The
+timestamp only moves when `sendMail` reports success.
+
+**Why:** an hourly check makes "daily" mean _24 hours since the last delivered
+digest_ rather than "whenever the server booted", and keeping the interval rule out
+of SQL makes it testable — the SQL is only a cheap prefilter. Plain text because a
+digest is a list of links, not a newsletter.
+
+**Consequences:** with no SMTP the run is a no-op and the settings card says so; the
+preference is still stored, so enabling mail later needs no re-opting-in. A user
+with nothing unread is skipped without moving the clock, so the first new
+notification after a quiet week does not wait another day.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
@@ -775,6 +793,10 @@ comparison — a bug the first version had, caught by the browser test.
 - **Persisting quiz answers as study attempts.** Rejected: a quiz you answered once
   in passing is not a spaced review, and silently feeding it to FSRS would make
   the schedule lie.
+- **Sending digests from the request path or a cron in the API process.** Rejected:
+  the API restarts with deploys, and a digest must not depend on traffic.
+- **Advancing the clock on an attempted send.** Rejected: a broken SMTP server
+  would silently eat a day's digest every day.
 - **Storing every compared answer as a message.** Rejected: one question would
   produce four assistant turns, and the transcript would stop answering "what did
   we conclude".
