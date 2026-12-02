@@ -8,6 +8,7 @@ import { TRPCError } from '@trpc/server';
 
 import { protectedProcedure, t } from '../../platform/auth/context.js';
 import { ApiError } from '../../platform/errors.js';
+import { assertSharingEnabled } from './feature.js';
 import {
   createShareLink,
   listShareLinks,
@@ -27,23 +28,29 @@ function asTrpcError(err: unknown): never {
 /**
  * Read-only share links (L-13). Session-only management: an API key cannot
  * mint a capability URL for a workspace.
+ *
+ * Behind `features.sharing`: a public capability URL is the most outward-facing
+ * thing Nexus can create, so it is never available without an explicit opt-in.
  */
 export const shareRouter = t.router({
   list: protectedProcedure
     .input(workspaceIdSchema)
-    .query(async ({ ctx, input }): Promise<ShareLinkDTO[]> =>
-      listShareLinks(ctx.user.id, input.workspaceId).catch(asTrpcError),
-    ),
+    .query(async ({ ctx, input }): Promise<ShareLinkDTO[]> => {
+      await assertSharingEnabled();
+      return listShareLinks(ctx.user.id, input.workspaceId).catch(asTrpcError);
+    }),
 
   create: protectedProcedure
     .input(createShareLinkInputSchema)
-    .mutation(async ({ ctx, input }): Promise<CreatedShareLink> =>
-      createShareLink(ctx.user.id, input).catch(asTrpcError),
-    ),
+    .mutation(async ({ ctx, input }): Promise<CreatedShareLink> => {
+      await assertSharingEnabled();
+      return createShareLink(ctx.user.id, input).catch(asTrpcError);
+    }),
 
   revoke: protectedProcedure
     .input(shareLinkIdSchema)
-    .mutation(async ({ ctx, input }): Promise<{ revoked: boolean }> =>
-      revokeShareLink(ctx.user.id, input.id).catch(asTrpcError),
-    ),
+    .mutation(async ({ ctx, input }): Promise<{ revoked: boolean }> => {
+      await assertSharingEnabled();
+      return revokeShareLink(ctx.user.id, input.id).catch(asTrpcError);
+    }),
 });

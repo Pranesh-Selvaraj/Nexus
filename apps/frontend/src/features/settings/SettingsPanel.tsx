@@ -854,6 +854,14 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
 
                 {section.id === 'access' && (
                   <>
+                    {canEditInstance && (
+                      <SettingsCard
+                        title="Collaboration"
+                        description="Off by default, so Nexus stays a single-person workspace until you decide otherwise. Turning it off again closes every one of these at once."
+                      >
+                        {fields(['features.sharing'])}
+                      </SettingsCard>
+                    )}
                     <SettingsCard
                       title="Your sessions"
                       description="Where this account is signed in. Ending a session takes effect on its next request; the token itself is never shown."

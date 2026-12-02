@@ -150,7 +150,7 @@ export const SECTIONS: readonly SectionDef[] = [
     scope: 'instance',
     titleKey: 'settings.sections.access.title',
     descriptionKey: 'settings.sections.access.description',
-    matches: ['auth.'],
+    matches: ['auth.', 'features.'],
     searchTerms:
       'api key token session ttl login webhook signature integration access revoke',
   },

@@ -18,6 +18,10 @@ export UPLOAD_DIR="${UPLOAD_DIR:-/tmp/nexus-e2e-uploads}"
 # so the documented private-host override is enabled for this stack only. The
 # SSRF guard itself is asserted on a strict instance by the smoke suite.
 export INGEST_ALLOW_PRIVATE_HOSTS="true"
+# Collaboration is opt-in in the product. The suite exercises it, so this stack
+# enables it by default; one spec turns it off through the UI to prove the
+# locking, and puts it back.
+export FEATURES_SHARING="${FEATURES_SHARING:-true}"
 # Deterministic settings key so the settings panel and webhook signing work in
 # the e2e/visual stack (never used by a deployment).
 export SETTINGS_SECRET="${SETTINGS_SECRET:-nexus-e2e-settings-secret}"

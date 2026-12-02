@@ -99,10 +99,15 @@ export function TopicPage({
   const utils = trpc.useUtils();
   const setTab = (next: Tab) => onTabChange(next);
   const [shareOpen, setShareOpen] = useState(false);
+  const publicConfig = trpc.config.public.useQuery(undefined);
+  const sharingEnabled = publicConfig.data?.features.sharing ?? false;
+  const [membersOpen, setMembersOpen] = useState(false);
   // A request from the rail's topic menu survives mounting: see members-intent.
-  const [membersOpen, setMembersOpen] = useState(() =>
-    takeMembersIntent(workspaceId),
-  );
+  // Reading it during render (and consuming it) avoids a state write in an
+  // effect; it waits for the public config so an instance without collaboration
+  // never opens a dialog the server will refuse.
+  const [membersIntent] = useState(() => takeMembersIntent(workspaceId));
+  const showMembers = membersOpen || (membersIntent && sharingEnabled);
   // Already mounted when the rail asks (the menu can be used from this topic).
   useEffect(() => {
     const onOpen = (event: Event) => {
@@ -294,13 +299,17 @@ export function TopicPage({
                 Re-indexing {reindexing}...
               </span>
             )}
-            <button
-              onClick={() => setMembersOpen(true)}
-              className="rounded-lg border border-zinc-700 px-2.5 py-1 text-[11px] text-zinc-300 hover:bg-zinc-800"
-            >
-              {t('topic.members')}
-            </button>
-            {isOwner && (
+            {/* Collaboration is opt-in: the server refuses these anyway, so
+                offering the buttons on an instance without it would be a lie. */}
+            {sharingEnabled && (
+              <button
+                onClick={() => setMembersOpen(true)}
+                className="rounded-lg border border-zinc-700 px-2.5 py-1 text-[11px] text-zinc-300 hover:bg-zinc-800"
+              >
+                {t('topic.members')}
+              </button>
+            )}
+            {sharingEnabled && isOwner && (
               <button
                 onClick={() => setShareOpen(true)}
                 className="rounded-lg border border-zinc-700 px-2.5 py-1 text-[11px] text-zinc-300 hover:bg-zinc-800"
@@ -390,7 +399,7 @@ export function TopicPage({
           onClose={() => setShareOpen(false)}
         />
       )}
-      {membersOpen && (
+      {showMembers && (
         <MembersDialog
           workspaceId={workspaceId}
           isOwner={isOwner}

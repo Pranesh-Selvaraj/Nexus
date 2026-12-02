@@ -1,6 +1,7 @@
 import { adminRouter } from '../modules/settings/admin.router.js';
 import { accountRouter } from '../modules/account/router.js';
 import { sharingRouter } from '../modules/workspaces/sharing.router.js';
+import { sharingEnabled } from '../modules/workspaces/feature.js';
 import { apiKeyRouter } from '../modules/api-keys/router.js';
 import { artifactsRouter } from '../modules/study/artifacts.router.js';
 import { chatRouter } from '../modules/chat/router.js';
@@ -44,6 +45,9 @@ export const appRouter = t.router({
       // Image limits/capabilities must be known before the first upload; the
       // settings list itself is auth-gated.
       vision: await visionConfig(),
+      // Drives whether the UI offers collaboration at all. The server still
+      // enforces it; this only stops the app advertising what it cannot do.
+      features: { sharing: await sharingEnabled() },
     })),
   }),
   admin: adminRouter,

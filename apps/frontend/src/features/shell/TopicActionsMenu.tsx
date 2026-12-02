@@ -96,6 +96,8 @@ export function TopicActionsMenu({
   }
 
   const isOwner = topic.role === 'owner';
+  const publicConfig = trpc.config.public.useQuery(undefined);
+  const sharingEnabled = publicConfig.data?.features.sharing ?? false;
   const items: MenuItem[] = [
     {
       id: 'rename',
@@ -106,12 +108,16 @@ export function TopicActionsMenu({
         setRenaming(true);
       },
     },
-    {
-      id: 'members',
-      label: 'Members & sharing',
-      icon: <IconUsers />,
-      onSelect: onOpenMembers,
-    },
+    ...(sharingEnabled
+      ? [
+          {
+            id: 'members',
+            label: 'Members & sharing',
+            icon: <IconUsers />,
+            onSelect: onOpenMembers,
+          },
+        ]
+      : []),
     {
       id: 'export',
       label: 'Export as archive',

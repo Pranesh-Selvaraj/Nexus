@@ -28,7 +28,14 @@ export function SharedSourcesSection({
 }) {
   const toast = useToast();
   const utils = trpc.useUtils();
-  const sharing = trpc.sharing.list.useQuery({ topicId });
+  const publicConfig = trpc.config.public.useQuery(undefined);
+  const sharingEnabled = publicConfig.data?.features.sharing ?? false;
+  const sharing = trpc.sharing.list.useQuery(
+    { topicId },
+    // Collaboration is opt-in; asking for a list that must be empty would show
+    // a "nothing shared" message on every topic of a single-person instance.
+    { enabled: sharingEnabled },
+  );
   const documents = trpc.sharing.documents.useQuery({ topicId });
   const attach = trpc.sharing.attach.useMutation();
   const detach = trpc.sharing.detach.useMutation();
@@ -61,6 +68,8 @@ export function SharedSourcesSection({
       });
     }
   }
+
+  if (!sharingEnabled) return null;
 
   return (
     <section

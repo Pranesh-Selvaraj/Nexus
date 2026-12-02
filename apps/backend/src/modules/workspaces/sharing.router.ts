@@ -13,6 +13,7 @@ import {
 import { protectedProcedure, t } from '../../platform/auth/context.js';
 import { workspaceAccessPredicate } from './access.service.js';
 import { assertWorkspaceAccessTrpc } from './access.trpc.js';
+import { assertSharingEnabled } from './feature.js';
 import { toDocumentDTO } from '../../shared/dto.js';
 
 /**
@@ -72,6 +73,7 @@ export const sharingRouter = t.router({
         /** Why the attach list may be empty, when it is. */
         blocked: 'none' | 'shares_own' | null;
       }> => {
+        await assertSharingEnabled();
         await assertWorkspaceAccessTrpc(ctx.user!.id, input.topicId, 'reader');
 
         const sharedRows = await db
@@ -146,6 +148,7 @@ export const sharingRouter = t.router({
       }),
     )
     .mutation(async ({ ctx, input }): Promise<{ attached: boolean }> => {
+      await assertSharingEnabled();
       await assertWorkspaceAccessTrpc(ctx.user!.id, input.topicId, 'editor');
       if (input.topicId === input.sourceWorkspaceId) {
         throw new TRPCError({
@@ -198,6 +201,7 @@ export const sharingRouter = t.router({
       }),
     )
     .mutation(async ({ ctx, input }): Promise<{ detached: boolean }> => {
+      await assertSharingEnabled();
       await assertWorkspaceAccessTrpc(ctx.user!.id, input.topicId, 'editor');
       await db
         .delete(workspaceShares)
@@ -214,6 +218,7 @@ export const sharingRouter = t.router({
   documents: protectedProcedure
     .input(z.object({ topicId: z.string().uuid() }))
     .query(async ({ ctx, input }) => {
+      await assertSharingEnabled();
       await assertWorkspaceAccessTrpc(ctx.user!.id, input.topicId, 'reader');
       const attached = await db
         .select({ sourceWorkspaceId: workspaceShares.sourceWorkspaceId })
@@ -241,6 +246,7 @@ export const sharingRouter = t.router({
   forTopic: protectedProcedure
     .input(z.object({ topicId: z.string().uuid() }))
     .query(async ({ ctx, input }): Promise<string[]> => {
+      await assertSharingEnabled();
       await assertWorkspaceAccessTrpc(ctx.user!.id, input.topicId, 'reader');
       const rows = await db
         .select({ sourceWorkspaceId: workspaceShares.sourceWorkspaceId })

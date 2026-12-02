@@ -549,6 +549,12 @@ curl -s http://localhost:3000/api/v1/chat/completions \
 
 A conversation can carry up to eight free-form **tags** (`#chapter-4`, `#exams`) added from its header; they show on the history row and in the `⌘K` palette, so typing a tag finds the chats that carry it. Tags are normalised rather than registered: trimmed, deduplicated case-insensitively, capped, and removed by taking them off the conversations that carry them — there is no tag registry to keep in sync.
 
+### Collaboration is opt-in
+
+Nexus is a single-person workspace out of the box. **Members and roles, invitations, public read-only share links and borrowing another topic's sources** are all switched off until an owner enables **Settings → Access & integrations → Collaboration** (or sets `FEATURES_SHARING=true`).
+
+While it is off, the app does not advertise it: a topic header has no _Members_ or _Share_ button, a topic's menu has no _Members & sharing_, and the sources rail has no _From other topics_ section. The server refuses the calls too — a hidden button is not a permission — with a message naming the setting. Turning it off again closes everything at once: live share links stop resolving, and members keep their data but lose access.
+
 ### Topic actions
 
 Every topic has a menu — the `⋯` button on a rail row or on a topics-gallery card, **or a right-click anywhere on either** — with the actions that belong to the topic itself: **Rename…**, **Members & sharing**, **Export as archive** and **Delete topic…** (owners only; the confirmation names the topic and how many sources go with it). Deleting the topic you are currently reading takes you back to the topics list instead of leaving you on a 404 for something you just removed on purpose.

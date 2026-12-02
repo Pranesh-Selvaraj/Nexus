@@ -75,6 +75,9 @@ const KEYS: Array<[string, string]> = [
   ['storage.trashDays', 'files'],
   // access
   ['auth.sessionTtlDays', 'access'],
+  // Collaboration is an access decision, not an unclassified leftover: without
+  // this, the switch would render twice (Access + "Other").
+  ['features.sharing', 'access'],
   // appearance
   ['ui.appName', 'branding'],
   // usage
@@ -90,8 +93,8 @@ describe('settings sections', () => {
     expect(misplaced).toEqual([]);
   });
 
-  it('covers every key the backend registers (55 settings)', () => {
-    expect(KEYS).toHaveLength(55);
+  it('covers every key the backend registers (56 settings)', () => {
+    expect(KEYS).toHaveLength(56);
     expect(new Set(KEYS.map(([key]) => key)).size).toBe(KEYS.length);
   });
 

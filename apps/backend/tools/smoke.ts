@@ -2684,6 +2684,52 @@ try {
       foreignZip.status === 404,
     );
 
+    // --- collaboration is opt-in -----------------------------------------
+    // Members, invitations, share links and borrowing another topic's sources
+    // are refused until an owner turns the feature on. A hidden button is not a
+    // permission, so this is asserted against the API, not the UI.
+    const refusedShare = await fetchJson('/trpc/share.create', {
+      method: 'POST',
+      body: JSON.stringify({
+        workspaceId: apiWorkspaceId,
+        label: 'too early',
+        expiresInDays: 7,
+      }),
+    });
+    print(
+      'share.create is refused while collaboration is off',
+      refusedShare.body?.error?.data?.code === 'FORBIDDEN',
+      refusedShare.body?.error?.data?.code,
+    );
+    const refusedMembers = await fetchJson(
+      `/trpc/members.list?input=${encodeURIComponent(JSON.stringify({ workspaceId: apiWorkspaceId }))}`,
+      { method: 'GET' },
+    );
+    print(
+      'members.list is refused while collaboration is off',
+      refusedMembers.body?.error?.data?.code === 'FORBIDDEN',
+      refusedMembers.body?.error?.data?.code,
+    );
+    const offConfig = await fetchJson('/trpc/config.public', { method: 'GET' });
+    print(
+      'config.public reports collaboration as off',
+      offConfig.body?.result?.data?.features?.sharing === false,
+      offConfig.body?.result?.data?.features,
+    );
+
+    // The rest of the suite exercises collaboration, so switch it on the way an
+    // owner would.
+    await fetchJson('/trpc/settings.update', {
+      method: 'POST',
+      body: JSON.stringify({ key: 'features.sharing', value: 'true' }),
+    });
+    const onConfig = await fetchJson('/trpc/config.public', { method: 'GET' });
+    print(
+      'enabling the setting turns collaboration on',
+      onConfig.body?.result?.data?.features?.sharing === true,
+      onConfig.body?.result?.data?.features,
+    );
+
     // --- read-only share links (L-13) -----------------------------------
     const shareCreate = await fetchJson('/trpc/share.create', {
       method: 'POST',

@@ -43,7 +43,8 @@ export interface SettingDef {
     | 'voice'
     | 'vision'
     | 'language'
-    | 'usage';
+    | 'usage'
+    | 'features';
   min?: number;
   max?: number;
   step?: number;
@@ -386,6 +387,16 @@ export const SETTING_DEFS: SettingDef[] = [
     min: 0,
     max: 1000,
     group: 'usage',
+  },
+  {
+    key: 'features.sharing',
+    label: 'Collaboration & sharing',
+    description:
+      'Members, invitations, public share links and using another topic’s sources. Off by default: Nexus works as a single-person workspace, and opening it up is a decision, not a discovery.',
+    type: 'boolean',
+    env: 'FEATURES_SHARING',
+    default: 'false',
+    group: 'features',
   },
   {
     key: 'auth.sessionTtlDays',

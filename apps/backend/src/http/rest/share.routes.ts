@@ -9,6 +9,7 @@ import {
   sharedWorkspaceView,
 } from '../../modules/workspaces/share.service.js';
 import { friendlyErrorMessage } from '../../platform/errors.js';
+import { sharingEnabled } from '../../modules/workspaces/feature.js';
 
 /**
  * REST surface: share. Handlers keep their original bodies; only the router
@@ -31,6 +32,12 @@ export function shareRoutes(): Router {
 
   router.get('/api/share/:token', shareLimiter, async (req, res) => {
     try {
+      if (!(await sharingEnabled())) {
+        // Turning the feature off has to retire live links too, otherwise the
+        // links already handed out keep working.
+        res.status(404).json({ error: 'Share link not found' });
+        return;
+      }
       const parsed = shareTokenSchema.safeParse(req.params.token);
       if (!parsed.success) {
         res.status(404).json({ error: 'Share link not found' });
@@ -54,6 +61,10 @@ export function shareRoutes(): Router {
 
   router.post('/api/share/:token/ask', shareLimiter, async (req, res) => {
     try {
+      if (!(await sharingEnabled())) {
+        res.status(404).json({ error: 'Share link not found' });
+        return;
+      }
       const parsed = shareTokenSchema.safeParse(req.params.token);
       if (!parsed.success) {
         res.status(404).json({ error: 'Share link not found' });

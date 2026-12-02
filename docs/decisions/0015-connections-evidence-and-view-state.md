@@ -711,6 +711,26 @@ when the page is not mounted yet.
 confirm with the topic's name and its source count, and deleting the open topic
 navigates away instead of rendering a dead page.
 
+### 40. Collaboration is a feature switch, off by default
+
+`features.sharing` (boolean, default `false`, `FEATURES_SHARING` for a fleet) gates
+member management, invitations, share links and cross-topic source sharing. The
+gate is `assertSharingEnabled()` on every one of those procedures, the public share
+viewer returns 404 when it is off (so links already handed out stop working), and
+`config.public.features.sharing` lets the UI hide what it cannot do.
+
+**Why:** the product's default deployment is one person on their own machine.
+Presenting an empty members table, an invitation form and a "share publicly" button
+in that state is noise at best and a foot-gun at worst — a capability URL is the
+most outward-facing thing Nexus can mint. Turning it on is an owner's decision, and
+it should be visible as one.
+
+**Consequences:** hiding is not the guard; the server refuses regardless, so an old
+tab cannot act on a feature that was switched off. The audit log is deliberately
+_not_ gated — it records automations as well as membership, and a log is not a
+collaboration feature. `features.` is owned by the Access section in the settings
+catalogue, or the switch would render twice (once there, once in "Other").
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
@@ -820,6 +840,9 @@ navigates away instead of rendering a dead page.
 - **Persisting quiz answers as study attempts.** Rejected: a quiz you answered once
   in passing is not a spaced review, and silently feeding it to FSRS would make
   the schedule lie.
+- **Gating collaboration per user rather than per instance.** Rejected: an instance
+  either publishes capability URLs or it does not; per-user switches would let one
+  member widen the surface for everyone.
 - **Only offering actions inside the topic page.** Rejected: deleting or renaming a
   topic then required opening it first, and the topics list is where you already
   are when you decide a topic is wrong.
