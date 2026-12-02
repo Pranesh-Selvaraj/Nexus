@@ -504,6 +504,8 @@ The **Models & providers** section opens with a **Connections** panel: the five 
 
 Inheritance is resolved on the server: a role with an empty base URL, key or model reuses the chat connection. A remote endpoint with no usable key fails before any request is sent — Nexus never sends the `.env.example` placeholder as a credential — and a provider that serves embeddings from another origin (see above) is called out with the exact URL to paste.
 
+**Tags are managed in one place.** `⌘K → Manage tags` (or the _Tags_ button beside the rail's chat list) lists every tag with how many conversations carry it, and renames or removes it everywhere. Renaming into an existing tag **merges** the two rather than creating a duplicate, because that is what renaming into an existing label means. Removing a tag never deletes a conversation, and only conversations you may edit are rewritten — a shared reader's labels are theirs.
+
 **A collections gallery** (`/collections`) is where shared source sets are created, filled, renamed and deleted. Picking a collection shows its sources with the topic's own uploader and document list — a collection _is_ a workspace, so nothing is re-implemented. Renaming needs editor rights on the collection; deleting needs ownership, and takes its sources with it: topics that included it keep working, minus those sources. New collections are also creatable inline from a topic's sources rail.
 
 **Diffs are rendered as changes.** A fenced ` ```diff ` block becomes a change view with added and removed lines distinguishable, a `+`/`-` gutter and an "N added · M removed" summary, instead of one grey code block. The rest of the code-block behaviour (copy button, highlighting) is unchanged.

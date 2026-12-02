@@ -631,6 +631,23 @@ is the way that already exists. Deletion is destructive but honest: it removes t
 sources, and topics that included the collection keep working without them —
 which the confirmation says in those words.
 
+### 36. Bulk tag operations rewrite arrays — merge, and respect edit rights
+
+`chat.renameTag({from, to})` (with `to: null` meaning remove) rewrites the tag array
+of every conversation that carries `from`, in one statement: the old value is
+dropped, the new one added, the result deduplicated and sorted. It is limited by a
+new `workspaceEditPredicate` — owner, or an `editor`/`owner` member — so a reader
+sharing a topic never has their labels rewritten by someone else.
+
+**Why:** tags are values with no registry, so "rename" is a rewrite, and the only
+sensible behaviour when the target already exists is to merge. Sorting the result
+keeps the display order stable across a rename instead of shuffling it.
+
+**Consequences:** there is no tag table to migrate and no orphaned registry rows;
+`chat.tags` already aggregates the counts the dialog shows. The dialog invalidates
+the whole `chat` query namespace after a change, because the header, the rail and
+the palette all read tags from different queries.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
@@ -740,6 +757,11 @@ which the confirmation says in those words.
 - **Persisting quiz answers as study attempts.** Rejected: a quiz you answered once
   in passing is not a spaced review, and silently feeding it to FSRS would make
   the schedule lie.
+- **A tag registry table with ids.** Rejected: it exists only to be joined, and
+  every rename becomes a migration of two tables. A value that is rewritten is
+  simpler and cannot go stale.
+- **Letting a reader rename tags on a shared conversation.** Rejected: labels are
+  the reader's, and a bulk rename is not a place to discover that.
 - **Executing model-authored code in the browser or a container.** Rejected for
   now: it is a sandbox project (isolation, limits, output capture, egress), and a
   partial sandbox is a security bug pretending to be a feature.
