@@ -139,10 +139,19 @@ function EvidenceBody({
                         cited
                       </span>
                     )}
-                    <span className="text-[10px] text-zinc-500">
-                      {group.passages.length} passage
-                      {group.passages.length === 1 ? '' : 's'}
-                    </span>
+                    {group.passages.some((passage) => passage.fullText) ? (
+                      <span
+                        className="rounded border border-nexus-700/60 bg-nexus-950/40 px-1.5 py-0.5 text-[10px] text-nexus-300"
+                        title="This question was answered from the whole document"
+                      >
+                        full document
+                      </span>
+                    ) : (
+                      <span className="text-[10px] text-zinc-500">
+                        {group.passages.length} passage
+                        {group.passages.length === 1 ? '' : 's'}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>

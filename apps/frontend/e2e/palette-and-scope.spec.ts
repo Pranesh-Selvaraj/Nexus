@@ -136,6 +136,33 @@ test('composer @-mention scopes the answer to the named source', async ({
   expect(scopedSources.length).toBeGreaterThan(0);
   expect(scopedSources.every((title) => title === biology)).toBe(true);
 
+  // A scoped question about a short source is answered from the whole document:
+  // one source, marked as full text, and no retrieval candidates.
+  const stored = await lastAnswerDetail(page, workspaceId);
+  expect(stored.sources[0]?.fullText).toBe(true);
+  expect(stored.sources[0]?.content.length).toBeGreaterThan(
+    'Photosynthesis stores light energy as chemical energy in chloroplasts. '.repeat(
+      20,
+    ).length * 0.8,
+  );
+
+  // Above the cutoff the same question falls back to retrieval passages.
+  await page.request.post(`${apiBase()}/trpc/settings.update`, {
+    data: { key: 'rag.fullTextMaxChars', value: '10' },
+  });
+  await composer.fill('What are eigenvalues?');
+  await composer.press('Enter');
+  await expect
+    .poll(async () => (await allAnswersSources(page, workspaceId)).length, {
+      timeout: 30_000,
+    })
+    .toBe(3);
+  const retrievalOnly = await lastAnswerDetail(page, workspaceId);
+  expect(retrievalOnly.sources.every((source) => !source.fullText)).toBe(true);
+  await page.request.post(`${apiBase()}/trpc/settings.update`, {
+    data: { key: 'rag.fullTextMaxChars', value: '' },
+  });
+
   // Removing the chip returns the question to the whole topic.
   await page
     .getByRole('button', { name: `Stop scoping to ${biology}` })
@@ -147,6 +174,47 @@ test('composer @-mention scopes the answer to the named source', async ({
     page.getByRole('button', { name: `Stop scoping to ${biology}` }),
   ).toHaveCount(0);
 });
+
+/** The last stored answer's sources, with the fields the full-text check needs. */
+async function lastAnswerDetail(
+  page: Page,
+  topicId: string,
+): Promise<{
+  sources: Array<{ title: string; fullText?: boolean; content: string }>;
+}> {
+  const conversations = (await (
+    await page.request.get(
+      `${apiBase()}/trpc/chat.listByWorkspace?input=${encodeURIComponent(
+        JSON.stringify({ workspaceId: topicId }),
+      )}`,
+    )
+  ).json()) as { result: { data: Array<{ id: string }> } };
+  const conversationId = conversations.result.data[0]?.id;
+  if (!conversationId) return { sources: [] };
+  const messages = (await (
+    await page.request.get(
+      `${apiBase()}/trpc/chat.messages?input=${encodeURIComponent(
+        JSON.stringify({ conversationId }),
+      )}`,
+    )
+  ).json()) as {
+    result: {
+      data: Array<{
+        role: string;
+        sources: Array<{
+          title: string;
+          fullText?: boolean;
+          content: string;
+        }> | null;
+      }>;
+    };
+  };
+  const answers = messages.result.data.filter(
+    (message) =>
+      message.role === 'assistant' && (message.sources ?? []).length > 0,
+  );
+  return { sources: answers.at(-1)?.sources ?? [] };
+}
 
 /** Source titles of every stored answer in a topic, oldest first. */
 async function allAnswersSources(

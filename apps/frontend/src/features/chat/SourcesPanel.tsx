@@ -85,6 +85,14 @@ export function SourcesPanel({
                 )}
                 <span className="shrink-0 text-zinc-600">·</span>
                 <span className="min-w-0 flex-1 truncate">{source.title}</span>
+                {source.fullText && (
+                  <span
+                    title="The whole document was sent, not just matching passages"
+                    className="shrink-0 rounded border border-nexus-700/60 bg-nexus-950/40 px-1 text-[9px] uppercase tracking-wide text-nexus-300"
+                  >
+                    full text
+                  </span>
+                )}
                 {source.page != null && (
                   <span className="shrink-0 text-zinc-600">
                     p.{source.page}
