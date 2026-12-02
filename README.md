@@ -504,6 +504,10 @@ The **Models & providers** section opens with a **Connections** panel: the five 
 
 Inheritance is resolved on the server: a role with an empty base URL, key or model reuses the chat connection. A remote endpoint with no usable key fails before any request is sent — Nexus never sends the `.env.example` placeholder as a credential — and a provider that serves embeddings from another origin (see above) is called out with the exact URL to paste.
 
+### Retrieval evaluation
+
+**Settings → Search & retrieval → Retrieval evaluation** keeps a **golden set** per topic: a question plus the documents a correct answer must cite. **Run evaluation** retrieves for every question through the same pipeline chat uses and reports **Recall@k**, **MRR** and **nDCG@k**, with the previous run's value as a delta ("+8 pts", "no change") and a per-question rank or miss. Runs are stored, so a chunking, ranking or embedding change becomes a comparison rather than an opinion. The set is editor-scoped (a run spends the instance's embedding quota) and capped at 100 questions.
+
 ### Sessions and accounts
 
 **Access & integrations** lists where your account is signed in: each session carries the browser it was created from, when it was last used and whether it is **this device**, and can be ended individually or all at once ("sign out other sessions"). The instance owner also sees the **Accounts** list — who has an account, how many live sessions each has, and a "sign out everywhere" action that ends sessions without disabling the account. Session tokens are never rendered: the API returns an opaque session id only. A session is touched at most hourly, so "last used" is accurate enough without a write per request.

@@ -361,6 +361,25 @@ response is capped at 400 000 characters and says when it is truncated. Page
 anchors exist only where the chunks carry a page, so a page-less format opens at
 the top.
 
+### 21. Retrieval changes are measured against a per-topic golden set
+
+Each topic can hold golden questions with the documents a correct answer must
+cite. A run retrieves for every question through `retrieveForChat` — the same
+pipeline, profile, weights and rewrite settings chat uses — scores Recall@k, MRR
+and nDCG@k with binary relevance, stores the aggregate and the per-question
+detail, and reports the delta against the previous run.
+
+**Why:** seven retrieval changes landed in one change set. Without a number, every
+one of them is a claim; with stored runs, a regression is visible and traceable to
+the question that broke.
+
+**Consequences:** the set is per topic (a golden answer is only meaningful against
+one corpus), editor-scoped because a run spends the instance's embedding quota,
+and capped at 100 questions so a set stays reviewable. Metrics are computed over
+_documents_, not chunks: the learner's question is "did it find the paper", and
+chunk-level recall is unstable across chunker changes — precisely the changes this
+tool exists to judge. An empty set is refused rather than reported as 0.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
@@ -414,6 +433,12 @@ the top.
 - **An embedded PDF viewer component.** Rejected for now: the browser's own
   viewer behind an authenticated route is smaller, works on mobile and cannot
   drift from the file the answer used.
+- **Chunk-level relevance judgements.** Rejected: chunks are an implementation
+  detail that chunker changes rewrite, so chunk-level recall would punish the
+  change the metric is meant to evaluate.
+- **An LLM-judge faithfulness score in the same run.** Rejected for now: it needs
+  a judge model and a rubric, and a number whose reliability is unproven is worse
+  than a number that measures one thing well.
 - **A prompt-level "only use these sources" instruction instead of a filter.**
   Rejected: the model can ignore it, and the other documents would still be sent
   as context.
