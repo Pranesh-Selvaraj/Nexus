@@ -2878,7 +2878,9 @@ try {
     }),
   });
   const setCookie = loginRes.headers.get('set-cookie') ?? '';
-  const cookie = setCookie.split(';')[0];
+  // Reassigned below: revoking every session (tested further down) invalidates
+  // this cookie, and the auth-mode checks after that point need a live one.
+  let cookie = setCookie.split(';')[0];
   print(
     'auth login success + httpOnly cookie',
     loginRes.status === 200 &&
@@ -2895,6 +2897,115 @@ try {
       ((await meAuthed.json()) as { user?: { email?: string } }).user?.email ===
         'local@nexus.dev',
   );
+
+  // --- sessions and accounts (owner) -----------------------------------
+  // A second sign-in from a recognisable client, so the list can be checked
+  // without guessing which row is which.
+  const secondLogin = await fetch(`${AUTH_BASE}/api/auth/login`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'user-agent': 'SmokeBrowser/1.0 (X11; Linux x86_64)',
+    },
+    body: JSON.stringify({
+      email: 'local@nexus.dev',
+      password: 'smoke-secret',
+    }),
+  });
+  const secondCookie = (secondLogin.headers.get('set-cookie') ?? '').split(
+    ';',
+  )[0];
+  print(
+    'auth second login returns its own cookie',
+    secondLogin.status === 200 &&
+      secondCookie.startsWith('nexus_session=') &&
+      secondCookie !== cookie,
+  );
+
+  const sessionsRes = await fetchJsonAuth(AUTH_BASE, '/trpc/account.sessions', {
+    method: 'GET',
+    headers: { cookie },
+  });
+  const sessionRows = (sessionsRes.body?.result?.data ?? []) as Array<{
+    id: string;
+    userAgent: string | null;
+    current: boolean;
+  }>;
+  print(
+    'account.sessions lists both sessions and marks the current one',
+    sessionRows.length === 2 &&
+      sessionRows.filter((row) => row.current).length === 1 &&
+      sessionRows.some((row) => (row.userAgent ?? '').includes('SmokeBrowser')),
+    sessionRows.map((row) => ({ ua: row.userAgent, current: row.current })),
+  );
+
+  const other = sessionRows.find((row) => !row.current);
+  const revokeRes = await fetchJsonAuth(
+    AUTH_BASE,
+    '/trpc/account.revokeSession',
+    {
+      method: 'POST',
+      headers: { cookie },
+      body: JSON.stringify({ sessionId: other?.id }),
+    },
+  );
+  const revokedMe = await fetch(`${AUTH_BASE}/api/auth/me`, {
+    headers: { cookie: secondCookie },
+  });
+  print(
+    'account.revokeSession ends that session only',
+    revokeRes.body?.result?.data?.revoked === true && revokedMe.status === 401,
+  );
+
+  const usersRes = await fetchJsonAuth(AUTH_BASE, '/trpc/account.users', {
+    method: 'GET',
+    headers: { cookie },
+  });
+  const accountRows = (usersRes.body?.result?.data ?? []) as Array<{
+    email: string;
+    sessionCount: number;
+    isSelf: boolean;
+  }>;
+  const localAccount = accountRows.find(
+    (row) => row.email === 'local@nexus.dev',
+  );
+  print(
+    'account.users counts live sessions for the owner',
+    accountRows.length >= 1 &&
+      localAccount?.isSelf === true &&
+      localAccount?.sessionCount === 1,
+    accountRows,
+  );
+
+  const revokeAll = await fetchJsonAuth(
+    AUTH_BASE,
+    '/trpc/account.revokeUserSessions',
+    {
+      method: 'POST',
+      headers: { cookie },
+      body: JSON.stringify({ userId: (localAccount as { id?: string })?.id }),
+    },
+  );
+  const afterRevoke = await fetch(`${AUTH_BASE}/api/auth/me`, {
+    headers: { cookie },
+  });
+  print(
+    'account.revokeUserSessions signs the account out everywhere',
+    revokeAll.body?.result?.data?.revoked === 1 && afterRevoke.status === 401,
+  );
+
+  // Sign back in for the rest of the auth-mode checks.
+  const relogin = await fetch(`${AUTH_BASE}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      email: 'local@nexus.dev',
+      password: 'smoke-secret',
+    }),
+  });
+  const freshCookie = (relogin.headers.get('set-cookie') ?? '').split(';')[0];
+  cookie = freshCookie;
+  print('auth re-login after revoking all sessions', relogin.status === 200);
 
   // This instance has no SETTINGS_SECRET: storing a provider secret must fail
   // with an actionable error instead of writing plaintext.

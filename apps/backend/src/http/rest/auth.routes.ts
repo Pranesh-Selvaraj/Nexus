@@ -125,7 +125,10 @@ export function authRoutes(): Router {
         res.status(409).json({ error: 'An account with that email exists' });
         return;
       }
-      const { token, expiresAt } = await createSession(user.id);
+      const { token, expiresAt } = await createSession(user.id, {
+        userAgent: req.headers['user-agent'],
+        ip: req.ip,
+      });
       res.setHeader(
         'Set-Cookie',
         sessionCookie(token, Math.floor((await sessionTtlMs()) / 1000)),
@@ -170,7 +173,10 @@ export function authRoutes(): Router {
         return;
       }
 
-      const { token, expiresAt } = await createSession(user.id);
+      const { token, expiresAt } = await createSession(user.id, {
+        userAgent: req.headers['user-agent'],
+        ip: req.ip,
+      });
       res.setHeader(
         'Set-Cookie',
         sessionCookie(token, Math.floor((await sessionTtlMs()) / 1000)),

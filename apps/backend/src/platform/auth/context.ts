@@ -5,7 +5,11 @@ import type { UserDTO } from '@nexus/contracts';
 
 import { db } from '../../platform/db/index.js';
 import { users } from '../../platform/db/schema/index.js';
-import { getUserBySessionToken, SESSION_COOKIE } from './service.js';
+import {
+  getUserBySessionToken,
+  sessionIdForToken,
+  SESSION_COOKIE,
+} from './service.js';
 import { authEnabled as isAuthEnabled, config } from '../config.js';
 
 // ---------------------------------------------------------------------------
@@ -15,6 +19,8 @@ import { authEnabled as isAuthEnabled, config } from '../config.js';
 export interface Context {
   user: UserDTO | null;
   sessionToken: string | undefined;
+  /** The current session's id, when the request is authenticated by one. */
+  sessionId: string | null;
 }
 
 export const t = initTRPC.context<Context>().create();
@@ -93,14 +99,22 @@ export async function createExpressContext(opts: {
   req: { headers: Record<string, string | string[] | undefined> };
 }): Promise<Context> {
   const sessionToken = readSessionCookie(opts.req.headers);
-  return { user: await resolveUser(sessionToken), sessionToken };
+  return {
+    user: await resolveUser(sessionToken),
+    sessionToken,
+    sessionId: await sessionIdForToken(sessionToken),
+  };
 }
 
 export async function createWSSContext(opts: {
   req: { headers: Record<string, string | string[] | undefined> };
 }): Promise<Context> {
   const sessionToken = readSessionCookie(opts.req.headers);
-  return { user: await resolveUser(sessionToken), sessionToken };
+  return {
+    user: await resolveUser(sessionToken),
+    sessionToken,
+    sessionId: await sessionIdForToken(sessionToken),
+  };
 }
 
 // ---------------------------------------------------------------------------

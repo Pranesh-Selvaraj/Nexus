@@ -1,3 +1,4 @@
+export * from './contracts/account.js';
 export * from './contracts/api-v1.js';
 export * from './contracts/archive.js';
 export * from './contracts/artifacts.js';

@@ -29,6 +29,14 @@ export const sessions = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
+    /** Browser label captured at sign-in, so a session list is actionable. */
+    userAgent: text('user_agent'),
+    ip: text('ip'),
+    /**
+     * Touched at most hourly by session lookups: enough to order a session list
+     * by "last used" without turning every request into a write.
+     */
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
   },
   (table) => [index('sessions_user_id_idx').on(table.userId)],
 );

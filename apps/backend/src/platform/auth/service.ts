@@ -75,7 +75,10 @@ export interface SessionUser {
   name: string | null;
 }
 
-export async function createSession(userId: string): Promise<{
+export async function createSession(
+  userId: string,
+  meta: { userAgent?: string | null; ip?: string | null } = {},
+): Promise<{
   token: string;
   expiresAt: Date;
 }> {
@@ -86,6 +89,9 @@ export async function createSession(userId: string): Promise<{
     userId,
     tokenHash: hashToken(token),
     expiresAt,
+    userAgent: meta.userAgent?.slice(0, 300) ?? null,
+    ip: meta.ip?.slice(0, 60) ?? null,
+    lastSeenAt: new Date(),
   });
   return { token, expiresAt };
 }
@@ -101,6 +107,7 @@ export async function getUserBySessionToken(
       id: sessions.id,
       userId: sessions.userId,
       expiresAt: sessions.expiresAt,
+      lastSeenAt: sessions.lastSeenAt,
       email: users.email,
       name: users.name,
     })
@@ -109,6 +116,19 @@ export async function getUserBySessionToken(
     .where(eq(sessions.tokenHash, hashToken(token)))
     .limit(1);
   if (!session) return null;
+
+  // Touch the row at most hourly: the list is ordered by "last used", and a
+  // write on every request would be a cost with no benefit.
+  if (
+    !session.lastSeenAt ||
+    Date.now() - new Date(session.lastSeenAt).getTime() > 60 * 60 * 1000
+  ) {
+    await db
+      .update(sessions)
+      .set({ lastSeenAt: new Date() })
+      .where(eq(sessions.id, session.id))
+      .catch(() => undefined);
+  }
 
   if (session.expiresAt.getTime() < Date.now()) {
     await db
@@ -124,4 +144,17 @@ export async function getUserBySessionToken(
 export async function deleteSession(token: string | undefined): Promise<void> {
   if (!token) return;
   await db.delete(sessions).where(eq(sessions.tokenHash, hashToken(token)));
+}
+
+/** The current request's session id, for "this device" markers. */
+export async function sessionIdForToken(
+  token: string | undefined,
+): Promise<string | null> {
+  if (!token) return null;
+  const [row] = await db
+    .select({ id: sessions.id })
+    .from(sessions)
+    .where(eq(sessions.tokenHash, hashToken(token)))
+    .limit(1);
+  return row?.id ?? null;
 }

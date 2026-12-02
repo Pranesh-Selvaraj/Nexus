@@ -67,7 +67,10 @@ export function inviteRoutes(): Router {
         return;
       }
       const accepted = await acceptInvitation(parsed.data);
-      const { token, expiresAt } = await createSession(accepted.user.id);
+      const { token, expiresAt } = await createSession(accepted.user.id, {
+        userAgent: req.headers['user-agent'],
+        ip: req.ip,
+      });
       res.setHeader(
         'Set-Cookie',
         sessionCookieHeader(token, Math.floor((await sessionTtlMs()) / 1000)),
