@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { ChatPanel } from '../chat/ChatPanel';
 import { LanguagePanel } from '../language/LanguagePanel';
@@ -6,6 +6,7 @@ import { MembersDialog } from '../sharing/MembersDialog';
 import { ShareDialog } from '../sharing/ShareDialog';
 import { StudyPanel } from '../study/StudyPanel';
 import { SharedSourcesSection } from '../documents/SharedSourcesSection';
+import { MEMBERS_EVENT, takeMembersIntent } from './members-intent';
 import { DocumentList } from '../documents/DocumentList';
 import { UploadDropzone } from '../documents/UploadDropzone';
 import { VoiceChatPanel } from '../voice/VoiceChatPanel';
@@ -98,7 +99,19 @@ export function TopicPage({
   const utils = trpc.useUtils();
   const setTab = (next: Tab) => onTabChange(next);
   const [shareOpen, setShareOpen] = useState(false);
-  const [membersOpen, setMembersOpen] = useState(false);
+  // A request from the rail's topic menu survives mounting: see members-intent.
+  const [membersOpen, setMembersOpen] = useState(() =>
+    takeMembersIntent(workspaceId),
+  );
+  // Already mounted when the rail asks (the menu can be used from this topic).
+  useEffect(() => {
+    const onOpen = (event: Event) => {
+      const detail = (event as CustomEvent<{ topicId: string }>).detail;
+      if (detail?.topicId === workspaceId) setMembersOpen(true);
+    };
+    window.addEventListener(MEMBERS_EVENT, onOpen);
+    return () => window.removeEventListener(MEMBERS_EVENT, onOpen);
+  }, [workspaceId]);
   // Mirrors ChatPanel's grounding switch so the sources column can hide.
   const [groundedChat, setGroundedChat] = useState(true);
   const workspaces = trpc.workspace.list.useQuery(undefined);

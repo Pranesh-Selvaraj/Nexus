@@ -549,6 +549,12 @@ curl -s http://localhost:3000/api/v1/chat/completions \
 
 A conversation can carry up to eight free-form **tags** (`#chapter-4`, `#exams`) added from its header; they show on the history row and in the `⌘K` palette, so typing a tag finds the chats that carry it. Tags are normalised rather than registered: trimmed, deduplicated case-insensitively, capped, and removed by taking them off the conversations that carry them — there is no tag registry to keep in sync.
 
+### Topic actions
+
+Every topic has a menu — the `⋯` button on a rail row or on a topics-gallery card, **or a right-click anywhere on either** — with the actions that belong to the topic itself: **Rename…**, **Members & sharing**, **Export as archive** and **Delete topic…** (owners only; the confirmation names the topic and how many sources go with it). Deleting the topic you are currently reading takes you back to the topics list instead of leaving you on a 404 for something you just removed on purpose.
+
+The menu is portalled and positioned against the viewport, so a rail row near the top and the account menu at the bottom both open where they should instead of being clipped by a scroll container.
+
 ### Sharing sources between topics
 
 Topics are the only container: there is no separate "library" to create, because a library _is_ a topic that is not being used for conversation. When two topics should read the same documents, one shares its sources with the other. In a topic's sources rail, **From other topics** lists a topic to share from; sharing makes the receiving topic's retrieval search the sharer's chunks too — nothing is copied, the sharer keeps its own members and conversations, and the borrowed sources appear read-only (they belong to the topic they came from). **Detach** removes that access again, and retrieval re-checks your own access to the sharer on every turn, so a membership revoked after sharing stops being used.

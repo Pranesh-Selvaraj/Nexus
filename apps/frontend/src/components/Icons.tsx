@@ -152,3 +152,36 @@ export const IconBell = ({ className }: { className?: string }) => (
     <path d="M10 19a2 2 0 0 0 4 0" />
   </Svg>
 );
+
+export const IconPencil = ({ className }: { className?: string }) => (
+  <Svg className={className}>
+    <path d="M4 20h4L19 9a2.83 2.83 0 0 0-4-4L4 16z" />
+    <path d="M14 6l4 4" />
+  </Svg>
+);
+
+export const IconTrash = ({ className }: { className?: string }) => (
+  <Svg className={className}>
+    <path d="M4 7h16" />
+    <path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7" />
+    <path d="M6 7l1 12.5A1.5 1.5 0 0 0 8.5 21h7a1.5 1.5 0 0 0 1.5-1.5L18 7" />
+    <path d="M10 11v6M14 11v6" />
+  </Svg>
+);
+
+export const IconDownload = ({ className }: { className?: string }) => (
+  <Svg className={className}>
+    <path d="M12 4v10" />
+    <path d="M8 10.5 12 14.5l4-4" />
+    <path d="M5 18.5h14" />
+  </Svg>
+);
+
+export const IconUsers = ({ className }: { className?: string }) => (
+  <Svg className={className}>
+    <circle cx="9.5" cy="8.5" r="3" />
+    <path d="M4 19c0-3 2.5-4.8 5.5-4.8S15 16 15 19" />
+    <path d="M16 6.2a3 3 0 0 1 0 5.6" />
+    <path d="M17.5 14.6c1.9.5 3 2 3 4.4" />
+  </Svg>
+);

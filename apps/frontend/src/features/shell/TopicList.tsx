@@ -1,6 +1,10 @@
+import { useState } from 'react';
+
 import { IconPlus } from '../../components/Icons';
 import { trpc } from '../../platform/trpc';
 import { HoverPreview, previewTime } from './HoverPreview';
+import { TopicActionsMenu } from './TopicActionsMenu';
+import { requestMembers } from '../topics/members-intent';
 
 /**
  * The topic list in the rail.
@@ -16,6 +20,7 @@ export function TopicList({
   topicId,
   onOpenTopic,
   onBrowse,
+  onDeleted,
 }: {
   page:
     | 'home'
@@ -28,8 +33,13 @@ export function TopicList({
   topicId: string | null;
   onOpenTopic: (id: string) => void;
   onBrowse: () => void;
+  /** The open topic was deleted, so the page has to leave it. */
+  onDeleted: (id: string) => void;
 }) {
   const workspaces = trpc.workspace.list.useQuery(undefined);
+  // Which row's menu is open. Right-click sets it too, which is why the menu is
+  // controlled from here instead of owning its own open state.
+  const [menuFor, setMenuFor] = useState<string | null>(null);
 
   if (workspaces.isLoading) {
     return <p className="px-2 py-1 text-[11px] text-zinc-600">Loading…</p>;
@@ -84,21 +94,44 @@ export function TopicList({
                 </div>
               )}
             >
-              <button
-                onClick={() => onOpenTopic(topic.id)}
-                className={`flex w-full min-w-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-[13px] transition-colors ${
+              <div
+                className={`group flex min-w-0 items-center rounded-lg transition-colors ${
                   active
-                    ? 'bg-surface-hover text-zinc-100'
-                    : 'text-zinc-400 hover:bg-surface-hover hover:text-zinc-100'
+                    ? 'bg-surface-hover'
+                    : 'hover:bg-surface-hover focus-within:bg-surface-hover'
                 }`}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  setMenuFor(topic.id);
+                }}
               >
-                <span dir="auto" className="min-w-0 flex-1 truncate">
-                  {topic.name}
-                </span>
-                <span className="shrink-0 text-[10px] tabular-nums text-zinc-600">
-                  {topic.documentCount}
-                </span>
-              </button>
+                <button
+                  onClick={() => onOpenTopic(topic.id)}
+                  className={`flex min-w-0 flex-1 items-center gap-2 px-2.5 py-1.5 text-start text-[13px] transition-colors ${
+                    active
+                      ? 'text-zinc-100'
+                      : 'text-zinc-400 group-hover:text-zinc-100 group-focus-within:text-zinc-100'
+                  }`}
+                >
+                  <span dir="auto" className="min-w-0 flex-1 truncate">
+                    {topic.name}
+                  </span>
+                  <span className="shrink-0 text-[10px] tabular-nums text-zinc-600">
+                    {topic.documentCount}
+                  </span>
+                </button>
+                <TopicActionsMenu
+                  topic={topic}
+                  open={menuFor === topic.id}
+                  onOpenChange={(open) => setMenuFor(open ? topic.id : null)}
+                  onRenamed={() => undefined}
+                  onDeleted={() => onDeleted(topic.id)}
+                  onOpenMembers={() => {
+                    requestMembers(topic.id);
+                    onOpenTopic(topic.id);
+                  }}
+                />
+              </div>
             </HoverPreview>
           );
         })}

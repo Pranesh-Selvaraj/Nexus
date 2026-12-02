@@ -270,6 +270,16 @@ export default function App() {
       setSidebarOpen(false);
     },
     onOpenConversation: openConversation,
+    onTopicDeleted: (deletedId: string) => {
+      // Leave the deleted topic: staying on its URL would show a 404 for a
+      // topic the person just removed on purpose.
+      if (
+        (route.name === 'topic' && route.id === deletedId) ||
+        (route.name === 'conversation' && conversationWorkspaceId === deletedId)
+      ) {
+        navigate({ name: 'topics' });
+      }
+    },
     conversationId: route.name === 'conversation' ? route.id : null,
     onLoggedOut: () => setGate({ status: 'anonymous' }),
   };

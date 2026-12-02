@@ -690,6 +690,27 @@ preference is still stored, so enabling mail later needs no re-opting-in. A user
 with nothing unread is skipped without moving the clock, so the first new
 notification after a quiet week does not wait another day.
 
+### 39. Topic actions live on the row, in a portalled menu
+
+Each topic row (rail) and each gallery card offers a `⋯` menu — also opened by a
+right-click on the row or card — with Rename, Members & sharing, Export as archive
+and Delete (owner only). The panel is rendered through a portal with fixed
+coordinates computed from the trigger's rect, choosing up or down by available
+space.
+
+**Why:** a topic is the only container Nexus has, so everything that belongs to it
+must be reachable without opening it first — that is what list rows are for. The
+portal is not decoration: inside the rail the panel was clipped by the list's
+`overflow-y` and sat behind the nav, so the first version's clicks landed on
+"Notes". Opening members from the rail needs the topic page's dialog, so the
+request is parked in `members-intent` and taken on mount — a dispatch alone is lost
+when the page is not mounted yet.
+
+**Consequences:** the dashboard topic DTO carries the caller's `role`, because
+"Delete" is owner-only and the gallery would otherwise guess. Destructive actions
+confirm with the topic's name and its source count, and deleting the open topic
+navigates away instead of rendering a dead page.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
@@ -799,6 +820,9 @@ notification after a quiet week does not wait another day.
 - **Persisting quiz answers as study attempts.** Rejected: a quiz you answered once
   in passing is not a spaced review, and silently feeding it to FSRS would make
   the schedule lie.
+- **Only offering actions inside the topic page.** Rejected: deleting or renaming a
+  topic then required opening it first, and the topics list is where you already
+  are when you decide a topic is wrong.
 - **Sending digests from the request path or a cron in the API process.** Rejected:
   the API restarts with deploys, and a digest must not depend on traffic.
 - **Advancing the clock on an attempted send.** Rejected: a broken SMTP server

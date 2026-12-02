@@ -4,6 +4,8 @@ import type { FormEvent } from 'react';
 import type { WorkspaceArchive } from '@nexus/contracts';
 
 import { useToast } from '../../components/Toast';
+import { TopicActionsMenu } from '../shell/TopicActionsMenu';
+import { requestMembers } from './members-intent';
 import { trpc } from '../../platform/trpc';
 import {
   TOPIC_KIND_LABELS,
@@ -34,6 +36,8 @@ export function TopicsPage({ onOpenTopic, autoCreate = false }: Props) {
   const [kind, setKind] = useState<TopicKind>('general');
   const fileInput = useRef<HTMLInputElement | null>(null);
   const [importing, setImporting] = useState(false);
+  // Which card's actions menu is open (button or right-click).
+  const [menuFor, setMenuFor] = useState<string | null>(null);
 
   const installPack = trpc.pack.install.useMutation({
     onSuccess: async (workspace) => {
@@ -330,6 +334,10 @@ export function TopicsPage({ onOpenTopic, autoCreate = false }: Props) {
           {topics.map((topic) => (
             <article
               key={topic.id}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                setMenuFor(topic.id);
+              }}
               className="group flex flex-col rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 transition-colors hover:border-nexus-700/60"
             >
               <button
@@ -361,12 +369,25 @@ export function TopicsPage({ onOpenTopic, autoCreate = false }: Props) {
                     </span>
                   )}
                 </span>
-                <button
-                  onClick={() => onOpenTopic(topic.id)}
-                  className="rounded-lg bg-zinc-800 px-2.5 py-1 text-[11px] text-zinc-200 opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
-                >
-                  Open →
-                </button>
+                <span className="flex items-center gap-1">
+                  <TopicActionsMenu
+                    topic={topic}
+                    open={menuFor === topic.id}
+                    onOpenChange={(open) => setMenuFor(open ? topic.id : null)}
+                    onRenamed={() => undefined}
+                    onDeleted={() => void utils.dashboard.overview.invalidate()}
+                    onOpenMembers={() => {
+                      requestMembers(topic.id);
+                      onOpenTopic(topic.id);
+                    }}
+                  />
+                  <button
+                    onClick={() => onOpenTopic(topic.id)}
+                    className="rounded-lg bg-zinc-800 px-2.5 py-1 text-[11px] text-zinc-200 opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
+                  >
+                    Open →
+                  </button>
+                </span>
               </div>
             </article>
           ))}

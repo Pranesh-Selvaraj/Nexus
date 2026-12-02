@@ -1,10 +1,13 @@
 import { z } from 'zod';
 import { documentStatusSchema } from './documents.js';
+import { workspaceRoleSchema } from './workspaces.js';
 
 export const dashboardTopicSchema = z.object({
   id: z.string().uuid(),
   name: z.string(),
   description: z.string().nullable(),
+  /** The caller's role, so a card can offer only the actions they may take. */
+  role: workspaceRoleSchema,
   documentCount: z.number().int().nonnegative(),
   dueCount: z.number().int().nonnegative(),
   processingCount: z.number().int().nonnegative(),

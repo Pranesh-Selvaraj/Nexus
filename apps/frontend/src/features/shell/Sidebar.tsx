@@ -41,6 +41,8 @@ interface Props {
   onNavigate: (page: PortalPage) => void;
   onOpenTopic: (topicId: string) => void;
   onOpenConversation: (conversationId: string) => void;
+  /** A topic was deleted from the rail; the shell leaves it if it was open. */
+  onTopicDeleted: (topicId: string) => void;
   /** Highlighted in the rail; null on any non-conversation route. */
   conversationId?: string | null;
   onLoggedOut: () => void;
@@ -65,6 +67,7 @@ export function Sidebar({
   onNavigate,
   onOpenTopic,
   onOpenConversation,
+  onTopicDeleted,
   conversationId = null,
   onLoggedOut,
   onClose,
@@ -267,6 +270,7 @@ export function Sidebar({
             topicId={topicId}
             onOpenTopic={onOpenTopic}
             onBrowse={() => onNavigate('topics')}
+            onDeleted={onTopicDeleted}
           />
           <RecentChats
             onOpenConversation={onOpenConversation}

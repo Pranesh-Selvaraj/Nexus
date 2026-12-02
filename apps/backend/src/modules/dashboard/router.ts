@@ -17,6 +17,7 @@ interface TopicRow {
   due_count: number;
   processing_count: number;
   last_activity: Date | null;
+  role: string | null;
 }
 
 interface RecentRow {
@@ -54,7 +55,13 @@ export const dashboardRouter = t.router({
                 AND NOT c.suspended
                 AND COALESCE(cs.due_at, now()) <= now()
             ) AS due_count,
-            MAX(d.updated_at) AS last_activity
+            MAX(d.updated_at) AS last_activity,
+            -- The gallery shows the same actions per card as the rail, and
+            -- deleting is owner-only, so the caller's role has to travel.
+            CASE WHEN w.user_id = ${ctx.user.id} THEN 'owner'
+                 ELSE (SELECT m.role FROM workspace_members m
+                       WHERE m.workspace_id = w.id AND m.user_id = ${ctx.user.id})
+            END AS role
           FROM workspaces w
           LEFT JOIN documents d ON d.workspace_id = w.id
           WHERE (w.user_id = ${ctx.user.id} OR EXISTS (
@@ -74,6 +81,7 @@ export const dashboardRouter = t.router({
         documentCount: Number(row.document_count),
         dueCount: Number(row.due_count),
         processingCount: Number(row.processing_count),
+        role: (row.role ?? 'reader') as DashboardTopic['role'],
         lastActivityAt: row.last_activity
           ? new Date(row.last_activity).toISOString()
           : null,
