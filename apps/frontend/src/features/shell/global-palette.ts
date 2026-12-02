@@ -66,6 +66,13 @@ export const PALETTE_PAGES: readonly PaletteItem[] = [
     path: '/calendar',
   },
   {
+    id: 'page-playground',
+    kind: 'page',
+    label: 'Playground',
+    hint: 'Try a prompt before saving it',
+    path: '/playground',
+  },
+  {
     id: 'page-settings',
     kind: 'page',
     label: 'Settings',

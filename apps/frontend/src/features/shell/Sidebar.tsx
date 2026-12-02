@@ -23,7 +23,13 @@ import { RecentChats } from './RecentChats';
 import { TopicList } from './TopicList';
 
 export type PortalPage =
-  'home' | 'topics' | 'notes' | 'calendar' | 'topic' | 'settings';
+  | 'home'
+  | 'topics'
+  | 'notes'
+  | 'calendar'
+  | 'playground'
+  | 'topic'
+  | 'settings';
 
 interface Props {
   appName: string;

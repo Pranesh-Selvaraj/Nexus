@@ -16,7 +16,14 @@ export function TopicList({
   onOpenTopic,
   onBrowse,
 }: {
-  page: 'home' | 'topics' | 'notes' | 'calendar' | 'topic' | 'settings';
+  page:
+    | 'home'
+    | 'topics'
+    | 'notes'
+    | 'calendar'
+    | 'playground'
+    | 'topic'
+    | 'settings';
   topicId: string | null;
   onOpenTopic: (id: string) => void;
   onBrowse: () => void;
