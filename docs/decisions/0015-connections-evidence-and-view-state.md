@@ -401,6 +401,9 @@ the smoke script precisely because it was excluded.
 
 ### 23. A collection is a workspace; attaching grants retrieval access
 
+> **Superseded by ADR 0017.** The entity was a duplicate of a topic and was
+> removed; any topic can now share its sources with any other, one level deep.
+
 A shared collection is a `workspaces` row with `is_collection = true` and a
 `workspace_collections` link to each topic that includes it. Retrieval searches
 the topic's chunks and the attached collections' chunks in one query; the whole-
@@ -615,6 +618,9 @@ before parsing (a detail the first version got wrong: children are React nodes,
 not a string).
 
 ### 35. A collection is managed from one gallery, using the topic's own components
+
+> **Superseded by ADR 0017.** Collections were removed together with this gallery;
+> the rail now shares sources between topics directly.
 
 `/collections` lists collections, and selecting one shows its sources with the
 same `UploadDropzone` and `DocumentList` the topic page uses, keyed by the

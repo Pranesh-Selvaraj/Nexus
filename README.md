@@ -510,8 +510,6 @@ Inheritance is resolved on the server: a role with an empty base URL, key or mod
 
 **Tags are managed in one place.** `⌘K → Manage tags` (or the _Tags_ button beside the rail's chat list) lists every tag with how many conversations carry it, and renames or removes it everywhere. Renaming into an existing tag **merges** the two rather than creating a duplicate, because that is what renaming into an existing label means. Removing a tag never deletes a conversation, and only conversations you may edit are rewritten — a shared reader's labels are theirs.
 
-**A collections gallery** (`/collections`) is where shared source sets are created, filled, renamed and deleted. Picking a collection shows its sources with the topic's own uploader and document list — a collection _is_ a workspace, so nothing is re-implemented. Renaming needs editor rights on the collection; deleting needs ownership, and takes its sources with it: topics that included it keep working, minus those sources. New collections are also creatable inline from a topic's sources rail.
-
 **Diffs are rendered as changes.** A fenced ` ```diff ` block becomes a change view with added and removed lines distinguishable, a `+`/`-` gutter and an "N added · M removed" summary, instead of one grey code block. The rest of the code-block behaviour (copy button, highlighting) is unchanged.
 
 **Structured answers become controls.** When an answer contains a JSON block of flashcards (`front`/`back`) or quiz questions (`question`, `options`, `answer`), Nexus renders it as a widget under the answer: cards flip on click and can be **added to a deck** in one action (picking the deck when there is a choice), and quiz options are checked immediately with the reason. The JSON block stays in the transcript, so the answer is still readable and copyable. A quiz answer does **not** touch the study schedule — a one-off self-check is not a review, and recording it would corrupt FSRS. Blocks that do not match the shapes are left alone.
@@ -551,9 +549,11 @@ curl -s http://localhost:3000/api/v1/chat/completions \
 
 A conversation can carry up to eight free-form **tags** (`#chapter-4`, `#exams`) added from its header; they show on the history row and in the `⌘K` palette, so typing a tag finds the chats that carry it. Tags are normalised rather than registered: trimmed, deduplicated case-insensitively, capped, and removed by taking them off the conversations that carry them — there is no tag registry to keep in sync.
 
-### Shared collections
+### Sharing sources between topics
 
-A **collection** is a set of sources several topics can use without copying anything. It is a workspace with `is_collection = true`, so it has the same memberships, roles, uploads and chunking as a topic — it only stays out of the topic lists. In a topic's sources rail, **Shared collections → Attach** lists the collections you can read and lets you create one; attaching it makes the topic's retrieval search the collection's chunks too (the whole-document rule and `@` scoping still apply to the topic's own sources), and **Detach** removes that access. Shared sources appear read-only in the rail: they belong to the collection. Retrieval re-checks your own access to the collection on every turn, so a membership revoked after the attach stops being used.
+Topics are the only container: there is no separate "library" to create, because a library _is_ a topic that is not being used for conversation. When two topics should read the same documents, one shares its sources with the other. In a topic's sources rail, **From other topics** lists a topic to share from; sharing makes the receiving topic's retrieval search the sharer's chunks too — nothing is copied, the sharer keeps its own members and conversations, and the borrowed sources appear read-only (they belong to the topic they came from). **Detach** removes that access again, and retrieval re-checks your own access to the sharer on every turn, so a membership revoked after sharing stops being used.
+
+Sharing is **one level deep**: a topic that is itself borrowing sources cannot lend them onward. That is refused with an explanation rather than silently building a chain retrieval would have to walk, and it is what keeps "where did this evidence come from" answerable in one hop.
 
 ### Usage by account
 
