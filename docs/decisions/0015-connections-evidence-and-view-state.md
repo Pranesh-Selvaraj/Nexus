@@ -596,6 +596,24 @@ than its content. Adding cards goes through the existing card API, so the study
 schedule stays correct; quiz answers are deliberately **not** persisted — a
 one-off check is not a review, and recording it would corrupt FSRS.
 
+### 34. Diffs are rendered; code is not executed
+
+A fenced `diff` block is parsed into typed lines (meta, hunk, add, remove,
+context) and rendered with a gutter and a summary; every other fence keeps the
+existing code block. **Nothing executes.** The "code execution" half of the old
+roadmap item is dropped rather than half-built: running model-authored code
+inside the app's origin is a sandbox project with its own threat model, and a
+half-sandbox is worse than no feature.
+
+**Why:** a diff shown as plain code hides the only thing that matters — what
+changed. Execution, by contrast, cannot be made honest cheaply.
+
+**Consequences:** diffs are text, so they are also copyable and reviewable. The
+parser is forgiving: an unlabelled or plain block degrades to code rather than an
+empty box, and `rehype-highlight`'s element children are flattened back to text
+before parsing (a detail the first version got wrong: children are React nodes,
+not a string).
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
@@ -705,6 +723,9 @@ one-off check is not a review, and recording it would corrupt FSRS.
 - **Persisting quiz answers as study attempts.** Rejected: a quiz you answered once
   in passing is not a spaced review, and silently feeding it to FSRS would make
   the schedule lie.
+- **Executing model-authored code in the browser or a container.** Rejected for
+  now: it is a sandbox project (isolation, limits, output capture, egress), and a
+  partial sandbox is a security bug pretending to be a feature.
 - **A prompt-level "only use these sources" instruction instead of a filter.**
   Rejected: the model can ignore it, and the other documents would still be sent
   as context.
