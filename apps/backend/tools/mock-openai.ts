@@ -250,7 +250,44 @@ const server = createServer(async (req, res) => {
         return;
       }
 
+      // Structured answers for the widget flows, on both the streaming and the
+      // non-streaming path (chat streams). The phrases are deliberately specific
+      // so the study-loop prompts keep their own deterministic output.
+      const CARDS = [
+        {
+          front: 'What does hybrid retrieval fuse?',
+          back: 'Vector similarity and keyword search.',
+        },
+        {
+          front: 'What is a citation number for?',
+          back: 'Naming the document an answer rests on.',
+        },
+      ];
+      const QUIZ = {
+        questions: [
+          {
+            question: 'Which two signals does hybrid retrieval fuse?',
+            options: [
+              'Vector similarity and keyword search',
+              'Images and audio',
+            ],
+            answer: 0,
+            explanation: 'The fusion is the point of hybrid.',
+          },
+        ],
+      };
+      const widgetAnswer = /\bmake flashcards\b/i.test(promptText)
+        ? 'Here are two cards:\n\n```json\n' +
+          JSON.stringify(CARDS, null, 2) +
+          '\n```\n'
+        : /\bquiz me\b/i.test(promptText)
+          ? 'One question:\n\n```json\n' +
+            JSON.stringify(QUIZ, null, 2) +
+            '\n```\n'
+          : null;
+
       const answer =
+        widgetAnswer ??
         'Stub answer: Nexus is a retrieval-augmented generation system. [1]';
 
       // Deterministic flashcards for the study-loop flows: the backend's

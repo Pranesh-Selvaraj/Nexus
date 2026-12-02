@@ -46,6 +46,8 @@ import {
   promptCommand,
 } from './commands';
 import { EvidenceDock } from './EvidenceDock';
+import { StructuredAnswer } from './StructuredAnswer';
+import { parseStructuredAnswers } from './structured';
 import { SourceViewer } from './SourceViewer';
 import {
   dequeue,
@@ -1387,6 +1389,17 @@ export function ChatPanel({
                                   </span>
                                 )}
                               </div>
+                              {message.content &&
+                                !message.error &&
+                                parseStructuredAnswers(message.content).map(
+                                  (answer, index) => (
+                                    <StructuredAnswer
+                                      key={index}
+                                      workspaceId={workspaceId}
+                                      answer={answer}
+                                    />
+                                  ),
+                                )}
                               {message.stopped && (
                                 <p className="mt-1.5 text-[10px] uppercase tracking-wide text-zinc-500">
                                   Stopped
