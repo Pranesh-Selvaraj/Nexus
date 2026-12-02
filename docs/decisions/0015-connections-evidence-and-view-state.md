@@ -614,6 +614,23 @@ empty box, and `rehype-highlight`'s element children are flattened back to text
 before parsing (a detail the first version got wrong: children are React nodes,
 not a string).
 
+### 35. A collection is managed from one gallery, using the topic's own components
+
+`/collections` lists collections, and selecting one shows its sources with the
+same `UploadDropzone` and `DocumentList` the topic page uses, keyed by the
+collection's workspace id. Three new procedures do the managing:
+`collection.update` (rename/describe — editor), `collection.remove` (delete —
+owner, sources cascade), alongside the existing `create`/`list`/`attach`.
+
+**Why:** a collection is a workspace, not a new entity. Reusing the uploader means
+the quota, allowed types, vision handling and indexing states behave identically;
+a second implementation would drift.
+
+**Consequences:** there is exactly one way to add a source to a collection, and it
+is the way that already exists. Deletion is destructive but honest: it removes the
+sources, and topics that included the collection keep working without them —
+which the confirmation says in those words.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
