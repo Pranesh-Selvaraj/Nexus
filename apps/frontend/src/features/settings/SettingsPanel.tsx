@@ -29,6 +29,7 @@ import {
 import { ConnectionsPanel } from './ConnectionsPanel';
 import { PromptLibraryCard } from '../prompts/PromptLibraryCard';
 import { AccountsCard, SessionsCard } from './SessionsCard';
+import { EvaluationCard } from './EvaluationCard';
 import { SettingsCard, SettingsSection } from './SettingsSection';
 import {
   CHAT_PRESETS,
@@ -679,6 +680,15 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                       )}
                     </p>
                   </>
+                )}
+
+                {section.id === 'retrieval' && (
+                  <SettingsCard
+                    title="Retrieval evaluation"
+                    description="Golden questions with the documents a correct answer must cite. A run retrieves through the same pipeline chat uses and reports Recall@k, MRR and nDCG, so a chunking or ranking change is a comparison rather than an opinion."
+                  >
+                    <EvaluationCard />
+                  </SettingsCard>
                 )}
 
                 {section.id === 'retrieval' && (
