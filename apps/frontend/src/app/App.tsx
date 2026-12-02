@@ -42,12 +42,6 @@ const CalendarPage = lazy(() =>
   })),
 );
 
-const CollectionsPage = lazy(() =>
-  import('../features/documents/CollectionsPage').then((module) => ({
-    default: module.CollectionsPage,
-  })),
-);
-
 const PlaygroundPage = lazy(() =>
   import('../features/playground/PlaygroundPage').then((module) => ({
     default: module.PlaygroundPage,
@@ -420,7 +414,6 @@ export default function App() {
                 onBackHome={() => navigate({ name: 'home' })}
               />
             ))}
-          {route.name === 'collections' && <CollectionsPage />}
           {route.name === 'playground' && <PlaygroundPage />}
           {route.name === 'notes' && <NotesPage />}
           {route.name === 'calendar' && (

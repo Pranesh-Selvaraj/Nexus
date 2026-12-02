@@ -16,7 +16,7 @@ import {
 } from '../../platform/db/schema/index.js';
 import { protectedProcedure, t } from '../../platform/auth/context.js';
 import { assertWorkspaceAccessTrpc } from '../workspaces/access.trpc.js';
-import { readableCollectionIds } from '../workspaces/access.service.js';
+import { readableSourceWorkspaceIds } from '../workspaces/access.service.js';
 import { retrieveForChat } from '../retrieval/service.js';
 import { getSettingNumber } from '../settings/settings.service.js';
 import { scoreQuestion, summarise } from './metrics.js';
@@ -185,8 +185,8 @@ export const evaluationRouter = t.router({
         });
       }
       const k = input.k ?? (await getSettingNumber('rag.topK'));
-      // Same corpus as chat: the topic plus its attached collections.
-      const collectionIds = await readableCollectionIds(
+      // Same corpus as chat: the topic plus the workspaces whose sources it uses.
+      const sourceWorkspaceIds = await readableSourceWorkspaceIds(
         ctx.user!.id,
         input.workspaceId,
       );
@@ -196,7 +196,7 @@ export const evaluationRouter = t.router({
         // The real pipeline: same profile, weights and rewrite settings as chat.
         const retrieval = await retrieveForChat({
           workspaceId: input.workspaceId,
-          ...(collectionIds.length > 0 ? { collectionIds } : {}),
+          ...(sourceWorkspaceIds.length > 0 ? { sourceWorkspaceIds } : {}),
           query: row.question,
           history: [],
         });

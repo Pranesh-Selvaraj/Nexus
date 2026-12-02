@@ -261,14 +261,16 @@ export const automationRunSchema = z.object({
 });
 export type AutomationRunDTO = z.infer<typeof automationRunSchema>;
 
-/** A shared source collection: a workspace whose sources topics can include. */
-export const collectionDTOSchema = z.object({
+/**
+ * Another workspace whose sources this one uses.
+ *
+ * Not a separate entity: any topic can share its sources with any other, and the
+ * source keeps its own members and documents.
+ */
+export const sharedSourceSchema = z.object({
   id: z.string().uuid(),
   name: z.string(),
   description: z.string().nullable(),
   documentCount: z.number().int().nonnegative(),
-  /** True when the collection is already attached to the topic being viewed. */
-  attached: z.boolean().optional(),
-  createdAt: z.string(),
 });
-export type CollectionDTO = z.infer<typeof collectionDTOSchema>;
+export type SharedSourceDTO = z.infer<typeof sharedSourceSchema>;

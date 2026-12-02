@@ -3,10 +3,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { WorkspaceRole } from '@nexus/contracts';
 
 import { db } from '../../platform/db/index.js';
-import {
-  workspaceCollections,
-  workspaces,
-} from '../../platform/db/schema/index.js';
+import { workspaceShares, workspaces } from '../../platform/db/schema/index.js';
 import { ApiError } from '../../platform/errors.js';
 
 export const ROLE_RANK: Record<WorkspaceRole, number> = {
@@ -94,24 +91,24 @@ export function isOwner(role: WorkspaceRole | undefined): boolean {
 }
 
 /**
- * Collections attached to a topic that this reader may actually open.
+ * Workspaces whose sources a topic uses and this reader may actually open.
  *
- * An attachment is a grant to the collection's sources, but a membership can be
- * revoked after the attach, so every read re-checks the reader's own access.
+ * A share is a grant to another workspace's sources, but a membership can be
+ * revoked after it was made, so every read re-checks the reader's own access.
  */
-export async function readableCollectionIds(
+export async function readableSourceWorkspaceIds(
   userId: string,
   workspaceId: string,
 ): Promise<string[]> {
   const rows = await db
-    .select({ collectionId: workspaceCollections.collectionId })
-    .from(workspaceCollections)
-    .innerJoin(workspaces, eq(workspaces.id, workspaceCollections.collectionId))
+    .select({ sourceWorkspaceId: workspaceShares.sourceWorkspaceId })
+    .from(workspaceShares)
+    .innerJoin(workspaces, eq(workspaces.id, workspaceShares.sourceWorkspaceId))
     .where(
       and(
-        eq(workspaceCollections.workspaceId, workspaceId),
+        eq(workspaceShares.workspaceId, workspaceId),
         workspaceAccessPredicate(userId),
       ),
     );
-  return rows.map((row) => row.collectionId);
+  return rows.map((row) => row.sourceWorkspaceId);
 }

@@ -5,7 +5,7 @@ import { LanguagePanel } from '../language/LanguagePanel';
 import { MembersDialog } from '../sharing/MembersDialog';
 import { ShareDialog } from '../sharing/ShareDialog';
 import { StudyPanel } from '../study/StudyPanel';
-import { CollectionsSection } from '../documents/CollectionsSection';
+import { SharedSourcesSection } from '../documents/SharedSourcesSection';
 import { DocumentList } from '../documents/DocumentList';
 import { UploadDropzone } from '../documents/UploadDropzone';
 import { VoiceChatPanel } from '../voice/VoiceChatPanel';
@@ -427,7 +427,7 @@ export function TopicPage({
             </p>
           )}
           <DocumentList workspaceId={workspaceId} readOnly={!canEdit} />
-          <CollectionsSection
+          <SharedSourcesSection
             topicId={workspaceId}
             canEdit={canEdit}
             onChanged={() => {

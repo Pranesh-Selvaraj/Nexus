@@ -73,8 +73,7 @@ export const workspaceRouter = t.router({
                           WHERE m.workspace_id = w.id AND m.user_id = ${ctx.user.id})
                END AS role
         FROM workspaces w
-        WHERE w.is_collection = false
-          AND (w.user_id = ${ctx.user.id} OR EXISTS (
+        WHERE (w.user_id = ${ctx.user.id} OR EXISTS (
           SELECT 1 FROM workspace_members m
           WHERE m.workspace_id = w.id AND m.user_id = ${ctx.user.id}
         ))

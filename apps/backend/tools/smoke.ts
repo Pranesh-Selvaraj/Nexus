@@ -3513,28 +3513,25 @@ try {
     });
   }
 
-  // --- shared collections ---------------------------------------------
+  // --- sharing sources between topics ---------------------------------
   {
-    // A collection is a workspace; a topic includes its chunks without copying
-    // them. Proven end to end: the golden-question run below retrieves from a
-    // document that lives only in the collection.
-    // Its own topic: the first smoke workspace is deleted earlier in the run.
-    const collectionTopic = await fetchJson('/trpc/workspace.create', {
+    // Two ordinary topics. One shares its sources with the other; retrieval
+    // then answers from a document that lives only in the sharing topic. Proven
+    // end to end by the golden-question run below.
+    const libraryTopic = await fetchJson('/trpc/workspace.create', {
       method: 'POST',
-      body: JSON.stringify({ name: 'Collection topic' }),
+      body: JSON.stringify({ name: 'Sources to share' }),
     });
-    const collectionTopicId = collectionTopic.body?.result?.data?.id;
-
-    const collection = await fetchJson('/trpc/collection.create', {
+    const libraryTopicId = libraryTopic.body?.result?.data?.id;
+    const readerTopic = await fetchJson('/trpc/workspace.create', {
       method: 'POST',
-      body: JSON.stringify({ name: 'Shared physics' }),
+      body: JSON.stringify({ name: 'Topic that borrows sources' }),
     });
-    const collectionId = collection.body?.result?.data?.id;
-    print('collection.create creates a collection', !!collectionId);
+    const readerTopicId = readerTopic.body?.result?.data?.id;
 
-    const collectionDoc = new FormData();
-    collectionDoc.append('workspaceId', collectionId);
-    collectionDoc.append(
+    const sharedDoc = new FormData();
+    sharedDoc.append('workspaceId', libraryTopicId);
+    sharedDoc.append(
       'file',
       new File(
         [
@@ -3548,118 +3545,137 @@ try {
     );
     const uploaded = await fetch(`${BASE}/api/upload`, {
       method: 'POST',
-      body: collectionDoc,
+      body: sharedDoc,
     });
-    const collectionDocument = (await uploaded.json()) as {
+    let sharedDocument = (await uploaded.json()) as {
       document?: { id?: string; status?: string };
     };
     for (let attempt = 0; attempt < 20; attempt += 1) {
       await sleep(1500);
       const list = await fetchJson(
-        `/trpc/document.listByWorkspace?input=${encodeURIComponent(JSON.stringify({ workspaceId: collectionId }))}`,
+        `/trpc/document.listByWorkspace?input=${encodeURIComponent(JSON.stringify({ workspaceId: libraryTopicId }))}`,
         { method: 'GET' },
       );
       const status = list.body?.result?.data?.[0]?.status;
-      if (status === 'ready') break;
+      if (status === 'ready') {
+        sharedDocument = { document: list.body?.result?.data?.[0] };
+        break;
+      }
     }
 
-    const attach = await fetchJson('/trpc/collection.attach', {
+    // Self-sharing is a mistake, not a feature: refuse it clearly.
+    const selfShare = await fetchJson('/trpc/sharing.attach', {
       method: 'POST',
-      body: JSON.stringify({ topicId: collectionTopicId, collectionId }),
+      body: JSON.stringify({
+        topicId: readerTopicId,
+        sourceWorkspaceId: readerTopicId,
+      }),
     });
-    const attachedIds = await fetchJson(
-      `/trpc/collection.forTopic?input=${encodeURIComponent(JSON.stringify({ topicId: collectionTopicId }))}`,
+    print(
+      'sharing.attach refuses to share a topic with itself',
+      selfShare.body?.error?.data?.code === 'BAD_REQUEST',
+      selfShare.body?.error?.data?.code,
+    );
+
+    const attach = await fetchJson('/trpc/sharing.attach', {
+      method: 'POST',
+      body: JSON.stringify({
+        topicId: readerTopicId,
+        sourceWorkspaceId: libraryTopicId,
+      }),
+    });
+    const sharedIds = await fetchJson(
+      `/trpc/sharing.forTopic?input=${encodeURIComponent(JSON.stringify({ topicId: readerTopicId }))}`,
       { method: 'GET' },
     );
     print(
-      'collection.attach makes the collection part of the topic',
+      'sharing.attach makes another topic’s sources available',
       attach.body?.result?.data?.attached === true &&
-        (attachedIds.body?.result?.data ?? []).includes(collectionId),
+        (sharedIds.body?.result?.data ?? []).includes(libraryTopicId),
     );
 
     const sharedDocs = await fetchJson(
-      `/trpc/collection.documents?input=${encodeURIComponent(JSON.stringify({ topicId: collectionTopicId }))}`,
+      `/trpc/sharing.documents?input=${encodeURIComponent(JSON.stringify({ topicId: readerTopicId }))}`,
       { method: 'GET' },
     );
     print(
-      'collection.documents lists the shared sources read-only',
+      'sharing.documents lists the borrowed sources read-only',
       (sharedDocs.body?.result?.data ?? []).some(
         (document: { id?: string }) =>
-          document.id === collectionDocument.document?.id,
+          document.id === sharedDocument.document?.id,
       ),
     );
 
-    // The gallery can rename a collection and delete it again; deleting takes
-    // its sources with it and leaves the topic working.
-    const renamed = await fetchJson('/trpc/collection.update', {
+    // One level deep: a topic that borrows cannot lend those sources onward.
+    const chained = await fetchJson('/trpc/workspace.create', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Downstream topic' }),
+    });
+    const chainedTopicId = chained.body?.result?.data?.id;
+    const refused = await fetchJson('/trpc/sharing.attach', {
       method: 'POST',
       body: JSON.stringify({
-        collectionId,
-        name: 'Renamed collection',
+        topicId: chainedTopicId,
+        sourceWorkspaceId: readerTopicId,
       }),
     });
     print(
-      'collection.update renames a collection',
-      renamed.body?.result?.data?.name === 'Renamed collection',
+      'sharing.attach refuses to chain shares (one level deep)',
+      refused.body?.error?.data?.code === 'CONFLICT',
+      refused.body?.error?.data?.message,
     );
-    const renamedList = await fetchJson(
-      `/trpc/collection.list?input=${encodeURIComponent(JSON.stringify({ topicId: collectionTopicId }))}`,
-      { method: 'GET' },
-    );
-    print(
-      'the rename is visible through collection.list',
-      (renamedList.body?.result?.data ?? []).some(
-        (item: { id?: string; name?: string }) =>
-          item.id === collectionId && item.name === 'Renamed collection',
-      ),
-    );
+    await fetchJson('/trpc/workspace.delete', {
+      method: 'POST',
+      body: JSON.stringify({ workspaceId: chainedTopicId }),
+    });
 
-    // Retrieval includes the collection: a golden question that only the
-    // collection's document can answer is scored against it.
+    // The same corpus as chat: a golden question whose expected document lives
+    // only in the sharing topic.
     await fetchJson('/trpc/evaluation.create', {
       method: 'POST',
       body: JSON.stringify({
-        workspaceId: collectionTopicId,
+        workspaceId: readerTopicId,
         question: 'What does entropy do in a closed system?',
-        expectedDocumentIds: [collectionDocument.document?.id],
+        expectedDocumentIds: [sharedDocument.document?.id],
       }),
     });
-    const collectionRun = await fetchJson('/trpc/evaluation.run', {
+    const sharedRun = await fetchJson('/trpc/evaluation.run', {
       method: 'POST',
-      body: JSON.stringify({ workspaceId: collectionTopicId }),
+      body: JSON.stringify({ workspaceId: readerTopicId }),
     });
-    const collectionDetail = (
-      collectionRun.body?.result?.data?.details ?? []
-    ).find(
+    const sharedDetail = (sharedRun.body?.result?.data?.details ?? []).find(
       (detail: { question: string }) =>
         detail.question === 'What does entropy do in a closed system?',
     );
     print(
-      'retrieval searches attached collections',
-      collectionDetail?.hits?.length > 0,
-      { retrieved: collectionDetail?.retrieved?.length ?? 0 },
+      'retrieval searches the sources a topic borrows',
+      sharedDetail?.hits?.length > 0,
+      { retrieved: sharedDetail?.retrieved?.length ?? 0 },
     );
 
-    await fetchJson('/trpc/collection.detach', {
+    await fetchJson('/trpc/sharing.detach', {
       method: 'POST',
-      body: JSON.stringify({ topicId: collectionTopicId, collectionId }),
+      body: JSON.stringify({
+        topicId: readerTopicId,
+        sourceWorkspaceId: libraryTopicId,
+      }),
     });
     const afterDetach = await fetchJson(
-      `/trpc/collection.forTopic?input=${encodeURIComponent(JSON.stringify({ topicId: collectionTopicId }))}`,
+      `/trpc/sharing.forTopic?input=${encodeURIComponent(JSON.stringify({ topicId: readerTopicId }))}`,
       { method: 'GET' },
     );
     print(
-      'collection.detach removes the access again',
+      'sharing.detach removes the borrowed access again',
       (afterDetach.body?.result?.data ?? []).length === 0,
     );
 
     await fetchJson('/trpc/workspace.delete', {
       method: 'POST',
-      body: JSON.stringify({ workspaceId: collectionId }),
+      body: JSON.stringify({ workspaceId: readerTopicId }),
     });
     await fetchJson('/trpc/workspace.delete', {
       method: 'POST',
-      body: JSON.stringify({ workspaceId: collectionTopicId }),
+      body: JSON.stringify({ workspaceId: libraryTopicId }),
     });
   }
 

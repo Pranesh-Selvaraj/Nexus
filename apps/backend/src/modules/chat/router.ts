@@ -31,7 +31,7 @@ import {
 
 import { db } from '../../platform/db/index.js';
 import {
-  readableCollectionIds,
+  readableSourceWorkspaceIds,
   workspaceAccessPredicate,
   workspaceEditPredicate,
 } from '../workspaces/access.service.js';
@@ -1199,19 +1199,19 @@ export const chatRouter = t.router({
               input.documentIds && input.documentIds.length > 0
                 ? await topicDocumentIds(input.workspaceId, input.documentIds)
                 : undefined;
-            // Collections attached to this topic are searched with it. The
-            // attachment is a grant to the collection's sources, so the
+            // Workspaces whose sources this topic uses are searched with it. The
+            // share is a grant to those sources, so the
             // reader's own access is re-checked here: a membership can be
             // revoked after the attach.
-            const attachedCollections = await readableCollectionIds(
+            const sharedWorkspaceIds = await readableSourceWorkspaceIds(
               ctx.user.id,
               input.workspaceId,
             );
             const retrieval = grounded
               ? await retrieveForChat({
                   workspaceId: input.workspaceId,
-                  ...(attachedCollections.length > 0
-                    ? { collectionIds: attachedCollections }
+                  ...(sharedWorkspaceIds.length > 0
+                    ? { sourceWorkspaceIds: sharedWorkspaceIds }
                     : {}),
                   query,
                   history,

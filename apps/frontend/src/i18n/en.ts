@@ -28,7 +28,6 @@ export const en = {
     topics: 'Topics',
     notes: 'Notes',
     calendar: 'Calendar',
-    collections: 'Collections',
     playground: 'Playground',
     settings: 'Settings',
     signOut: 'Sign out',

@@ -510,9 +510,9 @@ async function wholeDocumentSources(
  * validated UUIDs (see the chat router) and each one is bound, never inlined.
  */
 /**
- * `AND c.workspace_id IN (...)` for the topic plus its attached collections.
- * Collections keep their own documents and chunks; this is the read that makes
- * their sources available in the topic without copying anything.
+ * `AND c.workspace_id IN (...)` for the topic plus the workspaces whose sources
+ * it uses. Each keeps its own documents and chunks; this is the read that makes
+ * their sources available without copying anything.
  */
 function workspaceScope(workspaceIds: readonly string[]) {
   const unique = [...new Set(workspaceIds)];
@@ -696,14 +696,17 @@ export async function retrieveForChat(params: {
    */
   documentIds?: string[];
   /**
-   * Collections attached to the topic. Their chunks are searched like the
-   * topic's own; the caller is responsible for checking the reader may open
-   * each one.
+   * Workspaces whose sources this topic uses. Their chunks are searched like the
+   * topic's own; the caller is responsible for checking the reader may open each
+   * one.
    */
-  collectionIds?: string[];
+  sourceWorkspaceIds?: string[];
 }): Promise<RetrievalResult> {
   const scope = params.documentIds ?? [];
-  const workspaceIds = [params.workspaceId, ...(params.collectionIds ?? [])];
+  const workspaceIds = [
+    params.workspaceId,
+    ...(params.sourceWorkspaceIds ?? []),
+  ];
   const [
     profileSetting,
     queryRewrite,

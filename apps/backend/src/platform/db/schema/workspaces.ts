@@ -1,6 +1,5 @@
 import { sql } from 'drizzle-orm';
 import {
-  boolean,
   index,
   jsonb,
   pgTable,
@@ -30,13 +29,6 @@ export const workspaces = pgTable(
      * being removed.
      */
     kind: text('kind').notNull().default('general'),
-    /**
-     * A collection is a workspace whose sources can be shared into topics. It
-     * reuses the whole workspace machinery (members, roles, uploads, chunking)
-     * so a shared library has the same permissions as everything else; it is
-     * only excluded from the topic lists.
-     */
-    isCollection: boolean('is_collection').notNull().default(false),
     // Presentation/onboarding metadata: installed domain pack, icon, plan and
     // starter prompts. Null for ordinary topics.
     metadata: jsonb('metadata').$type<WorkspaceMetadata | null>(),
@@ -98,17 +90,23 @@ export const workspaceShareLinks = pgTable(
 // ---------------------------------------------------------------------------
 
 /**
- * A topic including a collection's sources. The collection keeps its own
- * members and documents; attaching grants the topic's retrieval access to them,
- * and nothing is copied.
+ * One workspace using another workspace's sources.
+ *
+ * There is no "library" entity: any topic can share its sources with any other,
+ * the source keeps its own members, documents and conversations, and nothing is
+ * copied. Sharing is one level deep (a workspace that is itself sharing cannot
+ * be shared on), which keeps retrieval a single extra lookup instead of a graph
+ * walk with cycle checks.
  */
-export const workspaceCollections = pgTable(
-  'workspace_collections',
+export const workspaceShares = pgTable(
+  'workspace_shares',
   {
+    /** The workspace that gains the sources. */
     workspaceId: uuid('workspace_id')
       .notNull()
       .references(() => workspaces.id, { onDelete: 'cascade' }),
-    collectionId: uuid('collection_id')
+    /** The workspace whose sources are used. */
+    sourceWorkspaceId: uuid('source_workspace_id')
       .notNull()
       .references(() => workspaces.id, { onDelete: 'cascade' }),
     createdAt: timestamp('created_at', { withTimezone: true })
@@ -116,7 +114,7 @@ export const workspaceCollections = pgTable(
       .defaultNow(),
   },
   (table) => [
-    primaryKey({ columns: [table.workspaceId, table.collectionId] }),
-    index('workspace_collections_collection_idx').on(table.collectionId),
+    primaryKey({ columns: [table.workspaceId, table.sourceWorkspaceId] }),
+    index('workspace_shares_source_idx').on(table.sourceWorkspaceId),
   ],
 );
