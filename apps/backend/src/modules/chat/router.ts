@@ -30,6 +30,7 @@ import { db } from '../../platform/db/index.js';
 import {
   readableCollectionIds,
   workspaceAccessPredicate,
+  workspaceEditPredicate,
 } from '../workspaces/access.service.js';
 import { assertWorkspaceAccessTrpc } from '../workspaces/access.trpc.js';
 import {
@@ -686,6 +687,57 @@ export const chatRouter = t.router({
       conversations: Number(row.conversations),
     }));
   }),
+
+  /**
+   * Rename a tag everywhere it is used, or remove it (`to: null`).
+   *
+   * Tags are values on the conversation, not rows in a registry, so a rename is
+   * a rewrite of each array: the old value is dropped and the new one added. If
+   * the target already exists on a conversation the two merge, which is what a
+   * reader means by renaming into an existing tag. Only conversations the caller
+   * can edit are touched — a shared reader's labels are not the caller's to
+   * rewrite.
+   */
+  renameTag: protectedProcedure
+    .input(
+      z.object({
+        from: z.string().trim().min(1).max(40),
+        to: z.string().trim().min(1).max(40).nullable(),
+      }),
+    )
+    .mutation(async ({ ctx, input }): Promise<{ changed: number }> => {
+      const append = input.to
+        ? sql`|| ARRAY[${input.to}]::text[]`
+        : sql.empty();
+      const result = await db.execute(sql`
+        WITH target AS (
+          SELECT c.id, c.tags
+          FROM conversations c
+          JOIN workspaces ON workspaces.id = c.workspace_id
+          WHERE c.tags ? ${input.from}
+            AND ${workspaceEditPredicate(ctx.user.id)}
+        ), rebuilt AS (
+          SELECT id, COALESCE((
+            SELECT jsonb_agg(value ORDER BY value)
+            FROM (
+              SELECT DISTINCT unnest(
+                array_remove(
+                  ARRAY(SELECT jsonb_array_elements_text(target.tags)),
+                  ${input.from}
+                ) ${append}
+              ) AS value
+            ) distinct_values
+          ), '[]'::jsonb) AS tags
+          FROM target
+        )
+        UPDATE conversations
+        SET tags = rebuilt.tags
+        FROM rebuilt
+        WHERE conversations.id = rebuilt.id
+        RETURNING conversations.id
+      `);
+      return { changed: result.rows?.length ?? 0 };
+    }),
 
   /**
    * Show a different answer for the same question. Regenerating keeps every

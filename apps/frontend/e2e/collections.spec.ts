@@ -136,6 +136,67 @@ test('a conversation can be tagged, and the tag finds it in the palette', async 
   await expect(page.getByText('#chapter-4')).toHaveCount(0);
 });
 
+test('the tag manager renames a tag across conversations and removes it', async ({
+  page,
+}) => {
+  const api = `http://127.0.0.1:${process.env.E2E_API_PORT ?? '3000'}`;
+  const created = await page.request.post(`${api}/trpc/workspace.create`, {
+    data: { name: `Tag manager ${Date.now()}` },
+  });
+  const topicId = (await created.json()).result.data.id;
+  await page.goto(`/topics/${topicId}`, { waitUntil: 'networkidle' });
+
+  const composer = page.getByRole('textbox', { name: 'Message' });
+  await composer.fill('What is entropy?');
+  await composer.press('Enter');
+  await expect(
+    page
+      .locator('p')
+      .filter({ hasText: 'Stub answer: Nexus is a retrieval-augmented' })
+      .first(),
+  ).toBeVisible({ timeout: 30_000 });
+
+  const tag = `midterm-${Date.now()}`;
+  const tagInput = page.getByRole('textbox', { name: 'Add tag' });
+  await tagInput.fill(tag);
+  await tagInput.press('Enter');
+  await expect(page.getByText(`#${tag}`).first()).toBeVisible();
+
+  // The rail's Tags button opens the manager (the shell owns the dialog).
+  await page.getByRole('button', { name: 'Tags', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Manage tags' });
+  await expect(dialog).toBeVisible();
+  const row = dialog.locator('li').filter({ hasText: tag });
+  await expect(row).toBeVisible({ timeout: 10_000 });
+
+  const renamed = `${tag}-renamed`;
+  await row.getByRole('button', { name: 'Rename' }).click();
+  await dialog.getByLabel(`Rename ${tag}`).fill(renamed);
+  await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
+  await expect(dialog.getByText(`#${renamed}`, { exact: true })).toBeVisible({
+    timeout: 10_000,
+  });
+  // The old value is gone, not merely shadowed by the new one's prefix.
+  await expect(dialog.getByText(`#${tag}`, { exact: true })).toHaveCount(0);
+
+  // The conversation header shows the new tag, and the old one is gone.
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByText(`#${renamed}`).first()).toBeVisible({
+    timeout: 10_000,
+  });
+
+  // Removing it from every conversation leaves the chat itself intact.
+  await page.getByRole('button', { name: 'Tags', exact: true }).click();
+  const again = dialog.locator('li').filter({ hasText: renamed });
+  await again.getByRole('button', { name: 'Remove' }).click();
+  await expect(dialog.getByText(`#${renamed}`, { exact: true })).toHaveCount(
+    0,
+    { timeout: 10_000 },
+  );
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByText(`#${renamed}`)).toHaveCount(0);
+});
+
 test('the collections gallery creates, fills, renames and deletes a collection', async ({
   page,
 }) => {

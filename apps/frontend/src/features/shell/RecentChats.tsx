@@ -23,7 +23,17 @@ export function RecentChats({
 
   return (
     <div className="mt-3 border-t border-line px-2 pt-3">
-      <p className="px-1.5 pb-1 text-[11px] font-medium text-zinc-500">Chats</p>
+      <div className="flex items-center justify-between px-1.5 pb-1">
+        <p className="text-[11px] font-medium text-zinc-500">Chats</p>
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new CustomEvent('nexus:tags'))}
+          className="rounded px-1 py-0.5 text-[10px] text-zinc-500 transition-colors hover:text-zinc-200"
+          title="Rename or remove tags"
+        >
+          Tags
+        </button>
+      </div>
       <div className="max-h-52 space-y-px overflow-y-auto pb-1">
         {chats.slice(0, 12).map((chat) => (
           <HoverPreview

@@ -27,6 +27,19 @@ export function workspaceAccessPredicate(userId: string) {
   ))`;
 }
 
+/**
+ * SQL predicate matching a workspace the user may *change*: owner or an
+ * `editor`/`owner` member. Bulk operations (renaming a tag across conversations)
+ * use this so a reader's copy is never rewritten.
+ */
+export function workspaceEditPredicate(userId: string) {
+  return sql`(${workspaces.userId} = ${userId} OR EXISTS (
+    SELECT 1 FROM workspace_members m
+    WHERE m.workspace_id = ${workspaces.id} AND m.user_id = ${userId}
+      AND m.role IN ('editor', 'owner')
+  ))`;
+}
+
 /** The caller's effective role, or null when they have no access. */
 export async function workspaceRoleFor(
   userId: string,

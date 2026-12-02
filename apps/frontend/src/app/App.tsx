@@ -18,6 +18,7 @@ import { Sidebar, type PortalPage } from '../features/shell/Sidebar';
 import { useSidebarCollapsed } from '../features/shell/useSidebarCollapsed';
 import { portalPageFor } from './routes';
 import { GlobalPalette } from '../features/shell/GlobalPalette';
+import { TagManager } from '../features/shell/TagManager';
 import { parsePath } from './routes';
 import { useRoute } from './use-route';
 import { handleShortcut } from '../platform/shortcuts';
@@ -93,6 +94,7 @@ export default function App() {
   // refresh keeps the learner where they were.
   const { route, navigate } = useRoute();
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [tagsOpen, setTagsOpen] = useState(false);
   const [, toggleSidebar] = useSidebarCollapsed();
   const { t, i18n } = useTranslation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -132,6 +134,14 @@ export default function App() {
   }, [gate.status, navigate, toggleSidebar]);
 
   useEffect(() => onUnauthorized(() => setGate({ status: 'anonymous' })), []);
+
+  // The rail's "Tags" button asks the shell to open the tag manager: the dialog
+  // is a shell overlay, so the request travels as an event like the palette's.
+  useEffect(() => {
+    const open = () => setTagsOpen(true);
+    window.addEventListener('nexus:tags', open);
+    return () => window.removeEventListener('nexus:tags', open);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -297,6 +307,10 @@ export default function App() {
           if (next) navigate(next);
         }}
         onAction={(action) => {
+          if (action === 'tags') {
+            setTagsOpen(true);
+            return;
+          }
           if (action === 'connections') {
             // Settings opens on Models & providers, where Connections lives.
             navigate({ name: 'settings' });
@@ -310,6 +324,8 @@ export default function App() {
           window.dispatchEvent(new CustomEvent('nexus:focus-composer'));
         }}
       />
+
+      {tagsOpen && <TagManager onClose={() => setTagsOpen(false)} />}
 
       <main className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-center gap-2 border-b border-line bg-rail px-3 py-2 md:hidden">

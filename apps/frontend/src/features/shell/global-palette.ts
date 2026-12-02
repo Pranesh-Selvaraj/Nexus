@@ -32,7 +32,7 @@ export interface PaletteItem {
   /** Where selecting it goes, for page/topic items. */
   path?: string;
   /** Action id for items the shell resolves itself. */
-  action?: 'new-topic' | 'focus-composer' | 'connections';
+  action?: 'new-topic' | 'focus-composer' | 'connections' | 'tags';
 }
 
 /** Destinations always available, in the order the sidebar shows them. */
@@ -85,6 +85,13 @@ export const PALETTE_PAGES: readonly PaletteItem[] = [
     label: 'Settings',
     hint: 'Connections, retrieval, voice, appearance',
     path: '/settings',
+  },
+  {
+    id: 'action-tags',
+    kind: 'action',
+    label: 'Manage tags',
+    hint: 'Rename or remove a conversation tag everywhere',
+    action: 'tags',
   },
   {
     id: 'action-connections',

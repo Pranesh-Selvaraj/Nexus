@@ -3343,6 +3343,43 @@ try {
       (tagCounts.body?.result?.data ?? []).slice(0, 3),
     );
 
+    // Renaming rewrites the value everywhere it is used; renaming into an
+    // existing tag merges rather than duplicating.
+    const renamedTag = await fetchJson('/trpc/chat.renameTag', {
+      method: 'POST',
+      body: JSON.stringify({ from: 'exams', to: 'chapter 4' }),
+    });
+    print(
+      'chat.renameTag merges a tag into an existing one',
+      renamedTag.body?.result?.data?.changed === 1,
+      renamedTag.body?.result?.data,
+    );
+    const mergedList = await fetchJson(
+      `/trpc/chat.listByWorkspace?input=${encodeURIComponent(JSON.stringify({ workspaceId: tagTopicId }))}`,
+      { method: 'GET' },
+    );
+    print(
+      'the merged conversation carries the tag once',
+      JSON.stringify(mergedList.body?.result?.data?.[0]?.tags) ===
+        JSON.stringify(['chapter 4']),
+      mergedList.body?.result?.data?.[0]?.tags,
+    );
+
+    const removedTag = await fetchJson('/trpc/chat.renameTag', {
+      method: 'POST',
+      body: JSON.stringify({ from: 'chapter 4', to: null }),
+    });
+    const afterRemoval = await fetchJson(
+      `/trpc/chat.listByWorkspace?input=${encodeURIComponent(JSON.stringify({ workspaceId: tagTopicId }))}`,
+      { method: 'GET' },
+    );
+    print(
+      'chat.renameTag with a null target removes the tag',
+      removedTag.body?.result?.data?.changed === 1 &&
+        (afterRemoval.body?.result?.data?.[0]?.tags ?? ['x']).length === 0,
+      afterRemoval.body?.result?.data?.[0]?.tags,
+    );
+
     await fetchJson('/trpc/workspace.delete', {
       method: 'POST',
       body: JSON.stringify({ workspaceId: tagTopicId }),
