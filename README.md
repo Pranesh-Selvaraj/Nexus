@@ -504,6 +504,23 @@ The **Models & providers** section opens with a **Connections** panel: the five 
 
 Inheritance is resolved on the server: a role with an empty base URL, key or model reuses the chat connection. A remote endpoint with no usable key fails before any request is sent — Nexus never sends the `.env.example` placeholder as a credential — and a provider that serves embeddings from another origin (see above) is called out with the exact URL to paste.
 
+### OpenAI-compatible endpoint
+
+Existing OpenAI clients can point their base URL at Nexus and get **grounded** answers from a topic:
+
+```bash
+curl -s http://localhost:3000/api/v1/chat/completions \
+  -H "Authorization: Bearer $NEXUS_API_KEY" \
+  -H "X-Nexus-Topic: $TOPIC_ID" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"What is hybrid retrieval?"}]}'
+```
+
+- **Naming the topic** is required: `X-Nexus-Topic: <workspaceId>`, or `"model": "topic:<workspaceId>"` for clients that cannot send headers.
+- The request needs an API key with the **`ask`** scope (Settings → Access & integrations → API keys); workspace access is checked with the same rule as the rest of the API, so a key cannot probe topic ids it cannot open.
+- The response is a standard `chat.completion` with `choices[0].message.content` and `usage`, plus a `nexus` object carrying the retrieval query and the cited sources (`nexus.sources`). `stream: true` returns OpenAI-shaped SSE chunks followed by `data: [DONE]`; the final chunk also carries `nexus`.
+- System messages in the request replace the instance's system prompt for that call; earlier user/assistant turns are used as history. Nothing is persisted — this is an integration surface, not a second chat history.
+
 ### Playground
 
 `/playground` sends **exactly the turns you write** to the configured chat model — no retrieval, no conversation, nothing stored — with an optional system prompt and temperature. It is where an instruction is tuned before it becomes a saved prompt: **Save as prompt** hands the system prompt to the library, where it appears as a `/` command and its `{{variables}}` are asked for. It is a real route, so it is linkable and reachable from the sidebar or `⌘K`.

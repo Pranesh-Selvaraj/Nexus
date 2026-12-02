@@ -453,6 +453,24 @@ Nothing is stored; "save as prompt" is an explicit second action through the
 prompt library, which keeps the two features honest about what they each own.
 Turns are capped at 20 and 8 000 characters, matching the chat's own limits.
 
+### 26. The OpenAI-compatible endpoint is grounded, named by topic, and stores nothing
+
+`POST /api/v1/chat/completions` accepts the OpenAI request shape, requires a key
+with the `ask` scope, and answers from the topic named by `X-Nexus-Topic` or a
+`topic:<id>` model. It runs the same retrieval and prompt as chat, returns the
+standard completion (plus a `nexus` extension with the cited sources), and
+supports `stream: true` with OpenAI-shaped SSE chunks.
+
+**Why:** integrations already speak this protocol, and re-implementing them
+against a bespoke API is the reason self-hosted tools stay isolated. Grounding —
+not a raw model passthrough — is the reason to point them at Nexus.
+
+**Consequences:** a topic must be named explicitly; guessing one would answer from
+somebody's corpus by accident. Nothing is persisted, so API traffic is invisible in
+Usage & cost and in history — a deliberate limitation filed as a follow-up rather
+than a half-built conversation log. A client's `system` message replaces the
+instance prompt for that call rather than being silently ignored.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
@@ -527,6 +545,10 @@ Turns are capped at 20 and 8 000 characters, matching the chat's own limits.
   output you keep, not a configuration form, and it deserves a URL.
 - **Making the playground persist conversations.** Rejected: it would become a
   second chat; the prompt library is the only durable output it needs.
+- **An ungrounded OpenAI passthrough.** Rejected: a proxy adds nothing a client
+  cannot do itself; the value here is the topic's sources and citations.
+- **Guessing a default topic.** Rejected: answering from the wrong corpus is worse
+  than a 400 that says how to name one.
 - **A prompt-level "only use these sources" instruction instead of a filter.**
   Rejected: the model can ignore it, and the other documents would still be sent
   as context.
