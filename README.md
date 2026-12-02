@@ -504,6 +504,8 @@ The **Models & providers** section opens with a **Connections** panel: the five 
 
 Inheritance is resolved on the server: a role with an empty base URL, key or model reuses the chat connection. A remote endpoint with no usable key fails before any request is sent — Nexus never sends the `.env.example` placeholder as a credential — and a provider that serves embeddings from another origin (see above) is called out with the exact URL to paste.
 
+**Compare models.** The playground has a _Compare models_ mode: name two to four models, send the same turns and system prompt to each, and read the answers side by side with their own token counts. Each call settles independently, so a model that fails shows its error in its own card instead of hiding the others — and nothing is ranked or merged automatically. The same turns go to every model, which is what makes the comparison mean something.
+
 ### Notifications
 
 The sidebar bell carries an unread count and opens a list of things that happened while you were elsewhere: **a comment on a topic you can read**, and **a source that failed to index** (with the reason and a link to the topic). Notifications are personal, so every read and clear is scoped to the caller; opening the panel marks everything read, and "mark all read" is explicit. It polls once a minute rather than opening a socket — notifications are low-volume, and a second realtime channel would be a lot of machinery for a badge.

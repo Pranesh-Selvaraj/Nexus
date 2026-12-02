@@ -487,6 +487,22 @@ Opening the panel marks everything read, which is the acknowledgement. Email
 delivery stays the invitation system's job. The list is capped at 30 with an unread
 count for the rest, so a noisy deployment cannot grow an unbounded panel.
 
+### 28. Comparison sends the same turns to each model, independently
+
+`playground.compare` accepts two to four model names, sends the identical turns and
+system prompt to each in parallel, and returns one entry per model; a failure is
+reported in that entry rather than failing the request. The UI shows the answers
+side by side and ranks nothing.
+
+**Why:** comparing models is only meaningful on the _same_ input — the whole point
+is that the turns are identical. `Promise.allSettled` is what keeps one provider
+outage from hiding the other answers.
+
+**Consequences:** comparison lives in the playground, not chat: it is a tuning
+surface, and a chat with four answers needs a different (and much larger) design
+than an honest grid. Requests are capped at four models to bound cost, and the
+existing playground rules apply — nothing is stored.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
@@ -569,6 +585,12 @@ count for the rest, so a noisy deployment cannot grow an unbounded panel.
   this volume and costs a fraction of the machinery.
 - **Failing a comment because the notification insert failed.** Rejected: the
   comment is the user's action; the bell is a courtesy.
+- **Merging compared answers (MoA-style) automatically.** Rejected for now: an
+  automatically merged answer hides which model said what, and the playground's
+  job is to show the difference.
+- **Comparison inside chat.** Rejected: four answer bubbles per turn is a layout
+  and cost decision that chat has not earned yet; the playground is the honest
+  place to start.
 - **A prompt-level "only use these sources" instruction instead of a filter.**
   Rejected: the model can ignore it, and the other documents would still be sent
   as context.
