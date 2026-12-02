@@ -399,6 +399,26 @@ gaps were fixed: the login limiter is now configurable
 and `apps/backend/tools/` is now typechecked — an undefined variable had reached
 the smoke script precisely because it was excluded.
 
+### 23. A collection is a workspace; attaching grants retrieval access
+
+A shared collection is a `workspaces` row with `is_collection = true` and a
+`workspace_collections` link to each topic that includes it. Retrieval searches
+the topic's chunks and the attached collections' chunks in one query; the whole-
+document and `@`-scoping rules stay scoped to the topic's own sources.
+
+**Why:** the alternative — documents owned by a collection and copied into topics
+— duplicates bytes, chunks and embeddings and immediately drifts. Reusing the
+workspace model gives collections the memberships, roles, uploads, quotas and
+sharing that already exist, and the access check is the same predicate as
+everywhere else.
+
+**Consequences:** attaching is a read grant, so an editor of the topic can attach
+a collection they can read but cannot write to it. The reader's own access is
+re-checked on every turn, because a membership can be revoked after the attach.
+Collections are hidden from the topic list; they are created from the rail (or
+the API) and are not yet curated in a dedicated gallery. Deleting a collection
+cascades the attachment rows but leaves the topics intact.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
@@ -462,6 +482,10 @@ the smoke script precisely because it was excluded.
   has more than one member, and silently so.
 - **Hiding unattributed history.** Rejected: a visible gap is a fact; a guess is
   a lie with a number attached.
+- **Copying collection documents into each topic.** Rejected: duplicated bytes,
+  chunks and embeddings, and edits would drift between copies.
+- **A separate collection store beside workspaces.** Rejected: it would duplicate
+  membership, roles, uploads and quotas just to avoid one boolean.
 - **A prompt-level "only use these sources" instruction instead of a filter.**
   Rejected: the model can ignore it, and the other documents would still be sent
   as context.

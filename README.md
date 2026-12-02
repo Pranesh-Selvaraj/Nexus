@@ -504,6 +504,10 @@ The **Models & providers** section opens with a **Connections** panel: the five 
 
 Inheritance is resolved on the server: a role with an empty base URL, key or model reuses the chat connection. A remote endpoint with no usable key fails before any request is sent — Nexus never sends the `.env.example` placeholder as a credential — and a provider that serves embeddings from another origin (see above) is called out with the exact URL to paste.
 
+### Shared collections
+
+A **collection** is a set of sources several topics can use without copying anything. It is a workspace with `is_collection = true`, so it has the same memberships, roles, uploads and chunking as a topic — it only stays out of the topic lists. In a topic's sources rail, **Shared collections → Attach** lists the collections you can read and lets you create one; attaching it makes the topic's retrieval search the collection's chunks too (the whole-document rule and `@` scoping still apply to the topic's own sources), and **Detach** removes that access. Shared sources appear read-only in the rail: they belong to the collection. Retrieval re-checks your own access to the collection on every turn, so a membership revoked after the attach stops being used.
+
 ### Usage by account
 
 **Settings → Usage & cost** shows, for the instance owner, a **By account** table for the selected month: answers, tokens, estimated cost, how many topics the account asked in, and when it was last active. Attribution comes from `messages.user_id`, written with each turn; turns stored before attribution existed appear as **unattributed** rather than being guessed at. The `AUTH_LOGIN_RATE_LIMIT` environment variable (default 10 per 15 minutes) raises the login limiter for a shared address or a test suite that signs in repeatedly.
