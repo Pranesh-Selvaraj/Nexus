@@ -1,8 +1,14 @@
+import { randomUUID } from 'node:crypto';
+
 import { Router, type Request, type Response } from 'express';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
+import type { AskResult, Source } from '@nexus/contracts';
 import {
+  resolveTopicFromRequest,
+  splitChatRequest,
+  openAiChatRequestSchema,
   askInputSchema,
   createNoteInputSchema,
   dueCardsInputSchema,
@@ -24,6 +30,7 @@ import {
 } from '../../platform/auth/api-key.js';
 import {
   answerQuestion,
+  assertWorkspaceOwner,
   searchWorkspace,
 } from '../../modules/chat/api.service.js';
 import { ApiError, sendApiError } from '../../platform/errors.js';
@@ -36,8 +43,39 @@ import {
   submitCardReview,
 } from '../../modules/study/review.service.js';
 import { ingestUrlForWorkspace } from '../../modules/ingestion/url-ingest.service.js';
+import { streamAnswer } from '../../modules/chat/llm.service.js';
+import {
+  retrieveForChat,
+  validateCitations,
+} from '../../modules/retrieval/service.js';
 
 const workspaceQuerySchema = z.object({ workspaceId: z.string().uuid() });
+
+/** One SSE chunk in the OpenAI chat-completions streaming shape. */
+function chunkOf(
+  id: string,
+  created: number,
+  model: string,
+  delta: Record<string, unknown>,
+  finishReason: string | null = null,
+) {
+  return {
+    id,
+    object: 'chat.completion.chunk',
+    created,
+    model,
+    choices: [{ index: 0, delta, finish_reason: finishReason }],
+  };
+}
+
+/** Marks the sources the answer actually cited, for the `nexus` extension. */
+function citedSources(answer: string, sources: readonly Source[]): Source[] {
+  const cited = new Set(validateCitations(answer, sources.length));
+  return sources.map((source, index) => ({
+    ...source,
+    cited: cited.has(index + 1),
+  }));
+}
 
 const searchRequestSchema = searchQuerySchema.extend({
   workspaceId: z.string().uuid(),
@@ -341,6 +379,154 @@ export function apiV1Router(): Router {
         persona: parsed.data.persona,
       });
       res.json(result);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  /**
+   * OpenAI-compatible chat completions.
+   *
+   * Existing clients point their base URL at Nexus and get *grounded* answers:
+   * the question is retrieved against the topic named by `X-Nexus-Topic` (or a
+   * `topic:<id>` model), and the answer carries its citations in a `nexus`
+   * object that standard clients ignore. Nothing is persisted: this is an
+   * integration surface, not a second chat history.
+   */
+  router.post('/chat/completions', requireApiKey('ask'), async (req, res) => {
+    try {
+      const parsed = openAiChatRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res
+          .status(400)
+          .json({ error: 'Invalid request', issues: parsed.error.issues });
+        return;
+      }
+      const header = req.header('x-nexus-topic');
+      const { topicId, model } = resolveTopicFromRequest(
+        parsed.data.model,
+        header,
+      );
+      if (!topicId) {
+        res.status(400).json({
+          error:
+            'Name a topic: send X-Nexus-Topic: <workspaceId>, or use model "topic:<workspaceId>".',
+        });
+        return;
+      }
+      const { question, history, systemPrompt } = splitChatRequest(
+        parsed.data.messages,
+      );
+      if (question.trim() === '') {
+        res.status(400).json({ error: 'The last turn must be a user message' });
+        return;
+      }
+      const userId = identityOf(req).userId;
+      await assertWorkspaceOwner(topicId, userId);
+
+      const retrieval = await retrieveForChat({
+        workspaceId: topicId,
+        query: question,
+        history,
+      });
+      const stream = await streamAnswer(
+        {
+          query: question,
+          history,
+          sources: retrieval.sources,
+          ...(model ? { model } : {}),
+          ...(systemPrompt ? { systemPrompt } : {}),
+        },
+        `${topicId}:api`,
+      );
+      const id = `chatcmpl-${randomUUID()}`;
+      const created = Math.floor(Date.now() / 1000);
+
+      if (parsed.data.stream === true) {
+        res.setHeader('Content-Type', 'text/event-stream');
+        res.setHeader('Cache-Control', 'no-cache, no-transform');
+        res.setHeader('Connection', 'keep-alive');
+        res.flushHeaders();
+        const send = (payload: unknown) =>
+          res.write(`data: ${JSON.stringify(payload)}\n\n`);
+        send(
+          chunkOf(id, created, model ?? 'nexus', {
+            role: 'assistant',
+            content: '',
+          }),
+        );
+        let answer = '';
+        let usage: AskResult['usage'] = null;
+        for await (const part of stream) {
+          const token = part.choices[0]?.delta?.content;
+          if (token) {
+            answer += token;
+            send(chunkOf(id, created, model ?? 'nexus', { content: token }));
+          }
+          if (part.usage) {
+            usage = {
+              promptTokens: part.usage.prompt_tokens,
+              completionTokens: part.usage.completion_tokens,
+              totalTokens: part.usage.total_tokens,
+            };
+          }
+        }
+        send({
+          ...chunkOf(id, created, model ?? 'nexus', {}, 'stop'),
+          usage: usage
+            ? {
+                prompt_tokens: usage.promptTokens,
+                completion_tokens: usage.completionTokens,
+                total_tokens: usage.totalTokens,
+              }
+            : undefined,
+          nexus: {
+            searchQuery: retrieval.searchQuery,
+            sources: citedSources(answer, retrieval.sources),
+          },
+        });
+        res.write('data: [DONE]\n\n');
+        res.end();
+        return;
+      }
+
+      let answer = '';
+      let usage: AskResult['usage'] = null;
+      for await (const part of stream) {
+        const token = part.choices[0]?.delta?.content;
+        if (token) answer += token;
+        if (part.usage) {
+          usage = {
+            promptTokens: part.usage.prompt_tokens,
+            completionTokens: part.usage.completion_tokens,
+            totalTokens: part.usage.total_tokens,
+          };
+        }
+      }
+      res.json({
+        id,
+        object: 'chat.completion',
+        created,
+        model: model ?? 'nexus',
+        choices: [
+          {
+            index: 0,
+            message: { role: 'assistant', content: answer },
+            finish_reason: 'stop',
+          },
+        ],
+        usage: usage
+          ? {
+              prompt_tokens: usage.promptTokens,
+              completion_tokens: usage.completionTokens,
+              total_tokens: usage.totalTokens,
+            }
+          : undefined,
+        nexus: {
+          searchQuery: retrieval.searchQuery,
+          sources: citedSources(answer, retrieval.sources),
+        },
+      });
     } catch (err) {
       sendError(res, err);
     }

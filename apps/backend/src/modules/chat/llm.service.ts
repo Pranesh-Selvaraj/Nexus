@@ -32,6 +32,12 @@ export interface AnswerRequest {
   /** Model for this turn; falls back to the instance setting. */
   model?: string;
   /**
+   * Caller-supplied system instruction, replacing the configured one. Used by
+   * the OpenAI-compatible endpoint, where a client's `system` message is part of
+   * the request and must not be silently dropped.
+   */
+  systemPrompt?: string;
+  /**
    * Reasoning parameter, already validated against the provider's declared
    * capabilities by the caller. Absent means "send nothing": a provider that
    * did not declare support must never receive the field.
@@ -172,7 +178,7 @@ export async function streamAnswer(
   const basePrompt =
     req.grounded === false
       ? PLAIN_SYSTEM_PROMPT
-      : systemPrompt || DEFAULT_SYSTEM_PROMPT;
+      : req.systemPrompt?.trim() || systemPrompt || DEFAULT_SYSTEM_PROMPT;
   const persona = getPersona(req.persona);
   const effectivePrompt =
     persona && persona.id !== 'default'

@@ -2194,6 +2194,98 @@ try {
       { prefix: createdData?.prefix },
     );
 
+    // OpenAI-compatible chat completions: an existing client points its base
+    // URL at Nexus and gets a grounded answer for the topic it names. Its own
+    // topic, because the first smoke workspace is deleted earlier in the run.
+    const completionsTopic = await fetchJson('/trpc/workspace.create', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Completions topic' }),
+    });
+    const completionsTopicId = completionsTopic.body?.result?.data?.id;
+    {
+      const completionsForm = new FormData();
+      completionsForm.append('workspaceId', completionsTopicId);
+      completionsForm.append(
+        'file',
+        new File(
+          [
+            'Completions in Nexus are grounded in the topic sources. '.repeat(
+              20,
+            ),
+          ],
+          'completions.txt',
+          { type: 'text/plain' },
+        ),
+      );
+      await fetch(`${BASE}/api/upload`, {
+        method: 'POST',
+        body: completionsForm,
+      });
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        await sleep(1500);
+        const list = await fetchJson(
+          `/trpc/document.listByWorkspace?input=${encodeURIComponent(JSON.stringify({ workspaceId: completionsTopicId }))}`,
+          { method: 'GET' },
+        );
+        if (list.body?.result?.data?.[0]?.status === 'ready') break;
+      }
+    }
+    const completions = await fetchJsonAuth(BASE, '/api/v1/chat/completions', {
+      method: 'POST',
+      headers: { ...authHeader, 'x-nexus-topic': completionsTopicId },
+      body: JSON.stringify({
+        model: 'stub-chat-model',
+        messages: [{ role: 'user', content: 'What is Nexus?' }],
+      }),
+    });
+    const completionBody = completions.body ?? {};
+    print(
+      'openai-compat chat completions answers from the topic',
+      completions.status === 200 &&
+        completionBody.object === 'chat.completion' &&
+        String(completionBody.choices?.[0]?.message?.content ?? '').includes(
+          'Stub answer',
+        ) &&
+        Array.isArray(completionBody.nexus?.sources) &&
+        completionBody.nexus.sources.length > 0,
+      {
+        status: completions.status,
+        sources: completionBody.nexus?.sources?.length,
+      },
+    );
+
+    const missingTopic = await fetchJsonAuth(BASE, '/api/v1/chat/completions', {
+      method: 'POST',
+      headers: authHeader,
+      body: JSON.stringify({
+        model: 'stub-chat-model',
+        messages: [{ role: 'user', content: 'hello' }],
+      }),
+    });
+    print(
+      'openai-compat chat completions requires a topic',
+      missingTopic.status === 400 &&
+        String(missingTopic.body?.error ?? '').includes('X-Nexus-Topic'),
+    );
+
+    const topicAsModel = await fetchJsonAuth(BASE, '/api/v1/chat/completions', {
+      method: 'POST',
+      headers: authHeader,
+      body: JSON.stringify({
+        model: `topic:${completionsTopicId}`,
+        messages: [{ role: 'user', content: 'What is Nexus?' }],
+      }),
+    });
+    print(
+      'openai-compat chat completions accepts topic:<id> as the model',
+      topicAsModel.status === 200,
+      { status: topicAsModel.status },
+    );
+    await fetchJson('/trpc/workspace.delete', {
+      method: 'POST',
+      body: JSON.stringify({ workspaceId: completionsTopicId }),
+    });
+
     const listed = await fetchJson('/trpc/apiKey.list', { method: 'GET' });
     const listedKeys = (listed.body?.result?.data ?? []) as any[];
     print(
