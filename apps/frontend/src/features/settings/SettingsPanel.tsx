@@ -28,6 +28,7 @@ import {
 } from './SettingsNav';
 import { ConnectionsPanel } from './ConnectionsPanel';
 import { PromptLibraryCard } from '../prompts/PromptLibraryCard';
+import { AccountsCard, SessionsCard } from './SessionsCard';
 import { SettingsCard, SettingsSection } from './SettingsSection';
 import {
   CHAT_PRESETS,
@@ -829,12 +830,28 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
 
                 {section.id === 'access' && (
                   <>
+                    <SettingsCard
+                      title="Your sessions"
+                      description="Where this account is signed in. Ending a session takes effect on its next request; the token itself is never shown."
+                    >
+                      <SessionsCard />
+                    </SettingsCard>
+
+                    {canEditInstance && (
+                      <SettingsCard
+                        title="Accounts"
+                        description="People with an account on this instance and how many sessions each has. Signing out everywhere does not disable the account."
+                      >
+                        <AccountsCard />
+                      </SettingsCard>
+                    )}
+
                     <SettingsCard title="API keys">
                       <ApiKeysCard />
                     </SettingsCard>
                     <SettingsCard
-                      title="Sessions"
-                      description="How long a signed-in browser stays signed in."
+                      title="Session lifetime (instance)"
+                      description="How long a newly signed-in browser stays signed in. Changing it does not shorten sessions that already exist."
                     >
                       {fields(['auth.sessionTtlDays'])}
                     </SettingsCard>

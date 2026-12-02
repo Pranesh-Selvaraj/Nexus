@@ -79,3 +79,25 @@ test('a saved prompt becomes a / command that asks for its variables', async ({
     });
   }
 });
+
+test('settings lists sessions and accounts without exposing tokens', async ({
+  page,
+}) => {
+  await page.goto('/settings', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: /Access & integrations/ }).click();
+
+  const access = page.getByRole('region', { name: 'Access & integrations' });
+  await expect(
+    access.getByRole('heading', { name: 'Your sessions' }),
+  ).toBeVisible();
+  await expect(access.getByRole('heading', { name: 'Accounts' })).toBeVisible();
+
+  // The e2e instance runs without sign-in, so the honest empty state is shown
+  // rather than a fabricated session.
+  await expect(access.getByText(/No active sessions/)).toBeVisible();
+  await expect(access.getByText('local@nexus.dev').first()).toBeVisible();
+
+  // No token material anywhere on the page.
+  const html = await access.innerHTML();
+  expect(html).not.toMatch(/nexus_session=/);
+});
