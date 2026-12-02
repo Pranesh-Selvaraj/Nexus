@@ -60,6 +60,17 @@ export const usageSummarySchema = z.object({
   totalTokens: z.number().int().nonnegative(),
   /** Estimated spend, or null when no price is configured. */
   costUsd: z.number().nonnegative().nullable(),
+  /**
+   * Spend from the public API, which is not stored as conversations. Kept
+   * separate from `answers` so "how much did the tutor answer" stays truthful.
+   */
+  api: z.object({
+    calls: z.number().int().nonnegative(),
+    promptTokens: z.number().int().nonnegative(),
+    completionTokens: z.number().int().nonnegative(),
+    totalTokens: z.number().int().nonnegative(),
+    costUsd: z.number().nonnegative().nullable(),
+  }),
   topics: z.array(
     z.object({
       workspaceId: z.string().uuid(),
@@ -96,6 +107,9 @@ export const usageByUserSchema = z.object({
   costUsd: z.number().nullable(),
   /** Topics this account asked in, within the range. */
   topics: z.number().int().nonnegative(),
+  /** API calls this account made, and what they cost in tokens. */
+  apiCalls: z.number().int().nonnegative(),
+  apiTokens: z.number().int().nonnegative(),
   lastActiveAt: z.string().nullable(),
 });
 export type UsageByUser = z.infer<typeof usageByUserSchema>;

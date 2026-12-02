@@ -43,6 +43,21 @@ export function UsageCard() {
         {t('settings.usage.scope', { from, to })}
       </p>
 
+      {data && data.api && data.api.calls > 0 && (
+        <p className="rounded-lg border border-line bg-surface-hover/40 px-3 py-2 text-[11px] leading-relaxed text-zinc-400">
+          <strong className="font-medium text-zinc-300">API:</strong>{' '}
+          {data.api.calls} call{data.api.calls === 1 ? '' : 's'} ·{' '}
+          {number.format(data.api.totalTokens)} tokens
+          {data.api.costUsd == null
+            ? ''
+            : ` · $${data.api.costUsd.toFixed(2)}`}{' '}
+          <span className="text-zinc-500">
+            (integrations are not stored as conversations, but their tokens are
+            counted here)
+          </span>
+        </p>
+      )}
+
       {permissions.data?.canEditInstance && (
         <div>
           <p className="text-[11px] font-medium text-zinc-300">By account</p>
@@ -59,6 +74,7 @@ export function UsageCard() {
                 <th className="py-1 text-end font-medium">Tokens</th>
                 <th className="py-1 text-end font-medium">Cost</th>
                 <th className="py-1 text-end font-medium">Topics</th>
+                <th className="py-1 text-end font-medium">API</th>
                 <th className="py-1 text-end font-medium">Last active</th>
               </tr>
             </thead>
@@ -81,6 +97,11 @@ export function UsageCard() {
                   <td className="py-1.5 text-end tabular-nums text-zinc-400">
                     {number.format(row.topics)}
                   </td>
+                  <td className="py-1.5 text-end tabular-nums text-zinc-400">
+                    {row.apiCalls === 0
+                      ? '—'
+                      : `${number.format(row.apiCalls)} · ${number.format(row.apiTokens)}`}
+                  </td>
                   <td className="py-1.5 text-end text-zinc-500">
                     {row.lastActiveAt
                       ? new Date(row.lastActiveAt).toLocaleDateString()
@@ -90,7 +111,7 @@ export function UsageCard() {
               ))}
               {(byUser.data ?? []).length === 0 && (
                 <tr>
-                  <td colSpan={6} className="py-3 text-zinc-500">
+                  <td colSpan={7} className="py-3 text-zinc-500">
                     No answers with reported tokens in this period.
                   </td>
                 </tr>

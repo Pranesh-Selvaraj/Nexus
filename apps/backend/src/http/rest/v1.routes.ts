@@ -44,6 +44,7 @@ import {
 } from '../../modules/study/review.service.js';
 import { ingestUrlForWorkspace } from '../../modules/ingestion/url-ingest.service.js';
 import { streamAnswer } from '../../modules/chat/llm.service.js';
+import { recordApiUsage } from '../../modules/usage/api-usage.service.js';
 import {
   retrieveForChat,
   validateCitations,
@@ -372,11 +373,18 @@ export function apiV1Router(): Router {
           .json({ error: 'Invalid request', issues: parsed.error.issues });
         return;
       }
+      const userId = identityOf(req).userId;
       const result = await answerQuestion({
         workspaceId: parsed.data.workspaceId,
-        userId: identityOf(req).userId,
+        userId,
         question: parsed.data.question,
         persona: parsed.data.persona,
+      });
+      await recordApiUsage({
+        userId,
+        workspaceId: parsed.data.workspaceId,
+        endpoint: 'ask',
+        usage: result.usage,
       });
       res.json(result);
     } catch (err) {
@@ -503,6 +511,13 @@ export function apiV1Router(): Router {
           };
         }
       }
+      await recordApiUsage({
+        userId,
+        workspaceId: topicId,
+        endpoint: 'chat.completions',
+        model: model ?? null,
+        usage,
+      });
       res.json({
         id,
         object: 'chat.completion',

@@ -2254,6 +2254,45 @@ try {
       },
     );
 
+    // The completion above cost real tokens: they must show up in usage, kept
+    // apart from tutor answers because API traffic is not stored as a chat.
+    const apiUsageSummary = await fetchJson(
+      `/trpc/usage.summary?input=${encodeURIComponent(
+        JSON.stringify({
+          from: '1970-01-01',
+          to: '2100-01-01',
+          timeZone: 'UTC',
+        }),
+      )}`,
+      { method: 'GET' },
+    );
+    const apiBlock = apiUsageSummary.body?.result?.data?.api;
+    print(
+      'usage.summary accounts for API calls separately from answers',
+      apiBlock?.calls >= 1 &&
+        apiBlock?.totalTokens > 0 &&
+        apiBlock?.costUsd !== undefined,
+      { calls: apiBlock?.calls, tokens: apiBlock?.totalTokens },
+    );
+
+    const apiByUser = await fetchJson(
+      `/trpc/usage.byUser?input=${encodeURIComponent(
+        JSON.stringify({
+          from: '1970-01-01',
+          to: '2100-01-01',
+          timeZone: 'UTC',
+        }),
+      )}`,
+      { method: 'GET' },
+    );
+    print(
+      'usage.byUser attributes the API calls to the account',
+      (apiByUser.body?.result?.data ?? []).some(
+        (row: { apiCalls: number; apiTokens: number }) =>
+          row.apiCalls >= 1 && row.apiTokens > 0,
+      ),
+    );
+
     const missingTopic = await fetchJsonAuth(BASE, '/api/v1/chat/completions', {
       method: 'POST',
       headers: authHeader,

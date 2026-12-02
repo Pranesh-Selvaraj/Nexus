@@ -13,3 +13,4 @@ export * from './settings.js';
 export * from './voice.js';
 export * from './language.js';
 export * from './notifications.js';
+export * from './api-usage.js';

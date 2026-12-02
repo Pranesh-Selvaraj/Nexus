@@ -1,4 +1,4 @@
-import { and, eq, gte, lt, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import {
   usageRangeInputSchema,
   type UsageByUser,
@@ -7,6 +7,7 @@ import {
 
 import { db } from '../../platform/db/index.js';
 import {
+  apiUsage,
   conversations,
   messages,
   users,
@@ -121,7 +122,65 @@ export const usageRouter = t.router({
         getSettingNumber('usage.priceCompletionPer1k'),
       ]);
 
-      return rows.map((row) => ({
+      // API calls carry no conversation, so they are counted separately and
+      // merged here: an account's spend includes the integrations it drives.
+      const apiRows = await db
+        .select({
+          userId: apiUsage.userId,
+          calls: sql<number>`COUNT(*)::int`,
+          totalTokens: sql<number>`COALESCE(SUM(${apiUsage.totalTokens}), 0)::bigint`,
+        })
+        .from(apiUsage)
+        .where(
+          and(
+            gte(
+              sql`(${apiUsage.createdAt} AT TIME ZONE ${tz})::date`,
+              sql`${start}::date`,
+            ),
+            lt(
+              sql`(${apiUsage.createdAt} AT TIME ZONE ${tz})::date`,
+              sql`${endExclusive}::date`,
+            ),
+          ),
+        )
+        .groupBy(apiUsage.userId);
+      const apiByUser = new Map(
+        apiRows.map((row) => [
+          row.userId,
+          { calls: Number(row.calls), tokens: Number(row.totalTokens) },
+        ]),
+      );
+
+      // An account can drive the API without ever asking in chat. Those accounts
+      // have no message rows, so they are added here instead of vanishing from
+      // the report.
+      const messageUserIds = new Set(rows.map((row) => row.userId));
+      const apiOnlyIds = [...apiByUser.keys()].filter(
+        (id) => !messageUserIds.has(id),
+      );
+      const apiOnlyUsers =
+        apiOnlyIds.length === 0
+          ? []
+          : await db
+              .select({ id: users.id, email: users.email, name: users.name })
+              .from(users)
+              .where(inArray(users.id, apiOnlyIds));
+      const merged = [
+        ...rows,
+        ...apiOnlyUsers.map((user) => ({
+          userId: user.id,
+          email: user.email,
+          name: user.name,
+          answers: 0,
+          promptTokens: 0,
+          completionTokens: 0,
+          totalTokens: 0,
+          topics: 0,
+          lastActiveAt: null as string | null,
+        })),
+      ];
+
+      return merged.map((row) => ({
         userId: row.userId,
         email: row.email,
         name: row.name,
@@ -136,6 +195,8 @@ export const usageRouter = t.router({
           completionPrice,
         ),
         topics: Number(row.topics),
+        apiCalls: row.userId ? (apiByUser.get(row.userId)?.calls ?? 0) : 0,
+        apiTokens: row.userId ? (apiByUser.get(row.userId)?.tokens ?? 0) : 0,
         lastActiveAt: row.lastActiveAt
           ? new Date(row.lastActiveAt).toISOString()
           : null,
@@ -222,6 +283,31 @@ export const usageRouter = t.router({
         getSettingNumber('usage.priceCompletionPer1k'),
       ]);
 
+      const [apiTotals] = await db
+        .select({
+          calls: sql<number>`COUNT(*)::int`,
+          promptTokens: sql<number>`COALESCE(SUM(${apiUsage.promptTokens}), 0)::bigint`,
+          completionTokens: sql<number>`COALESCE(SUM(${apiUsage.completionTokens}), 0)::bigint`,
+          totalTokens: sql<number>`COALESCE(SUM(${apiUsage.totalTokens}), 0)::bigint`,
+        })
+        .from(apiUsage)
+        .innerJoin(workspaces, eq(workspaces.id, apiUsage.workspaceId))
+        .where(
+          and(
+            gte(
+              sql`(${apiUsage.createdAt} AT TIME ZONE ${tz})::date`,
+              sql`${start}::date`,
+            ),
+            lt(
+              sql`(${apiUsage.createdAt} AT TIME ZONE ${tz})::date`,
+              sql`${endExclusive}::date`,
+            ),
+            // Same rule as the chat totals: a member sees the API spend of the
+            // topics they can open, never the instance's.
+            workspaceAccessPredicate(ctx.user.id),
+          ),
+        );
+
       return {
         from: start,
         to: end,
@@ -236,6 +322,18 @@ export const usageRouter = t.router({
           promptPrice,
           completionPrice,
         ),
+        api: {
+          calls: Number(apiTotals?.calls ?? 0),
+          promptTokens: Number(apiTotals?.promptTokens ?? 0),
+          completionTokens: Number(apiTotals?.completionTokens ?? 0),
+          totalTokens: Number(apiTotals?.totalTokens ?? 0),
+          costUsd: estimateCostUsd(
+            Number(apiTotals?.promptTokens ?? 0),
+            Number(apiTotals?.completionTokens ?? 0),
+            promptPrice,
+            completionPrice,
+          ),
+        },
         topics: topics.map((row) => ({
           workspaceId: row.workspaceId,
           workspaceName: row.workspaceName,
