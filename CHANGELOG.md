@@ -38,6 +38,8 @@ The chat surface was finished where it leaked: `/` opens six learning moves as e
 
 ### 🔧 Changed
 
+- 🔐 **Saving a provider key no longer requires a hand-edited `.env`.** Secrets were encrypted under `SETTINGS_SECRET`, so a fresh instance answered "SETTINGS_SECRET is not set" at the moment a user was trying to paste a key — and could not save it at all. The key now resolves from `SETTINGS_SECRET` first (unchanged, and still required when several instances share a database), then `SETTINGS_SECRET_FILE`, and otherwise is generated once at `<UPLOAD_DIR>/.settings-secret` with mode `0600` and created exclusively so two processes cannot both win. The settings panel says which mode is in effect, `.env.example` and SECURITY.md explain that the key must travel with the data, and the only remaining failure is a read-only filesystem, whose error names both remedies. Stored secrets encrypted under a key that no longer exists are still unreadable — the panel asks for re-entry, as before.
+
 - 🔍 **The security scan inspects the tag it runs for** (`:<version>`, not `:latest`) and waits for the image to reach the registry, so a release can no longer be judged by its predecessor's findings; the release publish step updates an existing release instead of failing (#170).
 - 🎛️ **The settings page answers "is this connected?" first.** Models & providers opens with the five roles, their resolved endpoints and models, and a per-role probe whose steps say which part failed; the combined chat + embeddings check stays for scripts and the smoke suite (#175).
 - 🧭 **The transcript is width-constrained and centred,** with density controlled by the reading-comfort setting instead of a fixed column width (#178).

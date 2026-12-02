@@ -511,7 +511,7 @@ Inheritance is resolved on the server: a role with an empty base URL, key or mod
 
 - API keys are stored **encrypted at rest** (AES-256-GCM, key derived from `SETTINGS_SECRET` in `.env`) and are **never sent back to the browser in full** — the settings API only returns a masked preview (`sk-…wxyz`), so a full key can never leak through the UI, history, or a compromised session.
 - Keys set via environment variables show an `env` badge and are read straight from `.env` (never written to the database).
-- Saving keys from the UI requires `SETTINGS_SECRET`; without it the panel shows a banner and rejects secret saves. Generate one with `openssl rand -hex 32`.
+- **The encryption key is managed for you, or by you.** Set `SETTINGS_SECRET` (e.g. `openssl rand -hex 32`) when you want to control it — the recommended choice for a real deployment, and the only workable one when several instances share a database. When it is absent, Nexus generates a key once at `<UPLOAD_DIR>/.settings-secret` (mode `0600`) on first use, so a fresh instance can store a provider key without a hand-edited `.env`. `SETTINGS_SECRET_FILE` relocates that file. Either way the key must stay with your data: losing or changing it makes stored secrets unreadable, and the panel then asks you to re-enter them.
 - Decrypted keys live only in process memory (with a short-TTL cache) for outgoing requests.
 
 ## Document storage (local disk or S3)
