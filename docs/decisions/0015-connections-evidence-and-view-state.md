@@ -301,6 +301,26 @@ panel and the wizard cannot diverge. It does not replace the panel: an instance
 with a working connection never sees the wizard unless it asks for it. The Home
 banner is hidden for non-owners, who cannot fix it.
 
+### 18. Sessions are listable and revocable; the owner can end any account's
+
+`sessions` gained `user_agent`, `ip` and `last_seen_at`, captured at sign-in and
+touched at most hourly by session lookups. `account.sessions` returns opaque
+session ids with the browser label and a `current` flag; `account.revokeSession`
+ends one, `account.revokeOtherSessions` ends the rest, and the owner-only
+`account.users` / `account.revokeUserSessions` list accounts and end any
+account's sessions. Tokens are never exposed.
+
+**Why:** a session you cannot recognise cannot be revoked responsibly, and "sign
+out everywhere" is the only safe answer to a shared or lost device. Without a
+label the list is a column of opaque ids.
+
+**Consequences:** one migration adds three nullable columns. The hourly touch is
+a deliberate trade: exact "last used" would mean a write on every authenticated
+request. Revoking the current session signs this browser out on its next request
+(the client already treats a 401 as a sign-out). Disabling or deleting an account
+is _not_ part of this: ending sessions and removing an identity are different
+decisions.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
@@ -342,6 +362,10 @@ banner is hidden for non-owners, who cannot fix it.
 - **Saving first, then testing.** Rejected as the only path: probing the draft
   catches a wrong URL while the field is still on screen. Saving still happens
   before the final verification, because the probe reads the saved config.
+- **Storing the session token for display.** Rejected outright: a token in the
+  DOM is a token in a screenshot, a log and a support ticket.
+- **A write per request for exact "last used".** Rejected: an hourly touch is
+  accurate enough for a session list and costs nothing at rest.
 - **A prompt-level "only use these sources" instruction instead of a filter.**
   Rejected: the model can ignore it, and the other documents would still be sent
   as context.

@@ -502,6 +502,10 @@ The **Models & providers** section opens with a **Connections** panel: the five 
 
 Inheritance is resolved on the server: a role with an empty base URL, key or model reuses the chat connection. A remote endpoint with no usable key fails before any request is sent — Nexus never sends the `.env.example` placeholder as a credential — and a provider that serves embeddings from another origin (see above) is called out with the exact URL to paste.
 
+### Sessions and accounts
+
+**Access & integrations** lists where your account is signed in: each session carries the browser it was created from, when it was last used and whether it is **this device**, and can be ended individually or all at once ("sign out other sessions"). The instance owner also sees the **Accounts** list — who has an account, how many live sessions each has, and a "sign out everywhere" action that ends sessions without disabling the account. Session tokens are never rendered: the API returns an opaque session id only. A session is touched at most hourly, so "last used" is accurate enough without a write per request.
+
 ### Secrets & credentials
 
 - API keys are stored **encrypted at rest** (AES-256-GCM, key derived from `SETTINGS_SECRET` in `.env`) and are **never sent back to the browser in full** — the settings API only returns a masked preview (`sk-…wxyz`), so a full key can never leak through the UI, history, or a compromised session.
