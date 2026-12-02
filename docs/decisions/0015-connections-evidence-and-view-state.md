@@ -554,6 +554,29 @@ much did the tutor answer" stays truthful. Rows are best-effort: a failed insert
 loses a report line, never the caller's answer. Deleting a topic nulls the row's
 `workspace_id` (spend still belongs to the account) rather than deleting it.
 
+### 32. Disabling takes effect on every credential; deleting cascades
+
+`users.disabled_at` makes an account unusable without touching its data. Every
+entry point checks it: login returns 403 with a distinct message, session
+resolution drops the account's sessions and returns unauthenticated, and API-key
+verification refuses the key. Deleting the account is a real delete, and the
+existing `on delete` rules cascade its data (topics, documents, chunks,
+conversations, memberships, sessions, keys, prompts, notifications, usage), while
+messages it wrote elsewhere become unattributed. An owner cannot disable or delete
+themselves.
+
+**Why:** before this, the only ways to stop an account were to delete it or to
+change the shared password. Disabling must be immediate and complete — a
+half-disabled account with a working API key is worse than no control at all — and
+deletion must be predictable about what it destroys.
+
+**Consequences:** one nullable column. Session rows are removed at disable time so
+the "signed out everywhere" claim is true when the call returns, not when sessions
+would have expired. Self-protection is a hard rule, not a warning: an instance with
+no administrator is unrecoverable without database access. Deleting an account
+does not renumber or delete other people's transcripts; their authorship becomes a
+visible "unattributed" gap, consistent with how usage reports handle it.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
@@ -653,6 +676,11 @@ loses a report line, never the caller's answer. Deleting a topic nulls the row's
   machine traffic in a learner's history is worse than a second small table.
 - **Counting API calls as `answers`.** Rejected: it would inflate the tutor's
   numbers and make the two kinds of spend indistinguishable.
+- **Soft-deleting accounts (a `deleted_at` flag) instead of real deletion.**
+  Rejected for now: it keeps personal data forever and needs a purge job; disabling
+  already covers "stop this account" reversibly.
+- **Letting an owner disable themselves.** Rejected: it is a one-click way to brick
+  an instance.
 - **A prompt-level "only use these sources" instruction instead of a filter.**
   Rejected: the model can ignore it, and the other documents would still be sent
   as context.

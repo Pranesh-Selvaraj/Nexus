@@ -555,6 +555,10 @@ A **collection** is a set of sources several topics can use without copying anyt
 
 **Access & integrations** lists where your account is signed in: each session carries the browser it was created from, when it was last used and whether it is **this device**, and can be ended individually or all at once ("sign out other sessions"). The instance owner also sees the **Accounts** list — who has an account, how many live sessions each has, and a "sign out everywhere" action that ends sessions without disabling the account. Session tokens are never rendered: the API returns an opaque session id only. A session is touched at most hourly, so "last used" is accurate enough without a write per request.
 
+### Disabling and deleting accounts
+
+The owner can **disable** an account (Settings → Access & integrations → Accounts) or **delete** it. Disabling is the reversible half: the account keeps all its data but login is refused, its sessions are dropped immediately (not at expiry), and its API keys stop authenticating — so "disabled" means disabled for every credential. Deleting removes the account and, by cascade, everything it owns: its topics (with their sources, chunks and conversations), memberships, sessions, API keys, prompts, notifications and usage rows; messages it wrote in other people's topics become **unattributed** rather than vanishing from the transcript. An owner cannot disable or delete their own account, which is how an instance would lose its only administrator.
+
 ### Secrets & credentials
 
 - API keys are stored **encrypted at rest** (AES-256-GCM, key derived from `SETTINGS_SECRET` in `.env`) and are **never sent back to the browser in full** — the settings API only returns a masked preview (`sk-…wxyz`), so a full key can never leak through the UI, history, or a compromised session.
