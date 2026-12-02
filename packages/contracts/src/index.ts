@@ -8,6 +8,7 @@ export * from './contracts/language.js';
 export * from './contracts/dashboard.js';
 export * from './contracts/packs.js';
 export * from './contracts/personas.js';
+export * from './contracts/providers.js';
 export * from './contracts/quizzes.js';
 export * from './contracts/retrieval.js';
 export * from './contracts/sharing.js';

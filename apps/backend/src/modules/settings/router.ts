@@ -1,4 +1,3 @@
-import OpenAI from 'openai';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 
@@ -10,6 +9,7 @@ import {
 } from '../../platform/auth/context.js';
 import {
   assertSecretsAvailable,
+  encryptionKeyConfigured,
   isSecretSetting,
   listSettings,
   updateSetting,
@@ -17,18 +17,63 @@ import {
 } from './settings.service.js';
 import type { SettingView } from './settings.service.js';
 import { getSetting } from './settings.service.js';
-import {
-  embedText,
-  getEmbeddingDimensions,
-} from '../ingestion/embedding.service.js';
 import { getProviderConfig } from '../chat/openai-client.js';
-import type { ProviderConfig } from '../chat/openai-client.js';
-import { defaultProviderHeaders } from '../chat/openai-client.js';
 import { friendlyErrorMessage } from '../../platform/errors.js';
 import {
   baseUrlEndpointPath,
+  isLoopbackProviderUrl,
   suggestBaseUrl,
 } from '../../shared/provider-url.js';
+import {
+  PROVIDER_ROLES,
+  resolveConnection,
+  ROLE_SPECS,
+  type ProviderRole,
+  type ResolvedConnection,
+} from './providers.js';
+import type {
+  ConnectionsView,
+  RoleProbe as RoleProbeView,
+} from '@nexus/contracts';
+import {
+  probeClient,
+  providerLabel,
+  runRoleProbe,
+  type RoleProbeResult,
+} from './probe.js';
+
+/**
+ * Resolve one role's effective connection from the settings registry. Roles
+ * that inherit the chat connection borrow its base URL, key and (when unset)
+ * its model, which is what the UI promises with "empty means use the chat
+ * provider".
+ */
+async function readConnection(role: ProviderRole): Promise<ResolvedConnection> {
+  const spec = ROLE_SPECS[role];
+  const [chatApiKey, chatBaseUrl, chatModel, apiKey, baseUrl, model] =
+    await Promise.all([
+      getSetting('openai.apiKey'),
+      getSetting('openai.baseUrl'),
+      getSetting('openai.model'),
+      getSetting(spec.apiKey),
+      getSetting(spec.baseUrl),
+      getSetting(spec.model),
+    ]);
+  return resolveConnection(spec, {
+    chat: { apiKey: chatApiKey, baseUrl: chatBaseUrl, model: chatModel },
+    apiKey,
+    baseUrl,
+    model,
+  });
+}
+
+/** One readable sentence for a failed probe, used by the single-step callers. */
+function describeProbe(role: ProviderRole, result: RoleProbeResult): string {
+  const spec = ROLE_SPECS[role];
+  const failed = result.steps.find((step) => !step.ok);
+  if (!failed) return `${spec.label} verified at ${result.baseUrl}.`;
+  return `${spec.label} check failed at ${result.baseUrl}: ${failed.detail ?? 'unknown error'}`;
+}
 
 const settingKeySchema = z.object({ key: z.string().min(1).max(64) });
 
@@ -44,25 +89,6 @@ function touchesSecrets(values: Record<string, string>): boolean {
   );
 }
 
-/** Short timeout + one retry: settings-panel probes must stay snappy while
- * surviving transient network blips (DNS, Wi-Fi, resets). */
-const PROBE_TIMEOUT_MS = 15_000;
-
-function providerLabel(baseUrl: string): string {
-  return baseUrl || 'api.openai.com';
-}
-
-/** Fresh, uncached client for one-off settings-panel probes. */
-function probeClient(config: ProviderConfig): OpenAI {
-  return new OpenAI({
-    apiKey: config.apiKey || 'local',
-    baseURL: config.baseUrl || undefined,
-    defaultHeaders: defaultProviderHeaders(),
-    timeout: PROBE_TIMEOUT_MS,
-    maxRetries: 1,
-  });
-}
-
 function errMessage(err: unknown): string {
   return friendlyErrorMessage(err);
 }
@@ -72,10 +98,6 @@ function endpointPathHint(baseUrl: string): string | null {
   const path = baseUrlEndpointPath(baseUrl);
   if (!path) return null;
   return `the base URL ends with ${path} — Nexus appends the API paths (e.g. /chat/completions, /models) itself, set it to ${suggestBaseUrl(baseUrl)}`;
-}
-
-function errStatus(err: unknown): number | undefined {
-  return err instanceof OpenAI.APIError ? err.status : undefined;
 }
 
 export const settingsRouter = t.router({
@@ -219,106 +241,110 @@ export const settingsRouter = t.router({
    * Every check targets the configured base URLs, so non-OpenAI providers
    * (OpenCode Zen, OpenRouter, Ollama, ...) are tested correctly.
    */
+  /**
+   * Every provider role with what the instance actually resolved: endpoint,
+   * model, whether a key is available (never the key itself) and whether that
+   * key/endpoint is inherited from the chat connection.
+   *
+   * The panel renders this instead of re-deriving the rules in the browser.
+   */
+  connections: protectedProcedure.query(async (): Promise<ConnectionsView> => {
+    const roles = await Promise.all(
+      PROVIDER_ROLES.map(async (role) => {
+        const conn = await readConnection(role);
+        const spec = ROLE_SPECS[role];
+        return {
+          role,
+          label: spec.label,
+          purpose: spec.purpose,
+          baseUrl: conn.baseUrl,
+          model: conn.model,
+          keyConfigured: conn.keyConfigured,
+          baseUrlInherited: conn.baseUrlInherited,
+          apiKeyInherited: conn.apiKeyInherited,
+          /** A remote endpoint with no key can never work. */
+          ready: conn.keyConfigured || isLoopbackProviderUrl(conn.baseUrl),
+          modelRequired: role !== 'chat',
+        };
+      }),
+    );
+    return {
+      roles,
+      secretsAvailable: encryptionKeyConfigured(),
+    };
+  }),
+
+  /**
+   * Probe one role end to end and return the steps, not a single opaque
+   * message: which endpoint answered, whether the credential was accepted and
+   * whether the configured model is actually served.
+   */
+  testRole: ownerProcedure
+    .input(z.object({ role: z.enum(PROVIDER_ROLES) }))
+    .mutation(async ({ input }): Promise<RoleProbeView> => {
+      const conn = await readConnection(input.role);
+      const misconfigured = endpointPathHint(conn.baseUrl);
+      if (misconfigured) {
+        return {
+          role: input.role,
+          ok: false,
+          baseUrl: providerLabel(conn.baseUrl),
+          model: conn.model,
+          steps: [
+            {
+              id: 'endpoint',
+              label: 'Base URL',
+              ok: false,
+              failure: 'endpoint',
+              detail: `The base URL ends with an endpoint path — ${misconfigured} and save.`,
+            },
+          ],
+        };
+      }
+      return runRoleProbe(input.role, conn);
+    }),
+
+  /**
+   * Validate the whole provider configuration (chat + embeddings), kept as one
+   * call for the single "Test connection" affordance and for scripts.
+   */
   testOpenAI: protectedProcedure.mutation(
-    async (): Promise<{
-      ok: boolean;
-      message: string;
-    }> => {
-      const chat = await getProviderConfig('chat');
-      const embedding = await getProviderConfig('embedding');
-
-      // The .env.example placeholder never counts as a configured key.
-      const chatKeyReal =
-        Boolean(chat.apiKey) && chat.apiKey !== 'sk-your-key-here';
-      if (!chatKeyReal && !chat.baseUrl) {
+    async (): Promise<{ ok: boolean; message: string }> => {
+      const chat = await readConnection('chat');
+      const chatHint = endpointPathHint(chat.baseUrl);
+      if (chatHint) {
         return {
           ok: false,
-          message:
-            'No provider configured - set an API key or an API base URL in the settings panel or .env.',
+          message: `API base URL misconfigured: ${chatHint} and save.`,
         };
+      }
+      const chatProbe = await runRoleProbe('chat', chat);
+      if (!chatProbe.ok) {
+        return { ok: false, message: describeProbe('chat', chatProbe) };
       }
 
-      // A base URL that already contains an endpoint path (e.g. the full
-      // /chat/completions URL copied from a provider dashboard) can never
-      // work - fail fast with the corrected URL to paste.
-      const chatPathHint = endpointPathHint(chat.baseUrl);
-      if (chatPathHint) {
+      const embedding = await readConnection('embeddings');
+      const embeddingHint = endpointPathHint(embedding.baseUrl);
+      if (embeddingHint) {
         return {
           ok: false,
-          message: `API base URL misconfigured: ${chatPathHint} and save.`,
+          message: `Embedding base URL misconfigured: ${embeddingHint} and save.`,
         };
       }
-
-      // --- 1. Chat provider ------------------------------------------------
-      const chatUrl = providerLabel(chat.baseUrl);
-      const chatClient = probeClient(chat);
-      try {
-        await chatClient.models.list();
-      } catch (err) {
+      const embeddingProbe = await runRoleProbe('embeddings', embedding);
+      if (!embeddingProbe.ok) {
         return {
           ok: false,
-          message: `Chat endpoint unreachable at ${chatUrl}: ${errMessage(err)}`,
-        };
-      }
-      // models.list is public on some providers (OpenCode Zen), so also send
-      // a tiny completion to validate the key and the configured chat model.
-      // No optional parameters: reasoning models reject max_tokens/temperature.
-      try {
-        const model = await getSetting('openai.model');
-        await chatClient.chat.completions.create({
-          model,
-          messages: [{ role: 'user', content: 'Reply with exactly: OK' }],
-        });
-      } catch (err) {
-        return {
-          ok: false,
-          message: `Chat check failed at ${chatUrl}: ${errMessage(err)}`,
-        };
-      }
-
-      // --- 2. Embedding provider -------------------------------------------
-      const embeddingUrl = providerLabel(embedding.baseUrl);
-      const embeddingPathHint = endpointPathHint(embedding.baseUrl);
-      if (embeddingPathHint) {
-        return {
-          ok: false,
-          message: `Embedding base URL misconfigured: ${embeddingPathHint} and save.`,
-        };
-      }
-      const embeddingBaseUrlSetting = await getSetting(
-        'openai.embeddingBaseUrl',
-      );
-      try {
-        const [vector, expectedDims] = await Promise.all([
-          embedText('nexus connection test'),
-          getEmbeddingDimensions(),
-        ]);
-        if (vector.length !== expectedDims) {
-          return {
-            ok: false,
-            message: `Embedding model returned ${vector.length}-dimensional vectors but the Embedding dimensions setting is ${expectedDims}. Adjust the setting and re-index your documents, or pick another embedding model.`,
-          };
-        }
-      } catch (err) {
-        // Chat-only providers (OpenCode Zen) 404 on the embeddings endpoint.
-        // The hint only applies when no separate embedding provider is set,
-        // i.e. embeddings were routed to the (chat-only) main provider.
-        const chatOnlyHint =
-          errStatus(err) === 404 && embeddingBaseUrlSetting === ''
-            ? ' The provider does not serve embeddings - set a separate embedding base URL and key for a provider that does (OpenAI, Ollama, ...).'
-            : '';
-        return {
-          ok: false,
-          message: `Embedding check failed at ${embeddingUrl}: ${errMessage(err)}.${chatOnlyHint}`,
+          message: describeProbe('embeddings', embeddingProbe),
         };
       }
 
       return {
         ok: true,
         message:
-          embeddingUrl === chatUrl
-            ? `Connected to ${chatUrl} - chat and embeddings verified.`
-            : `Chat verified at ${chatUrl}; embeddings verified at ${embeddingUrl}.`,
+          chatProbe.baseUrl === embeddingProbe.baseUrl
+            ? `Connected to ${chatProbe.baseUrl} - chat and embeddings verified.`
+            : `Chat verified at ${chatProbe.baseUrl}; embeddings verified at ${embeddingProbe.baseUrl}.`,
       };
     },
   ),

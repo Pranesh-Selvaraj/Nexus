@@ -1,8 +1,9 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
   decryptSecret,
   encryptSecret,
+  fallbackSettingValue,
   isSecretSetting,
   maskSecret,
   SETTING_DEFS,
@@ -138,5 +139,31 @@ describe('maskSecret', () => {
 
   it('fully masks short values', () => {
     expect(maskSecret('abc')).toBe('••••••');
+  });
+});
+
+describe('fallbackSettingValue', () => {
+  const apiKeyDef = SETTING_DEFS.find((d) => d.key === 'openai.apiKey');
+  const modelDef = SETTING_DEFS.find((d) => d.key === 'openai.model');
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('never treats the .env.example placeholder as a credential', () => {
+    // The placeholder used to be sent as `Bearer sk-your-key-here`, so the
+    // provider's 401 arrived as if the user's own key were invalid (#175).
+    vi.stubEnv('OPENAI_API_KEY', 'sk-your-key-here');
+    expect(fallbackSettingValue(apiKeyDef!)).toBe('');
+  });
+
+  it('still honours a real environment key', () => {
+    vi.stubEnv('OPENAI_API_KEY', 'sk-live-1234567890');
+    expect(fallbackSettingValue(apiKeyDef!)).toBe('sk-live-1234567890');
+  });
+
+  it('keeps non-secret environment values as they are', () => {
+    vi.stubEnv('OPENAI_MODEL', 'gpt-6-luna');
+    expect(fallbackSettingValue(modelDef!)).toBe('gpt-6-luna');
   });
 });

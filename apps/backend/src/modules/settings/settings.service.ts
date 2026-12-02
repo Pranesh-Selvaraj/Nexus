@@ -99,7 +99,7 @@ export const SETTING_DEFS: SettingDef[] = [
     key: 'openai.embeddingBaseUrl',
     label: 'Embedding base URL',
     description:
-      'Custom OpenAI-compatible endpoint for a separate embedding provider (chat-only providers like OpenCode Zen need one). Leave empty to use the main API base URL.',
+      'Embedding endpoint when the provider serves embeddings from another origin: OpenCode Zen uses https://opencode.ai/inference/openai/v1 and Zen Go https://opencode.ai/inference/go/openai/v1 (same key). Leave empty to use the main API base URL.',
     type: 'text',
     env: 'OPENAI_EMBEDDING_BASE_URL',
     default: '',
@@ -822,11 +822,19 @@ async function getDbRow(
   return row ?? null;
 }
 
-/** Env var (when set and non-empty) or registry default for a key. */
-function fallbackValue(def: SettingDef): string {
+/**
+ * Env var (when set and non-empty) or registry default for a key. The
+ * `.env.example` placeholder is not a credential: treating it as one made
+ * every probe send `Bearer sk-your-key-here`, so the provider's 401 was
+ * reported as if the configured key were wrong.
+ */
+export function fallbackSettingValue(def: SettingDef): string {
   const envValue = def.env ? process.env[def.env] : undefined;
-  if (envValue !== undefined && envValue !== '') return envValue;
-  return String(def.default);
+  if (envValue === undefined || envValue === '') return String(def.default);
+  if (def.type === 'secret' && !isRealSecret(envValue)) {
+    return String(def.default);
+  }
+  return envValue;
 }
 
 /** Resolve the effective (raw, decrypted) value for a key. */
@@ -840,7 +848,7 @@ export async function getSetting(key: string): Promise<string> {
   const row = await getDbRow(key);
   let resolved: string;
   if (!row) {
-    resolved = fallbackValue(def);
+    resolved = fallbackSettingValue(def);
   } else if (!row.isSecret) {
     resolved = row.value;
   } else {
@@ -850,7 +858,7 @@ export async function getSetting(key: string): Promise<string> {
       // SETTINGS_SECRET missing or rotated: degrade to the env/default value
       // (the settings UI flags the unreadable row for re-entry) instead of
       // throwing a crypto error into chat and embedding calls.
-      resolved = fallbackValue(def);
+      resolved = fallbackSettingValue(def);
     }
   }
 
@@ -979,7 +987,7 @@ function normalizeSettingValue(def: SettingDef, value: string): string {
 
 /** Effective value after a save, treating '' as "reset to env/default". */
 function effectiveValue(def: SettingDef, stored: string): string {
-  return stored === '' ? fallbackValue(def) : stored;
+  return stored === '' ? fallbackSettingValue(def) : stored;
 }
 
 /**
