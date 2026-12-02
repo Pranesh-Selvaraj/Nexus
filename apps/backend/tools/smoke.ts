@@ -3235,6 +3235,59 @@ try {
     });
   }
 
+  // --- notification digests --------------------------------------------
+  {
+    const digestSettings = await fetchJson('/trpc/notifications.digest', {
+      method: 'GET',
+    });
+    print(
+      'notifications.digest starts off, with mail reported as unavailable',
+      digestSettings.body?.result?.data?.preference === 'off' &&
+        digestSettings.body?.result?.data?.mailEnabled === false,
+      digestSettings.body?.result?.data,
+    );
+
+    const setDigest = await fetchJson('/trpc/notifications.setDigest', {
+      method: 'POST',
+      body: JSON.stringify({ preference: 'weekly' }),
+    });
+    const chosen = await fetchJson('/trpc/notifications.digest', {
+      method: 'GET',
+    });
+    print(
+      'notifications.setDigest stores the preference',
+      chosen.body?.result?.data?.preference === 'weekly',
+      { status: setDigest.status, current: chosen.body?.result?.data },
+    );
+
+    // No SMTP in smoke: the run must say so instead of pretending, and must not
+    // claim a delivery it did not make.
+    const sendNow = await fetchJson('/trpc/notifications.sendDigest', {
+      method: 'POST',
+    });
+    print(
+      'sending a digest without mail says mail is disabled',
+      sendNow.body?.result?.data?.delivered === false &&
+        sendNow.body?.result?.data?.reason === 'mail_disabled',
+      sendNow.body?.result?.data,
+    );
+
+    const afterSend = await fetchJson('/trpc/notifications.digest', {
+      method: 'GET',
+    });
+    print(
+      'an undelivered digest does not advance the last-sent time',
+      afterSend.body?.result?.data?.lastSentAt === null,
+      afterSend.body?.result?.data?.lastSentAt,
+    );
+
+    // Leave the account as it was found.
+    await fetchJson('/trpc/notifications.setDigest', {
+      method: 'POST',
+      body: JSON.stringify({ preference: 'off' }),
+    });
+  }
+
   // --- playground ------------------------------------------------------
   {
     // A raw completion: no retrieval, no conversation, nothing stored.

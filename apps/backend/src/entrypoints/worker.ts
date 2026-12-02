@@ -12,6 +12,7 @@ import {
 } from '../platform/db/schema/index.js';
 import type { EmbeddingJobData, WebhookJobData } from '../platform/queue.js';
 import {
+  DIGEST_JOB,
   MAINTENANCE_JOB,
   redisConnection,
   scheduleMaintenance,
@@ -29,6 +30,7 @@ import {
 } from '../modules/ingestion/embedding.service.js';
 import { safeFtsLanguage } from '../modules/retrieval/language.js';
 import { purgeExpiredAudio } from '../modules/voice/audio.service.js';
+import { runNotificationDigests } from '../modules/notifications/digest.js';
 import { purgeExpiredTrash } from '../modules/documents/storage.service.js';
 import { runBackup } from '../modules/workspaces/backup.service.js';
 import {
@@ -163,6 +165,13 @@ async function purgeExpiredSessions(): Promise<number> {
 const worker = new Worker<EmbeddingJobData>(
   'embedding',
   async (job) => {
+    if (job.name === DIGEST_JOB) {
+      const result = await runNotificationDigests();
+      console.log(
+        `[worker] digests: ${result.sent} sent, ${result.skipped} skipped, ${result.failed} failed`,
+      );
+      return { digests: result };
+    }
     if (job.name === MAINTENANCE_JOB) {
       const purged = await purgeExpiredSessions();
       const audioPurged = await purgeExpiredAudio();
@@ -202,7 +211,8 @@ const worker = new Worker<EmbeddingJobData>(
 
 worker.on('completed', async (job) => {
   // Maintenance jobs carry no document id.
-  if (job.name === MAINTENANCE_JOB || !job.data.documentId) return;
+  if (job.name === MAINTENANCE_JOB || job.name === DIGEST_JOB) return;
+  if (!job.data.documentId) return;
   const [doc] = await db
     .select({
       title: documents.title,

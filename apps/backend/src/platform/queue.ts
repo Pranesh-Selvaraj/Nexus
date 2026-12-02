@@ -14,8 +14,13 @@ export interface WebhookJobData {
 
 /** Repeatable maintenance job names (same queue, branched in the worker). */
 export const MAINTENANCE_JOB = 'purge-expired-sessions';
+export const DIGEST_JOB = 'notification-digests';
 
 const MAINTENANCE_CRON = '0 3 * * *'; // daily at 03:00 server time
+// Hourly, early in the hour: the cadence decision (daily/weekly) lives in the
+// digest itself, so a user's "daily" means 24 hours after the last delivery,
+// not "whenever the server happened to boot".
+const DIGEST_CRON = '5 * * * *';
 
 export const redisConnection = new Redis(
   process.env.REDIS_URL ?? 'redis://localhost:6379',
@@ -73,6 +78,14 @@ export async function scheduleMaintenance(): Promise<void> {
   await embeddingQueue.add(MAINTENANCE_JOB, {} as EmbeddingJobData, {
     repeat: { pattern: MAINTENANCE_CRON },
     jobId: MAINTENANCE_JOB,
+    removeOnComplete: true,
+    removeOnFail: true,
+  });
+  // Digest runs are hourly and cheap: with mail disabled or nobody opted in,
+  // the job returns immediately.
+  await embeddingQueue.add(DIGEST_JOB, {} as EmbeddingJobData, {
+    repeat: { pattern: DIGEST_CRON },
+    jobId: DIGEST_JOB,
     removeOnComplete: true,
     removeOnFail: true,
   });

@@ -29,6 +29,7 @@ import {
 import { ConnectionsPanel } from './ConnectionsPanel';
 import { PromptLibraryCard } from '../prompts/PromptLibraryCard';
 import { AccountsCard, SessionsCard } from './SessionsCard';
+import { DigestCard } from './DigestCard';
 import { EvaluationCard } from './EvaluationCard';
 import { SettingsCard, SettingsSection } from './SettingsSection';
 import {
@@ -869,6 +870,12 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                       </SettingsCard>
                     )}
 
+                    <SettingsCard
+                      title="Notification digests"
+                      description="A periodic email listing what is still unread. Off by default; nothing is sent when there is nothing new."
+                    >
+                      <DigestCard />
+                    </SettingsCard>
                     <SettingsCard title="API keys">
                       <ApiKeysCard />
                     </SettingsCard>

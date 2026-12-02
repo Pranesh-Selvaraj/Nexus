@@ -17,6 +17,13 @@ export const users = pgTable('users', {
    * is the reversible half of account removal.
    */
   disabledAt: timestamp('disabled_at', { withTimezone: true }),
+  /**
+   * Email digests of unread notifications: `off` (the default — a self-hosted
+   * install often has no mail provider), `daily` or `weekly`.
+   */
+  emailDigest: text('email_digest').notNull().default('off'),
+  /** When the last digest was actually delivered, so "daily" means 24h since. */
+  digestSentAt: timestamp('digest_sent_at', { withTimezone: true }),
 });
 
 export const sessions = pgTable(
