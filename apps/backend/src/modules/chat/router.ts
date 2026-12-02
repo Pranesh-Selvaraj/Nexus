@@ -415,10 +415,12 @@ export const chatRouter = t.router({
         JOIN conversations c ON c.id = m.conversation_id
         JOIN workspaces ON workspaces.id = c.workspace_id
         WHERE ${workspaceAccessPredicate(ctx.user.id)}
-          AND to_tsvector('simple', m.content)
-              @@ websearch_to_tsquery('simple', ${input.query})
+          -- The generated content_fts column and its GIN index: the query and
+          -- the column use the same 'simple' configuration, so this is an index
+          -- scan rather than a scan-plus-to_tsvector over every message.
+          AND m.content_fts @@ websearch_to_tsquery('simple', ${input.query})
         ORDER BY ts_rank(
-                   to_tsvector('simple', m.content),
+                   m.content_fts,
                    websearch_to_tsquery('simple', ${input.query})
                  ) DESC,
                  m.created_at DESC

@@ -253,6 +253,13 @@
       "when": 1796221814566,
       "tag": "0035_dashing_nightshade",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796224297365,
+      "tag": "0036_abnormal_chameleon",
+      "breakpoints": true
     }
   ]
 }

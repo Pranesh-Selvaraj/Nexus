@@ -10,6 +10,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import type { RetrievalDebug, Source } from '@nexus/contracts';
 import type { AnswerHistory } from '../../../modules/chat/answer-history.js';
+import { tsvector } from './types.js';
 import { messageKindEnum, messageRoleEnum } from './enums.js';
 import { workspaces } from './workspaces.js';
 import { users } from './auth.js';
@@ -101,6 +102,14 @@ export const messages = pgTable(
      */
     answerHistory: jsonb('answer_history').$type<AnswerHistory | null>(),
     /**
+     * Search vector for the palette's message search (#82), generated from the
+     * content with the `simple` configuration — the same one the query uses, so
+     * any language matches and the column can never drift from the text.
+     */
+    contentFts: tsvector('content_fts').generatedAlwaysAs(
+      sql`to_tsvector('simple', content)`,
+    ),
+    /**
      * Who asked. Null for rows written before attribution existed, and for
      * turns in a temporary chat (which stores nothing). Usage analytics group by
      * this, so "unattributed" is a visible bucket rather than a silent guess.
@@ -114,7 +123,10 @@ export const messages = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [index('messages_conversation_id_idx').on(table.conversationId)],
+  (table) => [
+    index('messages_conversation_id_idx').on(table.conversationId),
+    index('messages_content_fts_idx').using('gin', table.contentFts),
+  ],
 );
 
 // ---------------------------------------------------------------------------

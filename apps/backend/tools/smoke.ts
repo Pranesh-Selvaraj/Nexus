@@ -3057,6 +3057,35 @@ try {
     });
   }
 
+  // --- message search uses its index -----------------------------------
+  {
+    // A tiny table makes Postgres prefer a sequential scan; disabling that
+    // proves the GIN index is actually usable for this query, which is the
+    // whole point of the generated column.
+    const pg = await import('pg');
+    const client = new pg.Client({
+      connectionString: process.env.DATABASE_URL,
+    });
+    await client.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SET LOCAL enable_seqscan = off');
+      const plan = await client.query(
+        `EXPLAIN SELECT id FROM messages
+         WHERE content_fts @@ websearch_to_tsquery('simple', 'nexus')`,
+      );
+      await client.query('ROLLBACK');
+      const text = plan.rows.map((row) => row['QUERY PLAN']).join('\n');
+      print(
+        'message search has a usable GIN index',
+        text.includes('messages_content_fts_idx'),
+        { plan: text.split('\n')[0] },
+      );
+    } finally {
+      await client.end();
+    }
+  }
+
   // --- rail previews ---------------------------------------------------
   {
     const previewTopic = await fetchJson('/trpc/workspace.create', {

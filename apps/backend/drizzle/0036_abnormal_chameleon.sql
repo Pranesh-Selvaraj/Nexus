@@ -1,0 +1,2 @@
+ALTER TABLE "messages" ADD COLUMN "content_fts" "tsvector" GENERATED ALWAYS AS (to_tsvector('simple', content)) STORED;--> statement-breakpoint
+CREATE INDEX "messages_content_fts_idx" ON "messages" USING gin ("content_fts");
