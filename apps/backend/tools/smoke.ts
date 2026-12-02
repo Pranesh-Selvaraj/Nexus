@@ -3057,6 +3057,47 @@ try {
     });
   }
 
+  // --- rail previews ---------------------------------------------------
+  {
+    const previewTopic = await fetchJson('/trpc/workspace.create', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Preview topic' }),
+    });
+    const previewTopicId = previewTopic.body?.result?.data?.id;
+    const previewConversation = await seedConversation(previewTopicId);
+    const preview = await fetchJson(
+      `/trpc/chat.preview?input=${encodeURIComponent(JSON.stringify({ conversationId: previewConversation }))}`,
+      { method: 'GET' },
+    );
+    const previewData = preview.body?.result?.data;
+    print(
+      'chat.preview returns the title, size and last answer',
+      previewData?.id === previewConversation &&
+        previewData?.messageCount === 2 &&
+        previewData?.workspaceName === 'Preview topic' &&
+        String(previewData?.lastAnswer ?? '').includes('hi there'),
+      { title: previewData?.title, answer: previewData?.lastAnswer },
+    );
+
+    const missingPreview = await fetchJson(
+      `/trpc/chat.preview?input=${encodeURIComponent(
+        JSON.stringify({
+          conversationId: '00000000-0000-4000-8000-000000000000',
+        }),
+      )}`,
+      { method: 'GET' },
+    );
+    print(
+      'chat.preview refuses an unknown conversation',
+      missingPreview.body?.error?.data?.code === 'NOT_FOUND',
+    );
+
+    await fetchJson('/trpc/workspace.delete', {
+      method: 'POST',
+      body: JSON.stringify({ workspaceId: previewTopicId }),
+    });
+  }
+
   // --- notifications ---------------------------------------------------
   {
     // A comment by another member of the topic is the event that rings the bell

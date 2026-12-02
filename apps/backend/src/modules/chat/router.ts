@@ -305,6 +305,78 @@ export const chatRouter = t.router({
   }),
 
   /**
+   * A one-glance preview of a conversation, for the rail's hover card.
+   *
+   * The last answer is the most informative thing about a chat you have not
+   * opened in a while, so it is included — trimmed, because this is a preview.
+   */
+  preview: protectedProcedure.input(conversationIdSchema).query(
+    async ({
+      ctx,
+      input,
+    }): Promise<{
+      id: string;
+      title: string;
+      workspaceId: string;
+      workspaceName: string;
+      messageCount: number;
+      updatedAt: string;
+      lastAnswer: string | null;
+    }> => {
+      await assertConversationOwnership(ctx.user.id, input.conversationId);
+      const [row] = await db
+        .select({
+          id: conversations.id,
+          title: conversations.title,
+          workspaceId: conversations.workspaceId,
+          workspaceName: workspaces.name,
+          updatedAt: conversations.updatedAt,
+          messageCount: sql<number>`(
+              SELECT COUNT(*)::int FROM messages m
+              WHERE m.conversation_id = conversations.id
+            )`,
+        })
+        .from(conversations)
+        .innerJoin(workspaces, eq(workspaces.id, conversations.workspaceId))
+        .where(eq(conversations.id, input.conversationId))
+        .limit(1);
+      if (!row) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'Conversation not found',
+        });
+      }
+      const [last] = await db
+        .select({ content: messages.content })
+        .from(messages)
+        .where(
+          and(
+            eq(messages.conversationId, input.conversationId),
+            eq(messages.role, 'assistant'),
+            eq(messages.kind, 'answer'),
+          ),
+        )
+        .orderBy(desc(messages.createdAt), desc(messages.id))
+        .limit(1);
+      const answer = last?.content.replace(/\s+/g, ' ').trim() ?? '';
+      return {
+        id: row.id,
+        title: row.title,
+        workspaceId: row.workspaceId,
+        workspaceName: row.workspaceName,
+        messageCount: Number(row.messageCount),
+        updatedAt: new Date(row.updatedAt).toISOString(),
+        lastAnswer:
+          answer === ''
+            ? null
+            : answer.length > 220
+              ? `${answer.slice(0, 220)}…`
+              : answer,
+      };
+    },
+  ),
+
+  /**
    * Search message bodies across every topic the caller can read (#82).
    *
    * The palette answers "where did I read that?" without opening topics one by
