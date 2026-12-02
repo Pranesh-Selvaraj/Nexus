@@ -27,6 +27,7 @@ import {
   TrashIcon,
 } from './icons';
 import { CommandMenu } from './CommandMenu';
+import { ComposerSources } from './ComposerSources';
 import { MentionMenu } from './MentionMenu';
 import {
   filterMentions,
@@ -2064,6 +2065,17 @@ export function ChatPanel({
                     }
                     className="max-h-40 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-zinc-600"
                   />
+                  {grounded && (
+                    <ComposerSources
+                      workspaceId={workspaceId}
+                      disabled={streaming}
+                      onAttached={() =>
+                        void utils.document.listByWorkspace.invalidate({
+                          workspaceId,
+                        })
+                      }
+                    />
+                  )}
                   {visionReady && (
                     <button
                       onClick={() => setImagePickerOpen((open) => !open)}
