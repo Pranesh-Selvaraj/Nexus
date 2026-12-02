@@ -1,5 +1,6 @@
 import { IconPlus } from '../../components/Icons';
 import { trpc } from '../../platform/trpc';
+import { HoverPreview, previewTime } from './HoverPreview';
 
 /**
  * The topic list in the rail.
@@ -59,22 +60,46 @@ export function TopicList({
         {topics.map((topic) => {
           const active = page === 'topic' && topicId === topic.id;
           return (
-            <button
+            <HoverPreview
               key={topic.id}
-              onClick={() => onOpenTopic(topic.id)}
-              className={`flex w-full min-w-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-[13px] transition-colors ${
-                active
-                  ? 'bg-surface-hover text-zinc-100'
-                  : 'text-zinc-400 hover:bg-surface-hover hover:text-zinc-100'
-              }`}
+              label={`Preview: ${topic.name}`}
+              content={() => (
+                <div>
+                  <p className="truncate text-[12px] font-medium text-zinc-100">
+                    {topic.name}
+                  </p>
+                  <p className="mt-0.5 text-[10px] capitalize text-zinc-500">
+                    {topic.kind ?? 'general'} · {topic.role ?? 'owner'}
+                  </p>
+                  <p className="mt-2 text-[11px] text-zinc-400">
+                    {topic.documentCount === 0
+                      ? 'No sources yet — answers and practice have nothing to read.'
+                      : `${topic.documentCount} source${topic.documentCount === 1 ? '' : 's'} ready to ground answers.`}
+                  </p>
+                  {topic.createdAt && (
+                    <p className="mt-1 text-[10px] text-zinc-600">
+                      Created {previewTime(topic.createdAt)}
+                    </p>
+                  )}
+                </div>
+              )}
             >
-              <span dir="auto" className="min-w-0 flex-1 truncate">
-                {topic.name}
-              </span>
-              <span className="shrink-0 text-[10px] tabular-nums text-zinc-600">
-                {topic.documentCount}
-              </span>
-            </button>
+              <button
+                onClick={() => onOpenTopic(topic.id)}
+                className={`flex w-full min-w-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-[13px] transition-colors ${
+                  active
+                    ? 'bg-surface-hover text-zinc-100'
+                    : 'text-zinc-400 hover:bg-surface-hover hover:text-zinc-100'
+                }`}
+              >
+                <span dir="auto" className="min-w-0 flex-1 truncate">
+                  {topic.name}
+                </span>
+                <span className="shrink-0 text-[10px] tabular-nums text-zinc-600">
+                  {topic.documentCount}
+                </span>
+              </button>
+            </HoverPreview>
           );
         })}
 
