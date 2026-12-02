@@ -65,6 +65,8 @@ export const conversationDTOSchema = z.object({
   reasoningEffort: z.string().nullable().optional(),
   /** False for a plain chat with no retrieval (#158). */
   grounded: z.boolean(),
+  /** Archived conversations stay in the database but out of the history list. */
+  archived: z.boolean().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

@@ -9,6 +9,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import type { RetrievalDebug, Source } from '@nexus/contracts';
+import type { AnswerHistory } from '../../../modules/chat/answer-history.js';
 import { messageKindEnum, messageRoleEnum } from './enums.js';
 import { workspaces } from './workspaces.js';
 
@@ -36,6 +37,11 @@ export const conversations = pgTable(
      * of silently switching back to retrieval.
      */
     grounded: boolean('grounded').notNull().default(true),
+    /**
+     * Archived conversations stay in the database and out of the history list.
+     * Archiving is the reversible alternative to deleting a long study thread.
+     */
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -73,6 +79,14 @@ export const messages = pgTable(
     } | null>(),
     /** Thumbs up/down on an assistant answer (feedback loop for retrieval). */
     feedback: text('feedback').$type<'up' | 'down' | null>(),
+    /** Optional one-line reason for a 👎, so the signal can be acted on. */
+    feedbackComment: text('feedback_comment'),
+    /**
+     * Every answer this turn has produced, with the active one marked. The row's
+     * `content`/`sources`/`usage` stay the denormalised copy of the active
+     * version, so history, export and retrieval keep working unchanged.
+     */
+    answerHistory: jsonb('answer_history').$type<AnswerHistory | null>(),
     /** Retrieval debug payload for the inspector (candidates, scores, query). */
     retrievalDebug: jsonb('retrieval_debug').$type<RetrievalDebug | null>(),
     createdAt: timestamp('created_at', { withTimezone: true })

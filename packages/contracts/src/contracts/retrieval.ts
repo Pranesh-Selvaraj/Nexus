@@ -58,13 +58,27 @@ export const messageDTOSchema = z.object({
     .optional(),
   usage: usageSchema.nullable(),
   feedback: z.enum(['up', 'down']).nullable(),
+  /** Optional one-line reason attached to a 👎. */
+  feedbackComment: z.string().nullable().optional(),
   retrievalDebug: retrievalDebugSchema.nullable().optional(),
+  /** 1-based position of the answer being shown, when a turn has several. */
+  answerIndex: z.number().int().positive().optional(),
+  /** How many answers this turn has produced (1 unless regenerated). */
+  answerCount: z.number().int().positive().optional(),
   createdAt: z.string(),
 });
 
 export const chatFeedbackInputSchema = z.object({
   messageId: z.string().uuid(),
   feedback: z.enum(['up', 'down']).nullable(),
+  /** Why it was not helpful; only stored with a 👎. */
+  comment: z.string().max(280).optional(),
+});
+
+export const selectAnswerInputSchema = z.object({
+  messageId: z.string().uuid(),
+  /** Zero-based index into the turn's answers, oldest first. */
+  index: z.number().int().nonnegative(),
 });
 export type MessageDTO = z.infer<typeof messageDTOSchema>;
 

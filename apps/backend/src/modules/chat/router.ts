@@ -3,7 +3,7 @@ import { performance } from 'node:perf_hooks';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { observable } from '@trpc/server/observable';
-import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 
 import {
   isImageFileType,
@@ -16,6 +16,7 @@ import {
 import {
   chatFeedbackInputSchema,
   chatStreamInputSchema,
+  selectAnswerInputSchema,
   conversationIdSchema,
   conversationSettingsInputSchema,
   workspaceIdSchema,
@@ -36,6 +37,12 @@ import { discoverModelOptions, reasoningEffortFor } from './models.service.js';
 import type { ChatHistoryItem } from './llm.service.js';
 import { PERSONAS } from './personas.js';
 import { assignCitationNumbers } from './citations.js';
+import {
+  activeVersion,
+  appendVersion,
+  selectVersion,
+  type AnswerHistory,
+} from './answer-history.js';
 import { retrieveForChat, validateCitations } from '../retrieval/service.js';
 import { chatTtft, chatTokens } from '../../platform/observability/metrics.js';
 import { getSetting, getSettingNumber } from '../settings/settings.service.js';
@@ -55,6 +62,7 @@ function toConversationDTO(row: {
   model: string | null;
   reasoningEffort: string | null;
   grounded: boolean;
+  archivedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
   message_count: number;
@@ -67,6 +75,7 @@ function toConversationDTO(row: {
     model: row.model ?? null,
     reasoningEffort: row.reasoningEffort ?? null,
     grounded: row.grounded,
+    archived: row.archivedAt != null,
     createdAt: new Date(row.createdAt).toISOString(),
     updatedAt: new Date(row.updatedAt).toISOString(),
   };
@@ -226,6 +235,7 @@ export const chatRouter = t.router({
           model: conversations.model,
           reasoningEffort: conversations.reasoningEffort,
           grounded: conversations.grounded,
+          archivedAt: conversations.archivedAt,
           createdAt: conversations.createdAt,
           updatedAt: conversations.updatedAt,
           message_count: sql<number>`(
@@ -263,7 +273,12 @@ export const chatRouter = t.router({
       })
       .from(conversations)
       .innerJoin(workspaces, eq(workspaces.id, conversations.workspaceId))
-      .where(workspaceAccessPredicate(ctx.user.id))
+      .where(
+        and(
+          workspaceAccessPredicate(ctx.user.id),
+          isNull(conversations.archivedAt),
+        ),
+      )
       .orderBy(desc(conversations.updatedAt))
       .limit(20);
     return rows.map((row) => ({
@@ -338,7 +353,14 @@ export const chatRouter = t.router({
         attachments: m.attachments ?? null,
         usage: m.usage,
         feedback: m.feedback ?? null,
+        feedbackComment: m.feedbackComment ?? null,
         retrievalDebug: m.retrievalDebug ?? null,
+        ...(m.answerHistory && m.answerHistory.versions.length > 1
+          ? {
+              answerIndex: m.answerHistory.active + 1,
+              answerCount: m.answerHistory.versions.length,
+            }
+          : {}),
         createdAt: new Date(m.createdAt).toISOString(),
       }));
     }),
@@ -464,9 +486,93 @@ export const chatRouter = t.router({
       }
       await db
         .update(messages)
-        .set({ feedback: input.feedback })
+        .set({
+          feedback: input.feedback,
+          // A reason only makes sense for a 👎; clearing the vote clears it.
+          feedbackComment:
+            input.feedback === 'down' ? input.comment?.trim() || null : null,
+        })
         .where(eq(messages.id, row.id));
       return { saved: true };
+    }),
+
+  /**
+   * Show a different answer for the same question. Regenerating keeps every
+   * answer, so the learner can compare rather than lose the first one.
+   */
+  selectAnswer: protectedProcedure.input(selectAnswerInputSchema).mutation(
+    async ({
+      ctx,
+      input,
+    }): Promise<{
+      messageId: string;
+      answerIndex: number;
+      answerCount: number;
+      content: string;
+    }> => {
+      const [row] = await db
+        .select()
+        .from(messages)
+        .innerJoin(conversations, eq(conversations.id, messages.conversationId))
+        .innerJoin(workspaces, eq(workspaces.id, conversations.workspaceId))
+        .where(
+          and(
+            eq(messages.id, input.messageId),
+            workspaceAccessPredicate(ctx.user.id),
+          ),
+        )
+        .limit(1);
+      if (!row) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'Message not found',
+        });
+      }
+      const message = row.messages;
+      const history: AnswerHistory | null = message.answerHistory ?? null;
+      if (!history || history.versions.length === 0) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'This answer has no other versions',
+        });
+      }
+      const next = selectVersion(history, input.index);
+      const version = activeVersion(next);
+      if (!version) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Answer not found' });
+      }
+      await db
+        .update(messages)
+        .set({
+          content: version.content,
+          sources: (version.sources as Source[] | null) ?? null,
+          usage: version.usage,
+          answerHistory: next,
+        })
+        .where(eq(messages.id, message.id));
+      return {
+        messageId: message.id,
+        answerIndex: next.active + 1,
+        answerCount: next.versions.length,
+        content: version.content,
+      };
+    },
+  ),
+
+  /** Archive or restore a conversation without deleting it. */
+  archive: protectedProcedure
+    .input(conversationIdSchema.extend({ archived: z.boolean() }))
+    .mutation(async ({ ctx, input }): Promise<{ archived: boolean }> => {
+      await assertConversationOwnership(
+        ctx.user.id,
+        input.conversationId,
+        'editor',
+      );
+      await db
+        .update(conversations)
+        .set({ archivedAt: input.archived ? new Date() : null })
+        .where(eq(conversations.id, input.conversationId));
+      return { archived: input.archived };
     }),
 
   delete: protectedProcedure
@@ -546,6 +652,8 @@ export const chatRouter = t.router({
         let cancelled = false;
 
         const run = async (): Promise<void> => {
+          /** The answer a regenerate replaces in place (kept as a version). */
+          let regenerateTargetId: string | null = null;
           // Temporary conversations are the one place where the client's turns
           // are trusted: nothing is persisted, so the request itself is the
           // only history there is. It is still bounded by the contract (20 turns
@@ -678,8 +786,9 @@ export const chatRouter = t.router({
               query = lastUser.content;
               currentUserMessageId = lastUser.id;
               regenerateImageIds = lastUser.attachments?.imageDocumentIds ?? [];
-              // Replace the most recent assistant/error row so the
-              // conversation does not accumulate discarded answers.
+              // Replace the most recent assistant row in place rather than
+              // deleting it: its text becomes a version of the new answer, so
+              // the learner can compare the two instead of losing the first.
               const [trailing] = await db
                 .select({ id: messages.id })
                 .from(messages)
@@ -691,9 +800,7 @@ export const chatRouter = t.router({
                 )
                 .orderBy(desc(messages.createdAt), desc(messages.id))
                 .limit(1);
-              if (trailing) {
-                await db.delete(messages).where(eq(messages.id, trailing.id));
-              }
+              regenerateTargetId = trailing?.id ?? null;
             } else if (conversation) {
               const [inserted] = await db
                 .insert(messages)
@@ -921,6 +1028,7 @@ export const chatRouter = t.router({
                   usage,
                   'answer',
                   retrieval?.debug,
+                  regenerateTargetId,
                 )
               : null;
             if (!messageId && conversation) {
@@ -946,6 +1054,8 @@ export const chatRouter = t.router({
                 [],
                 null,
                 'error',
+                null,
+                regenerateTargetId,
               ).catch(() => undefined);
             }
             emit.next({ type: 'error', message });
@@ -1062,11 +1172,56 @@ async function persistAssistantMessage(
   } | null = null,
   kind: 'answer' | 'error' = 'answer',
   retrievalDebug?: RetrievalDebug | null,
+  /**
+   * Replace this message in place (regenerate) instead of inserting. The text it
+   * already had becomes a version, so the previous answer is still reachable.
+   */
+  replaceMessageId?: string | null,
 ): Promise<string | null> {
   await db
     .update(conversations)
     .set({ updatedAt: new Date() })
     .where(eq(conversations.id, conversationId));
+  const version = {
+    content,
+    sources: sources.length > 0 ? sources : null,
+    usage,
+    createdAt: new Date().toISOString(),
+  };
+
+  if (replaceMessageId) {
+    const [existing] = await db
+      .select()
+      .from(messages)
+      .where(eq(messages.id, replaceMessageId))
+      .limit(1);
+    if (existing) {
+      const history = appendVersion(
+        existing.answerHistory ?? null,
+        {
+          content: existing.content,
+          sources: existing.sources,
+          usage: existing.usage,
+          createdAt: new Date(existing.createdAt).toISOString(),
+        },
+        version,
+      );
+      await db
+        .update(messages)
+        .set({
+          kind,
+          content,
+          sources: sources.length > 0 ? sources : null,
+          usage,
+          retrievalDebug: retrievalDebug ?? null,
+          answerHistory: history,
+        })
+        .where(eq(messages.id, replaceMessageId));
+      return replaceMessageId;
+    }
+    // The row vanished (deleted mid-stream): fall through to an insert.
+  }
+
   const [inserted] = await db
     .insert(messages)
     .values({
@@ -1077,6 +1232,7 @@ async function persistAssistantMessage(
       sources: sources.length > 0 ? sources : null,
       usage,
       retrievalDebug: retrievalDebug ?? null,
+      answerHistory: { active: 0, versions: [version] },
     })
     .returning({ id: messages.id });
   return inserted?.id ?? null;
