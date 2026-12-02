@@ -2965,6 +2965,39 @@ try {
     });
   }
 
+  // --- playground ------------------------------------------------------
+  {
+    // A raw completion: no retrieval, no conversation, nothing stored.
+    const playground = await fetchJson('/trpc/playground.run', {
+      method: 'POST',
+      body: JSON.stringify({
+        systemPrompt: 'Answer in one sentence.',
+        messages: [{ role: 'user', content: 'What is retrieval?' }],
+        temperature: 0.2,
+      }),
+    });
+    const playgroundResult = playground.body?.result?.data;
+    print(
+      'playground.run returns a completion with usage',
+      String(playgroundResult?.content ?? '').includes('Stub answer') &&
+        typeof playgroundResult?.model === 'string' &&
+        playgroundResult?.usage?.totalTokens > 0,
+      {
+        model: playgroundResult?.model,
+        tokens: playgroundResult?.usage?.totalTokens,
+      },
+    );
+
+    const playgroundInvalid = await fetchJson('/trpc/playground.run', {
+      method: 'POST',
+      body: JSON.stringify({ messages: [] }),
+    });
+    print(
+      'playground.run rejects an empty turn list',
+      playgroundInvalid.body?.error?.data?.code === 'BAD_REQUEST',
+    );
+  }
+
   // --- conversation tags ----------------------------------------------
   {
     const tagTopic = await fetchJson('/trpc/workspace.create', {

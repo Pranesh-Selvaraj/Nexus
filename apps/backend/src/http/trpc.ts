@@ -12,6 +12,7 @@ import { languageRouter } from '../modules/language/router.js';
 import { membersRouter } from '../modules/workspaces/members.router.js';
 import { notesRouter } from '../modules/study/notes.router.js';
 import { packRouter } from '../modules/pack/router.js';
+import { playgroundRouter } from '../modules/chat/playground.router.js';
 import { promptsRouter } from '../modules/prompts/router.js';
 import { quizRouter } from '../modules/study/quiz.router.js';
 import { calendarRouter } from '../modules/study/calendar.router.js';
@@ -67,6 +68,7 @@ export const appRouter = t.router({
   account: accountRouter,
   collection: collectionRouter,
   prompts: promptsRouter,
+  playground: playgroundRouter,
   settings: settingsRouter,
   voice: voiceRouter,
   vision: visionRouter,
