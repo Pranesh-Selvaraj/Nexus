@@ -9,6 +9,7 @@ import { languageRouter } from '../modules/language/router.js';
 import { membersRouter } from '../modules/workspaces/members.router.js';
 import { notesRouter } from '../modules/study/notes.router.js';
 import { packRouter } from '../modules/pack/router.js';
+import { promptsRouter } from '../modules/prompts/router.js';
 import { quizRouter } from '../modules/study/quiz.router.js';
 import { calendarRouter } from '../modules/study/calendar.router.js';
 import { settingsRouter } from '../modules/settings/router.js';
@@ -59,6 +60,7 @@ export const appRouter = t.router({
   quiz: quizRouter,
   artifacts: artifactsRouter,
   notes: notesRouter,
+  prompts: promptsRouter,
   settings: settingsRouter,
   voice: voiceRouter,
   vision: visionRouter,

@@ -7,6 +7,7 @@ export * from './documents.js';
 export * from './chat.js';
 export * from './collaboration.js';
 export * from './study.js';
+export * from './prompts.js';
 export * from './settings.js';
 export * from './voice.js';
 export * from './language.js';
