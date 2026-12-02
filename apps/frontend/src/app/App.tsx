@@ -17,6 +17,8 @@ import { trpc } from '../platform/trpc';
 import { Sidebar, type PortalPage } from '../features/shell/Sidebar';
 import { useSidebarCollapsed } from '../features/shell/useSidebarCollapsed';
 import { portalPageFor } from './routes';
+import { GlobalPalette } from '../features/shell/GlobalPalette';
+import { parsePath } from './routes';
 import { useRoute } from './use-route';
 import { handleShortcut } from '../platform/shortcuts';
 
@@ -78,6 +80,7 @@ export default function App() {
   // Navigation lives in the URL (ADR 0009): every screen is linkable and a
   // refresh keeps the learner where they were.
   const { route, navigate } = useRoute();
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [, toggleSidebar] = useSidebarCollapsed();
   const { t, i18n } = useTranslation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -109,6 +112,7 @@ export default function App() {
       handleShortcut(event, {
         openSettings: () => navigate({ name: 'settings' }),
         toggleSidebar,
+        openPalette: () => setPaletteOpen(true),
       });
     };
     window.addEventListener('keydown', onKeyDown);
@@ -270,6 +274,28 @@ export default function App() {
           </div>
         </div>
       )}
+
+      <GlobalPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        onNavigate={(path) => {
+          const next = parsePath(path);
+          if (next) navigate(next);
+        }}
+        onAction={(action) => {
+          if (action === 'connections') {
+            // Settings opens on Models & providers, where Connections lives.
+            navigate({ name: 'settings' });
+            return;
+          }
+          if (action === 'new-topic') {
+            navigate({ name: 'topics' });
+            return;
+          }
+          // The topic view owns the composer; it listens for this event.
+          window.dispatchEvent(new CustomEvent('nexus:focus-composer'));
+        }}
+      />
 
       <main className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-center gap-2 border-b border-line bg-rail px-3 py-2 md:hidden">

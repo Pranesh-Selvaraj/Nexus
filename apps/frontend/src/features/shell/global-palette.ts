@@ -1,0 +1,146 @@
+/**
+ * The global palette (⌘K / Ctrl-K): one box to go anywhere.
+ *
+ * It lists destinations, the topics this account can open and the actions that
+ * make sense from anywhere. It is a *navigation* surface - it never changes data
+ * - so it can be opened from any screen without risking work in progress.
+ */
+
+export interface PaletteTopic {
+  id: string;
+  name: string;
+}
+
+/** A conversation is a real destination: `/conversations/:id`. */
+export interface PaletteConversation {
+  id: string;
+  title: string;
+  workspaceName: string;
+}
+
+export type PaletteItemKind = 'page' | 'topic' | 'conversation' | 'action';
+
+export interface PaletteItem {
+  id: string;
+  kind: PaletteItemKind;
+  label: string;
+  /** Secondary text: route, topic count, or what the action does. */
+  hint: string;
+  /** Where selecting it goes, for page/topic items. */
+  path?: string;
+  /** Action id for items the shell resolves itself. */
+  action?: 'new-topic' | 'focus-composer' | 'connections';
+}
+
+/** Destinations always available, in the order the sidebar shows them. */
+export const PALETTE_PAGES: readonly PaletteItem[] = [
+  {
+    id: 'page-home',
+    kind: 'page',
+    label: 'Home',
+    hint: 'What to do next',
+    path: '/',
+  },
+  {
+    id: 'page-topics',
+    kind: 'page',
+    label: 'Topics',
+    hint: 'Every topic you own or joined',
+    path: '/topics',
+  },
+  {
+    id: 'page-notes',
+    kind: 'page',
+    label: 'Notes',
+    hint: 'Everything you wrote down',
+    path: '/notes',
+  },
+  {
+    id: 'page-calendar',
+    kind: 'page',
+    label: 'Calendar',
+    hint: 'What is due, and what you reviewed',
+    path: '/calendar',
+  },
+  {
+    id: 'page-settings',
+    kind: 'page',
+    label: 'Settings',
+    hint: 'Connections, retrieval, voice, appearance',
+    path: '/settings',
+  },
+  {
+    id: 'action-connections',
+    kind: 'action',
+    label: 'Connections status',
+    hint: 'Which provider answers, indexes, reads and speaks',
+    action: 'connections',
+  },
+];
+
+/**
+ * Items for a query: pages and actions first, then topics. An empty query shows
+ * the destinations and the most recent topics, so opening the palette is itself
+ * useful.
+ */
+export function paletteItems(
+  topics: readonly PaletteTopic[],
+  query: string,
+  options: {
+    recentTopics?: number;
+    conversations?: readonly PaletteConversation[];
+  } = {},
+): PaletteItem[] {
+  const needle = query.trim().toLowerCase();
+  const topicItems: PaletteItem[] = topics.map((topic) => ({
+    id: `topic-${topic.id}`,
+    kind: 'topic',
+    label: topic.name,
+    hint: 'Open topic',
+    path: `/topics/${topic.id}`,
+  }));
+  const conversationItems: PaletteItem[] = (options.conversations ?? []).map(
+    (conversation) => ({
+      id: `conversation-${conversation.id}`,
+      kind: 'conversation',
+      label: conversation.title,
+      hint: conversation.workspaceName,
+      path: `/conversations/${conversation.id}`,
+    }),
+  );
+
+  if (needle === '') {
+    const limit = options.recentTopics ?? 5;
+    return [
+      ...PALETTE_PAGES,
+      ...topicItems.slice(0, limit),
+      ...conversationItems.slice(0, limit),
+    ];
+  }
+
+  const matches = (item: { label: string; hint: string }) =>
+    `${item.label} ${item.hint}`.toLowerCase().includes(needle);
+
+  return [
+    ...PALETTE_PAGES.filter(matches),
+    ...topicItems.filter(matches),
+    ...conversationItems.filter(matches),
+  ];
+}
+
+/** Wrap-around movement for ↑/↓ in a list of `length` items. */
+export function moveIndex(
+  current: number,
+  delta: 1 | -1,
+  length: number,
+): number {
+  if (length <= 0) return 0;
+  return (current + delta + length) % length;
+}
+
+/** Strip a trailing slash so `/topics/` and `/topics` compare equal. */
+export function normalizePath(path: string): string {
+  const trimmed = path.trim();
+  if (trimmed === '') return '/';
+  return trimmed.replace(/\/+$/, '') || '/';
+}

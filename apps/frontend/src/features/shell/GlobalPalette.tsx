@@ -1,0 +1,197 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+
+import { trpc } from '../../platform/trpc';
+import {
+  moveIndex,
+  paletteItems,
+  type PaletteItem,
+  type PaletteTopic,
+} from './global-palette';
+
+interface Props {
+  open: boolean;
+  onClose: () => void;
+  /** Navigate to a real path (every surface has a URL). */
+  onNavigate: (path: string) => void;
+  onAction: (action: NonNullable<PaletteItem['action']>) => void;
+}
+
+/**
+ * ⌘K: one box for "take me there".
+ *
+ * Destinations first, then the topics this account can open, all filtered as
+ * you type. It is deliberately not an AI feature: it answers "where is it?" in
+ * one keystroke, and never performs a write.
+ */
+export function GlobalPalette({ open, onClose, onNavigate, onAction }: Props) {
+  const topics = trpc.workspace.list.useQuery(undefined, { enabled: open });
+  const recent = trpc.chat.recent.useQuery(undefined, { enabled: open });
+  const [query, setQuery] = useState('');
+  const [activeIndex, setActiveIndex] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const topicList: PaletteTopic[] = useMemo(
+    () =>
+      (topics.data ?? []).map((topic) => ({ id: topic.id, name: topic.name })),
+    [topics.data],
+  );
+  const conversationList = useMemo(
+    () =>
+      (recent.data ?? []).map((conversation) => ({
+        id: conversation.id,
+        title: conversation.title,
+        workspaceName: conversation.workspaceName,
+      })),
+    [recent.data],
+  );
+  const items = useMemo(
+    () => paletteItems(topicList, query, { conversations: conversationList }),
+    [topicList, conversationList, query],
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    // Focus after paint so the dialog is in the layout when the caret lands.
+    const frame = requestAnimationFrame(() => inputRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
+
+  // Reset per opening during render (the React-documented alternative to a
+  // setState-in-effect): a fresh palette always starts empty.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    setQuery('');
+    setActiveIndex(0);
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+      }
+    }
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  function choose(item: PaletteItem | undefined) {
+    if (!item) return;
+    onClose();
+    if (item.action) {
+      onAction(item.action);
+      return;
+    }
+    if (item.path) onNavigate(item.path);
+  }
+
+  const groups: { kind: PaletteItem['kind']; title: string }[] = [
+    { kind: 'page', title: 'Go to' },
+    { kind: 'action', title: 'Do' },
+    { kind: 'topic', title: 'Topics' },
+    { kind: 'conversation', title: 'Conversations' },
+  ];
+  let offset = 0;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[12vh]">
+      <div
+        aria-hidden="true"
+        onClick={onClose}
+        className="absolute inset-0 bg-black/60"
+      />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Search Nexus"
+        className="relative w-full max-w-lg overflow-hidden rounded-2xl border border-line bg-popover shadow-2xl"
+      >
+        <div className="border-b border-line px-3 py-2">
+          <input
+            ref={inputRef}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                setActiveIndex(moveIndex(activeIndex, 1, items.length));
+              } else if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                setActiveIndex(moveIndex(activeIndex, -1, items.length));
+              } else if (event.key === 'Enter') {
+                event.preventDefault();
+                choose(items[activeIndex]);
+              }
+            }}
+            aria-label="Search Nexus"
+            aria-controls="palette-results"
+            aria-activedescendant={items[activeIndex]?.id}
+            placeholder="Go to a topic, a page or an action…"
+            className="w-full bg-transparent px-1 py-1.5 text-sm text-zinc-100 outline-none placeholder:text-zinc-600"
+          />
+        </div>
+
+        <ul
+          id="palette-results"
+          role="listbox"
+          aria-label="Palette results"
+          className="max-h-[52vh] overflow-y-auto py-1"
+        >
+          {items.length === 0 && (
+            <li className="px-4 py-6 text-center text-xs text-zinc-500">
+              Nothing matches “{query}”.
+            </li>
+          )}
+          {groups.map((group) => {
+            const groupItems = items.filter((item) => item.kind === group.kind);
+            if (groupItems.length === 0) return null;
+            const start = offset;
+            offset += groupItems.length;
+            return (
+              <li key={group.kind}>
+                <p className="px-3 py-1 text-[10px] uppercase tracking-wider text-zinc-500">
+                  {group.title}
+                </p>
+                <ul>
+                  {groupItems.map((item, index) => {
+                    const itemIndex = start + index;
+                    return (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          id={item.id}
+                          role="option"
+                          aria-selected={itemIndex === activeIndex}
+                          onMouseEnter={() => setActiveIndex(itemIndex)}
+                          onClick={() => choose(item)}
+                          className={`flex w-full items-baseline justify-between gap-3 px-3 py-2 text-start transition-colors ${
+                            itemIndex === activeIndex ? 'bg-surface-hover' : ''
+                          }`}
+                        >
+                          <span className="min-w-0 truncate text-[13px] text-zinc-200">
+                            {item.label}
+                          </span>
+                          <span className="shrink-0 text-[11px] text-zinc-500">
+                            {item.hint}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </li>
+            );
+          })}
+        </ul>
+
+        <p className="border-t border-line px-3 py-1.5 text-[10px] text-zinc-600">
+          ↑↓ to move · Enter to open · Esc to close
+        </p>
+      </div>
+    </div>
+  );
+}

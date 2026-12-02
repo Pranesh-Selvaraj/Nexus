@@ -18,6 +18,7 @@ export interface Shortcut {
 export interface ShortcutActions {
   openSettings: () => void;
   toggleSidebar: () => void;
+  openPalette: () => void;
 }
 
 const isMod = (event: KeyboardEvent): boolean => event.ctrlKey || event.metaKey;
@@ -39,6 +40,17 @@ export const SHORTCUTS: readonly Shortcut[] = [
       if (!isMod(event) || event.key !== ',') return false;
       event.preventDefault();
       actions.openSettings();
+      return true;
+    },
+  },
+  {
+    id: 'palette',
+    keys: ['mod', 'K'],
+    labelKey: 'settings.shortcuts.openPalette',
+    run: (event, actions) => {
+      if (!isMod(event) || event.key.toLowerCase() !== 'k') return false;
+      event.preventDefault();
+      actions.openPalette();
       return true;
     },
   },

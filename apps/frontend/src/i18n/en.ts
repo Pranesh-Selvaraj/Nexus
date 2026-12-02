@@ -227,6 +227,7 @@ export const en = {
       hint: 'These work anywhere in the app; the list is generated from the same table the handlers use.',
       openSettings: 'Open settings',
       toggleSidebar: 'Collapse or expand the sidebar',
+      openPalette: 'Search topics, pages and actions',
     },
     languageCard: 'Language and direction',
     languageCardHint:
