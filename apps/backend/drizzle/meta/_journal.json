@@ -218,6 +218,13 @@
       "when": 1796210553518,
       "tag": "0030_demonic_piledriver",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796215834912,
+      "tag": "0031_tiny_star_brand",
+      "breakpoints": true
     }
   ]
 }

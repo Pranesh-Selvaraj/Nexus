@@ -2898,6 +2898,109 @@ try {
         'local@nexus.dev',
   );
 
+  // --- retrieval evaluation -------------------------------------------
+  // A golden question whose expected document is the one whose words it uses,
+  // plus one that expects the *other* document, so recall is a real signal and
+  // not the number 1 every time.
+  {
+    const evalWorkspace = await fetchJson('/trpc/workspace.create', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Evaluation Workspace' }),
+    });
+    const evalWorkspaceId = evalWorkspace.body?.result?.data?.id;
+    const uploadEvalDoc = async (name: string, body: string) => {
+      const form = new FormData();
+      form.append('workspaceId', evalWorkspaceId);
+      form.append(
+        'file',
+        new File([body.repeat(20)], name, { type: 'text/plain' }),
+      );
+      const response = await fetch(`${BASE}/api/upload`, {
+        method: 'POST',
+        body: form,
+      });
+      const json = (await response.json()) as { document?: { id: string } };
+      return json.document?.id;
+    };
+    const plantId = await uploadEvalDoc(
+      'eval-plants.txt',
+      'Chloroplasts convert light energy into chemical energy during photosynthesis. ',
+    );
+    const grammarId = await uploadEvalDoc(
+      'eval-grammar.txt',
+      'The German subjunctive II expresses hypothetical situations in reported speech. ',
+    );
+    // Wait for both to be indexed so retrieval has something to find.
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      await sleep(1500);
+      const list = await fetchJson(
+        `/trpc/document.listByWorkspace?input=${encodeURIComponent(JSON.stringify({ workspaceId: evalWorkspaceId }))}`,
+        { method: 'GET' },
+      );
+      const statuses = (list.body?.result?.data ?? []).map(
+        (d: any) => d.status,
+      );
+      if (
+        statuses.length === 2 &&
+        statuses.every((status: string) => status === 'ready')
+      )
+        break;
+    }
+
+    const plantQuestion = await fetchJson('/trpc/evaluation.create', {
+      method: 'POST',
+      body: JSON.stringify({
+        workspaceId: evalWorkspaceId,
+        question: 'How do chloroplasts convert light energy?',
+        expectedDocumentIds: [plantId],
+      }),
+    });
+    const grammarQuestion = await fetchJson('/trpc/evaluation.create', {
+      method: 'POST',
+      body: JSON.stringify({
+        workspaceId: evalWorkspaceId,
+        question: 'What does the German subjunctive express?',
+        expectedDocumentIds: [grammarId],
+      }),
+    });
+    print(
+      'evaluation.create stores golden questions',
+      !!plantQuestion.body?.result?.data?.id &&
+        !!grammarQuestion.body?.result?.data?.id,
+    );
+
+    const run = await fetchJson('/trpc/evaluation.run', {
+      method: 'POST',
+      body: JSON.stringify({ workspaceId: evalWorkspaceId }),
+    });
+    const summary = run.body?.result?.data?.summary;
+    const details = run.body?.result?.data?.details ?? [];
+    print(
+      'evaluation.run scores retrieval end to end',
+      summary?.questions === 2 &&
+        summary?.recall >= 0.5 &&
+        summary?.mrr > 0 &&
+        details.length === 2 &&
+        details.every((detail: any) => Array.isArray(detail.retrieved)),
+      { summary, hits: details.map((detail: any) => detail.hits.length) },
+    );
+
+    const runs = await fetchJson(
+      `/trpc/evaluation.runs?input=${encodeURIComponent(JSON.stringify({ workspaceId: evalWorkspaceId }))}`,
+      { method: 'GET' },
+    );
+    print(
+      'evaluation.runs keeps the regression history',
+      (runs.body?.result?.data ?? []).length === 1 &&
+        runs.body?.result?.data?.[0]?.k > 0,
+    );
+
+    await fetchJson('/trpc/workspace.delete', {
+      method: 'POST',
+      body: JSON.stringify({ workspaceId: evalWorkspaceId }),
+    });
+  }
+
   // --- sessions and accounts (owner) -----------------------------------
   // A second sign-in from a recognisable client, so the list can be checked
   // without guessing which row is which.

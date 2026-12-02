@@ -5,6 +5,7 @@ export * from './contracts/artifacts.js';
 export * from './contracts/chat.js';
 export * from './contracts/collaboration.js';
 export * from './contracts/documents.js';
+export * from './contracts/evaluation.js';
 export * from './contracts/language.js';
 export * from './contracts/dashboard.js';
 export * from './contracts/packs.js';

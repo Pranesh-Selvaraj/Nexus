@@ -5,6 +5,7 @@ import { artifactsRouter } from '../modules/study/artifacts.router.js';
 import { chatRouter } from '../modules/chat/router.js';
 import { commentsRouter } from '../modules/collaboration/comments.router.js';
 import { dashboardRouter } from '../modules/dashboard/router.js';
+import { evaluationRouter } from '../modules/evaluation/router.js';
 import { documentRouter } from '../modules/documents/router.js';
 import { languageRouter } from '../modules/language/router.js';
 import { membersRouter } from '../modules/workspaces/members.router.js';
@@ -57,6 +58,7 @@ export const appRouter = t.router({
   document: documentRouter,
   chat: chatRouter,
   study: studyRouter,
+  evaluation: evaluationRouter,
   calendar: calendarRouter,
   quiz: quizRouter,
   artifacts: artifactsRouter,
