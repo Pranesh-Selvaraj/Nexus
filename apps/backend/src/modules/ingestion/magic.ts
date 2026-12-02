@@ -404,3 +404,48 @@ export async function detectFile(
     inspectedBytes: buffer.length,
   };
 }
+
+/** Formats whose extracted text is safe and useful to show as plain text. */
+const TEXTUAL_FORMATS = new Set<FileFormat>([
+  'txt',
+  'md',
+  'csv',
+  'json',
+  'html',
+  'srt',
+  'vtt',
+  'rtf',
+]);
+
+export interface InlineDisposition {
+  /** Content type to send. */
+  contentType: string;
+  /** `inline` when the browser may render it, `attachment` otherwise. */
+  disposition: 'inline' | 'attachment';
+}
+
+/**
+ * How to serve a stored document for viewing.
+ *
+ * Only PDFs, images and textual formats are rendered inline. HTML is served as
+ * `text/plain` rather than `text/html`: a document that runs script on the app's
+ * own origin is stored XSS, and the extracted text is what a reader wants anyway.
+ * Everything else (office containers, archives, audio/video) downloads.
+ */
+export function inlineDisposition(
+  format: string | null | undefined,
+): InlineDisposition {
+  if (format === 'pdf') {
+    return { contentType: 'application/pdf', disposition: 'inline' };
+  }
+  if (isImageFormat(format)) {
+    return { contentType: mimeForFormat(format), disposition: 'inline' };
+  }
+  if (format && TEXTUAL_FORMATS.has(format as FileFormat)) {
+    return { contentType: 'text/plain; charset=utf-8', disposition: 'inline' };
+  }
+  return {
+    contentType: 'application/octet-stream',
+    disposition: 'attachment',
+  };
+}

@@ -13,6 +13,7 @@ import {
 } from './fixtures.test-utils.js';
 import {
   detectFile,
+  inlineDisposition,
   isImageFormat,
   isMediaFormat,
   looksLikeLegacyOffice,
@@ -122,5 +123,36 @@ describe('magic-byte detection', () => {
   it('rejects text files that are mostly binary', () => {
     expect(looksLikeText(Buffer.from([0x00, 0x41, 0x42]))).toBe(false);
     expect(looksLikeText(Buffer.from('café ☕'))).toBe(true);
+  });
+});
+
+describe('inlineDisposition', () => {
+  it('renders PDFs and images inline', () => {
+    expect(inlineDisposition('pdf')).toEqual({
+      contentType: 'application/pdf',
+      disposition: 'inline',
+    });
+    expect(inlineDisposition('png').disposition).toBe('inline');
+    expect(inlineDisposition('png').contentType).toContain('image/');
+  });
+
+  it('serves textual formats as plain text, never as HTML', () => {
+    // A stored page that runs script on the app origin is stored XSS.
+    expect(inlineDisposition('html')).toEqual({
+      contentType: 'text/plain; charset=utf-8',
+      disposition: 'inline',
+    });
+    expect(inlineDisposition('md').contentType).toContain('text/plain');
+    expect(inlineDisposition('csv').disposition).toBe('inline');
+  });
+
+  it('downloads everything else', () => {
+    for (const format of ['docx', 'xlsx', 'pptx', 'zip', 'epub', 'mp3']) {
+      expect(inlineDisposition(format).disposition).toBe('attachment');
+      expect(inlineDisposition(format).contentType).toBe(
+        'application/octet-stream',
+      );
+    }
+    expect(inlineDisposition(null).disposition).toBe('attachment');
   });
 });

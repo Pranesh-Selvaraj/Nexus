@@ -192,3 +192,29 @@ export type IngestUrlResult = z.infer<typeof ingestUrlResultSchema>;
 export const documentIdSchema = z.object({
   documentId: z.string().uuid(),
 });
+
+/**
+ * A document's text for the source viewer, grouped by page so a citation can be
+ * shown where it was made. Assembled from the indexed chunks, so it is exact for
+ * text-like formats and inherits any chunking loss for tables.
+ */
+export const documentPageTextSchema = z.object({
+  /** Page number, or null for formats without pages. */
+  page: z.number().nullable(),
+  text: z.string(),
+});
+export type DocumentPageText = z.infer<typeof documentPageTextSchema>;
+
+export const documentTextSchema = z.object({
+  documentId: z.string().uuid(),
+  title: z.string(),
+  fileType: z.string().nullable(),
+  pages: z.array(documentPageTextSchema),
+  chars: z.number().int().nonnegative(),
+  /** True when the document exceeded the viewer cap and only the head is sent. */
+  truncated: z.boolean(),
+  /** Page span covered, when the chunks carry pages. */
+  page: z.number().nullable(),
+  pageEnd: z.number().nullable(),
+});
+export type DocumentText = z.infer<typeof documentTextSchema>;

@@ -10,7 +10,11 @@ import { documents, workspaces } from '../../platform/db/schema/index.js';
 import { readSessionCookie, resolveUser } from '../../platform/auth/context.js';
 import { storage } from '../../platform/storage/index.js';
 import { audioUpload, sanitizeForLog } from '../../shared/multer.js';
-import { isImageFormat, mimeForFormat } from '../../modules/ingestion/magic.js';
+import {
+  inlineDisposition,
+  isImageFormat,
+  mimeForFormat,
+} from '../../modules/ingestion/magic.js';
 import { workspaceAccessPredicate } from '../../modules/workspaces/access.service.js';
 import {
   audioFilePath,
@@ -188,6 +192,69 @@ export function mediaRoutes(): Router {
   // and never includes client input. Only image formats are served, with a
   // restrictive CSP/sandbox so a crafted payload cannot execute as a document.
   const imageIdSchema = z.string().uuid();
+  /**
+   * The original file behind a citation, for the source viewer.
+   *
+   * Only PDFs, images and textual formats render inline; HTML is served as
+   * `text/plain` (a stored page that runs script on this origin would be stored
+   * XSS), and everything else downloads. Access is the same workspace predicate
+   * as every other document read.
+   */
+  router.get(
+    '/api/documents/:documentId/file',
+    mediaReadLimiter,
+    async (req, res) => {
+      try {
+        const currentUser = await resolveUser(readSessionCookie(req.headers));
+        if (!currentUser) {
+          res.status(401).json({ error: 'Not authenticated' });
+          return;
+        }
+        const parsedId = imageIdSchema.safeParse(req.params.documentId);
+        if (!parsedId.success) {
+          res.status(400).json({ error: 'Invalid document id' });
+          return;
+        }
+        const [doc] = await db
+          .select({
+            filePath: documents.filePath,
+            fileType: documents.fileType,
+            title: documents.title,
+            sizeBytes: documents.sizeBytes,
+          })
+          .from(documents)
+          .innerJoin(workspaces, eq(workspaces.id, documents.workspaceId))
+          .where(
+            and(
+              eq(documents.id, parsedId.data),
+              workspaceAccessPredicate(currentUser.id),
+            ),
+          )
+          .limit(1);
+        if (!doc) {
+          res.status(404).json({ error: 'Document not found' });
+          return;
+        }
+        const { contentType, disposition } = inlineDisposition(doc.fileType);
+        const buffer = await storage.get(doc.filePath);
+        const filename = (doc.title || 'document').replace(/[^\w. -]+/g, '_');
+        res.setHeader('Content-Type', contentType);
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+        res.setHeader(
+          'Content-Disposition',
+          `${disposition}; filename="${filename.slice(0, 120)}"`,
+        );
+        res.setHeader('Cache-Control', 'private, max-age=300');
+        res.setHeader('Content-Length', String(buffer.length));
+        res.send(buffer);
+      } catch (err) {
+        console.error('[media] document file failed:', sanitizeForLog(err));
+        res.status(500).json({ error: 'Could not read the document' });
+      }
+    },
+  );
+
   router.get('/api/images/:documentId', mediaReadLimiter, async (req, res) => {
     try {
       const currentUser = await resolveUser(readSessionCookie(req.headers));

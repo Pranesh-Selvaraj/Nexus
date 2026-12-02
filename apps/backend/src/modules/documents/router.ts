@@ -9,6 +9,7 @@ import {
 import type {
   DocumentDTO,
   DocumentStructure,
+  DocumentText,
   RetrievalStatus,
 } from '@nexus/contracts';
 
@@ -32,6 +33,12 @@ import {
 } from '../ingestion/embedding.service.js';
 import { toDocumentDTO } from '../../shared/dto.js';
 import { purgeDocument, purgeExpiredTrash } from './storage.service.js';
+
+/**
+ * Cap for the source viewer: enough for a long paper, small enough that the
+ * response cannot stall a phone. The viewer says when it is truncated.
+ */
+const VIEWER_MAX_CHARS = 400_000;
 
 /**
  * SQL predicate: the document has at least one chunk embedded with a
@@ -260,6 +267,79 @@ export const documentRouter = t.router({
         )
         .orderBy(desc(documents.createdAt));
       return rows.map((row) => toDocumentDTO(row));
+    }),
+
+  /**
+   * The document's text for the source viewer, grouped by page so a citation can
+   * be shown where it was made. Assembled from the indexed chunks — exact for
+   * text-like formats, and the same text the answer was given.
+   */
+  text: protectedProcedure
+    .input(documentIdSchema)
+    .query(async ({ ctx, input }): Promise<DocumentText> => {
+      const [doc] = await db
+        .select({
+          id: documents.id,
+          title: documents.title,
+          fileType: documents.fileType,
+        })
+        .from(documents)
+        .innerJoin(workspaces, eq(workspaces.id, documents.workspaceId))
+        .where(
+          and(
+            eq(documents.id, input.documentId),
+            workspaceAccessPredicate(ctx.user.id),
+          ),
+        )
+        .limit(1);
+      if (!doc) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'Document not found',
+        });
+      }
+
+      const rows = await db
+        .select({
+          content: chunks.content,
+          metadata: chunks.metadata,
+        })
+        .from(chunks)
+        .where(eq(chunks.documentId, doc.id))
+        .orderBy(sql`(${chunks.metadata}->>'chunkIndex')::int`);
+
+      const pages = new Map<number | null, string[]>();
+      let chars = 0;
+      let truncated = false;
+      for (const row of rows) {
+        if (chars >= VIEWER_MAX_CHARS) {
+          truncated = true;
+          break;
+        }
+        const page = row.metadata?.page ?? null;
+        const text = row.content.trim();
+        if (text === '') continue;
+        const list = pages.get(page) ?? [];
+        list.push(text);
+        pages.set(page, list);
+        chars += text.length;
+      }
+
+      const pageNumbers = [...pages.keys()].filter(
+        (page): page is number => page != null,
+      );
+      return {
+        documentId: doc.id,
+        title: doc.title,
+        fileType: doc.fileType,
+        pages: [...pages.entries()]
+          .sort(([a], [b]) => (a ?? 0) - (b ?? 0))
+          .map(([page, texts]) => ({ page, text: texts.join('\n\n') })),
+        chars,
+        truncated,
+        page: pageNumbers.length > 0 ? Math.min(...pageNumbers) : null,
+        pageEnd: pageNumbers.length > 0 ? Math.max(...pageNumbers) : null,
+      };
     }),
 
   remove: protectedProcedure
