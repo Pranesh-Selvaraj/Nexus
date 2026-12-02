@@ -15,7 +15,18 @@ const BASE = `http://localhost:${API_PORT}`;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function fetchJson(path: string, init?: RequestInit): Promise<any> {
+interface SmokeResponse {
+  status: number;
+  // Decoded JSON of an arbitrary tRPC/REST response; the assertions below read
+  // whichever fields they need.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  body: any;
+}
+
+async function fetchJson(
+  path: string,
+  init?: RequestInit,
+): Promise<SmokeResponse> {
   const res = await fetch(`${BASE}${path}`, {
     ...init,
     headers: { 'content-type': 'application/json', ...(init?.headers ?? {}) },
@@ -25,7 +36,11 @@ async function fetchJson(path: string, init?: RequestInit): Promise<any> {
 }
 
 /** Like fetchJson but against an arbitrary base URL (auth-mode instance). */
-async function fetchJsonAuth(base: string, path: string, init?: RequestInit) {
+async function fetchJsonAuth(
+  base: string,
+  path: string,
+  init?: RequestInit,
+): Promise<SmokeResponse> {
   // FormData must keep the runtime-generated multipart boundary; only JSON
   // bodies get the JSON content type.
   const isForm = init?.body instanceof FormData;
@@ -751,7 +766,8 @@ try {
   });
   print(
     'settings.update empty resets to default',
-    resetModel.body?.result?.data?.value === 'gpt-4o-mini' &&
+    resetModel.body?.result?.data?.value ===
+      (process.env.OPENAI_MODEL ?? 'gpt-4o-mini') &&
       resetModel.body?.result?.data?.source === 'env',
   );
 
@@ -2798,6 +2814,9 @@ try {
       ...process.env,
       PORT: String(AUTH_PORT),
       AUTH_PASSWORD: 'smoke-secret',
+      // Four sign-ins per run; the default limiter (10 per 15 minutes) would
+      // trip when the suite is run repeatedly while developing it.
+      AUTH_LOGIN_RATE_LIMIT: '100',
       LOCAL_USER_EMAIL: 'local@nexus.dev',
       METRICS_TOKEN: 'smoke-metrics-token',
     },
@@ -2880,12 +2899,13 @@ try {
   const setCookie = loginRes.headers.get('set-cookie') ?? '';
   // Reassigned below: revoking every session (tested further down) invalidates
   // this cookie, and the auth-mode checks after that point need a live one.
-  let cookie = setCookie.split(';')[0];
+  let cookie = setCookie.split(';')[0] ?? '';
   print(
     'auth login success + httpOnly cookie',
     loginRes.status === 200 &&
       cookie.startsWith('nexus_session=') &&
       setCookie.toLowerCase().includes('httponly'),
+    { status: loginRes.status, cookie: cookie.slice(0, 24) },
   );
 
   const meAuthed = await fetch(`${AUTH_BASE}/api/auth/me`, {
@@ -2897,6 +2917,53 @@ try {
       ((await meAuthed.json()) as { user?: { email?: string } }).user?.email ===
         'local@nexus.dev',
   );
+
+  // --- per-account usage ----------------------------------------------
+  {
+    // Real streaming persists over WebSocket, which this HTTP suite does not
+    // drive; seed one attributed turn and one unattributed legacy turn so both
+    // branches of the grouping are exercised.
+    const usageWorkspace = await fetchJson('/trpc/workspace.create', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Usage Workspace' }),
+    });
+    const usageWorkspaceId = usageWorkspace.body?.result?.data?.id;
+    const seededUsageConversation = await seedConversation(usageWorkspaceId);
+    print(
+      'usage seed wrote attributed turns',
+      (await countConversationMessages(seededUsageConversation)) === 2,
+      { conversationId: seededUsageConversation },
+    );
+
+    const byUser = await fetchJson(
+      `/trpc/usage.byUser?input=${encodeURIComponent(
+        JSON.stringify({
+          from: '1970-01-01',
+          to: '2100-01-01',
+          timeZone: 'UTC',
+        }),
+      )}`,
+      { method: 'GET' },
+    );
+    const rows = (byUser.body?.result?.data ?? []) as Array<{
+      userId: string | null;
+      answers: number;
+      totalTokens: number;
+      topics: number;
+    }>;
+    const localUser = rows.find(
+      (row) => row.userId !== null && row.answers > 0,
+    );
+    print(
+      'usage.byUser attributes answers to the account that asked',
+      !!localUser && localUser.totalTokens === 15 && localUser.topics === 1,
+      rows,
+    );
+    await fetchJson('/trpc/workspace.delete', {
+      method: 'POST',
+      body: JSON.stringify({ workspaceId: usageWorkspaceId }),
+    });
+  }
 
   // --- retrieval evaluation -------------------------------------------
   // A golden question whose expected document is the one whose words it uses,
@@ -3015,9 +3082,8 @@ try {
       password: 'smoke-secret',
     }),
   });
-  const secondCookie = (secondLogin.headers.get('set-cookie') ?? '').split(
-    ';',
-  )[0];
+  const secondCookie =
+    (secondLogin.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
   print(
     'auth second login returns its own cookie',
     secondLogin.status === 200 &&
@@ -3106,7 +3172,8 @@ try {
       password: 'smoke-secret',
     }),
   });
-  const freshCookie = (relogin.headers.get('set-cookie') ?? '').split(';')[0];
+  const freshCookie =
+    (relogin.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
   cookie = freshCookie;
   print('auth re-login after revoking all sessions', relogin.status === 200);
 
@@ -3201,9 +3268,8 @@ try {
         password: 'member-secret',
       }),
     });
-    const memberCookie = (memberLogin.headers.get('set-cookie') ?? '').split(
-      ';',
-    )[0];
+    const memberCookie =
+      (memberLogin.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
     print(
       'member account can sign in',
       memberLogin.status === 200 && memberCookie.startsWith('nexus_session='),
@@ -3709,9 +3775,8 @@ try {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ token: inviteToken, password: 'invitee-secret' }),
     });
-    const inviteeCookie = (acceptRes.headers.get('set-cookie') ?? '').split(
-      ';',
-    )[0];
+    const inviteeCookie =
+      (acceptRes.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
     print(
       'accepting an invite creates the account, the membership and a session',
       acceptRes.status === 201 && inviteeCookie.startsWith('nexus_session='),
@@ -3858,6 +3923,24 @@ if (stdout)
   );
 process.exit(ok ? 0 : 1);
 
+/** Message count for a seeded conversation (smoke diagnostics). */
+async function countConversationMessages(
+  conversationId: string,
+): Promise<number> {
+  const pg = await import('pg');
+  const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await client.connect();
+  try {
+    const result = await client.query(
+      `SELECT count(*)::int AS total FROM messages WHERE conversation_id = $1`,
+      [conversationId],
+    );
+    return result.rows[0]?.total ?? 0;
+  } finally {
+    await client.end();
+  }
+}
+
 async function seedConversation(workspaceId: string): Promise<string> {
   const pg = await import('pg');
   const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
@@ -3868,10 +3951,16 @@ async function seedConversation(workspaceId: string): Promise<string> {
       [workspaceId],
     );
     const conversationId = result.rows[0].id;
+    const owner = await client.query(
+      `SELECT id FROM users WHERE email = $1 LIMIT 1`,
+      [process.env.LOCAL_USER_EMAIL ?? 'local@nexus.dev'],
+    );
+    const ownerId = owner.rows[0]?.id ?? null;
     await client.query(
-      `INSERT INTO messages (conversation_id, role, content, sources, created_at) VALUES
-       ($1, 'user', 'hello nexus', NULL::jsonb, now() - interval '1 second'),
-       ($1, 'assistant', 'hi there', $2::jsonb, now())`,
+      `INSERT INTO messages (conversation_id, role, user_id, content, sources, usage, created_at) VALUES
+       ($1, 'user', $3, 'hello nexus', NULL::jsonb, NULL::jsonb, now() - interval '1 second'),
+       ($1, 'assistant', $3, 'hi there', $2::jsonb,
+        '{"promptTokens": 10, "completionTokens": 5, "totalTokens": 15}'::jsonb, now())`,
       [
         conversationId,
         JSON.stringify([
@@ -3884,6 +3973,7 @@ async function seedConversation(workspaceId: string): Promise<string> {
             similarity: 0.87,
           },
         ]),
+        ownerId,
       ],
     );
     return conversationId;

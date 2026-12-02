@@ -33,9 +33,16 @@ export function authRoutes(): Router {
   // invitation redemption sets an identical cookie.
   const sessionCookie = sessionCookieHeader;
 
+  // Configurable because the default assumes one person at a keyboard: a suite
+  // that signs in several times, or an office behind one NAT address, would
+  // otherwise lock itself out. The default stays conservative.
+  const loginLimit = Math.max(
+    1,
+    Number(process.env.AUTH_LOGIN_RATE_LIMIT ?? 10) || 10,
+  );
   const loginLimiter = rateLimit({
     windowMs: 15 * 60_000,
-    limit: 10,
+    limit: loginLimit,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     message: { error: 'Too many login attempts, please retry later' },
