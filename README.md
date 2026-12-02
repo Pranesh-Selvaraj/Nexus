@@ -103,6 +103,14 @@ Everything is ordinary user data afterwards: rename, edit, delete or add sources
 - **Every screen has a URL.** Topics, each mode, a Practice sub-view, conversations and settings are real addresses (`/topics/:id/practice/review`, `/conversations/:id`, `/settings`), so a refresh, a bookmark or a pasted link lands where it should and Back/Forward work. Conversation links carry only the conversation id; the topic and the access check are resolved server-side.
 - **A topic** has up to four modes, shown as one lens bar with `1`–`4` shortcuts and only the modes its kind supports: **Learn** (chat with your sources, with a Sources rail for uploads, URLs and the library), **Practice** (study dashboard, flashcards, quizzes, studio artifacts and notes), **Voice** (push-to-talk tutor), and **Language** (vocabulary, dictation, pronunciation, CEFR progress). The topic header keeps Share, Export, re-index and Delete in one place.
 - **Chatting does not have to use your documents.** `Sources on` grounds every answer in the topic's material and cites it; switch to **Plain chat** for an ordinary assistant conversation — no retrieval, no citations, no source list — and the choice is stored with the conversation, so reopening it stays plain.
+- **An answer is checkable, not just readable.** Every `[n]` marker is a button: click it (or "Read the passages" under the answer) and the evidence opens beside the transcript — one card per document carrying the number the answer used, the relevance band, whether it was actually cited, and each passage with its page and heading. "Ask about this passage" turns a passage into the next question.
+- **Citations keep their meaning for the whole conversation.** Numbers are assigned per document and never renumbered, so "source 3" three answers later is still the same document; several passages from one document share its number.
+- **One keystroke to anywhere.** `⌘K` / `Ctrl-K` opens a palette that finds pages, the topics you can open, recent conversations and a few global actions, filtered as you type. It only navigates — it can never change data — so it is safe to open from the middle of a draft.
+- **A question can be scoped to the sources you name.** Type `@` in the composer to pick one or more of the topic's ready sources; the answer is then retrieved only from those documents, with a chip above the composer stating the scope. Remove a chip (or "All sources") to search the whole topic again. Scoping is enforced in retrieval, not in the prompt: an unscoped or unrelated document cannot appear as a citation.
+- **A question can be edited without losing the answer it got.** Every question you sent has an **Edit** action: saving asks the edited question in a **forked conversation** that keeps every earlier turn, leaves the original untouched (its title gains "(edited)"), and sends the new question through the normal streaming path. Comparing "what I asked" with "what I meant to ask" is part of studying.
+- **A question typed mid-answer is kept, not dropped.** While an answer streams the send button becomes **Queue message**: up to three questions wait in a chip row above the composer (removable) and the first one sends as soon as the current answer finishes. A failed answer drains the queue too, so nothing is stranded.
+- **The composer is a command surface.** Typing `/` opens six learning moves — `/explain`, `/quiz`, `/cards`, `/summarise`, `/socratic`, `/check` — filtered as you type, chosen with the arrow keys and inserted as an **editable** prompt. Nothing is sent until you send it.
+- **A draft survives switching topics.** The unsent question and your reading position are kept per conversation for the lifetime of the tab (session storage only, never sent to the server).
 - The shell keeps the sidebar for Home, Topics, a quick topic list, Settings and the signed-in user; mobile gets an off-canvas drawer and a compact header.
 
 ### Ingestion formats
@@ -402,37 +410,41 @@ Nexus speaks the OpenAI API protocol, so any OpenAI-compatible endpoint works �
 
 > ℹ️ The base URL is the **root** of the API (e.g. `https://opencode.ai/zen/go/v1`) — **not** the full `/chat/completions` endpoint. Nexus appends `/chat/completions`, `/models` and `/embeddings` itself; URLs ending in an endpoint path are rejected with the corrected URL to paste.
 
-| Provider                                                        | Base URL                         |
-| --------------------------------------------------------------- | -------------------------------- |
-| OpenAI (default)                                                | _(empty)_                        |
-| [OpenCode Zen](https://opencode.ai/zen) (chat only)             | `https://opencode.ai/zen/v1`     |
-| [OpenCode Zen Go](https://opencode.ai/zen) (Go plan, chat only) | `https://opencode.ai/zen/go/v1`  |
-| [Ollama](https://ollama.com) (local, free)                      | `http://localhost:11434/v1`      |
-| [LM Studio](https://lmstudio.ai) (local)                        | `http://localhost:1234/v1`       |
-| [OpenRouter](https://openrouter.ai)                             | `https://openrouter.ai/api/v1`   |
-| [Groq](https://groq.com)                                        | `https://api.groq.com/openai/v1` |
-| Any other OpenAI-compatible endpoint                            | type it into **API base URL**    |
+| Provider                                             | Chat base URL                    | Embeddings base URL                          |
+| ---------------------------------------------------- | -------------------------------- | -------------------------------------------- |
+| OpenAI (default)                                     | _(empty)_                        | _(same)_                                     |
+| [OpenCode Zen](https://opencode.ai/zen)              | `https://opencode.ai/zen/v1`     | `https://opencode.ai/inference/openai/v1`    |
+| [OpenCode Zen Go](https://opencode.ai/zen) (Go plan) | `https://opencode.ai/zen/go/v1`  | `https://opencode.ai/inference/go/openai/v1` |
+| [Ollama](https://ollama.com) (local, free)           | `http://localhost:11434/v1`      | _(same)_                                     |
+| [LM Studio](https://lmstudio.ai) (local)             | `http://localhost:1234/v1`       | _(same)_                                     |
+| [OpenRouter](https://openrouter.ai)                  | `https://openrouter.ai/api/v1`   | _(use another provider)_                     |
+| [Groq](https://groq.com)                             | `https://api.groq.com/openai/v1` | _(use another provider)_                     |
+| Any other OpenAI-compatible endpoint                 | type it into **API base URL**    | type it into **Embeddings**                  |
 
 With a local provider, use a compatible model name (e.g. `llama3.1`) for chat and an embedding model served by the same endpoint. Set the embedding model's **dimensions** in Settings (the `chunks.embedding` column is dimension-flexible). Use the **Test connection** button and each card's **Fetch models from this endpoint** picker to verify.
 
-### Chat-only providers (separate embedding provider)
+### Providers with a separate embedding endpoint
 
-Some providers — notably **OpenCode Zen** — serve chat models but have **no embeddings endpoint**. Since Nexus embeds both indexed documents and chat queries, point the **Embeddings** card at a provider that does serve embeddings (OpenAI, Ollama, Jina, Mistral, ...):
+Some providers serve chat and embeddings from **different base URLs**. OpenCode Zen and Zen Go answer chat on `/zen/...`, while every embedding model in their `/models` catalogue declares its own base on `/inference/...`. Nexus embeds both indexed documents and chat queries, so both URLs must be set; the preset buttons fill in both for you.
 
-| Setting (or env var)                             | OpenCode Zen example                            |
+| Setting (or env var)                             | OpenCode Zen Go example                         |
 | ------------------------------------------------ | ----------------------------------------------- |
-| API base URL (`OPENAI_BASE_URL`)                 | `https://opencode.ai/zen/v1`                    |
-| API key (`OPENAI_API_KEY`)                       | OpenCode Zen key                                |
-| Chat model (`OPENAI_MODEL`)                      | `kimi-k3`, `deepseek-v4-pro`, ...               |
-| Embedding base URL (`OPENAI_EMBEDDING_BASE_URL`) | `https://api.openai.com/v1` (or a local server) |
-| Embedding API key (`OPENAI_EMBEDDING_API_KEY`)   | OpenAI key (not needed for local)               |
-| Embedding model (`OPENAI_EMBEDDING_MODEL`)       | `text-embedding-3-small`                        |
+| API base URL (`OPENAI_BASE_URL`)                 | `https://opencode.ai/zen/go/v1`                 |
+| API key (`OPENAI_API_KEY`)                       | Zen Go key — the same key serves both endpoints |
+| Chat model (`OPENAI_MODEL`)                      | `gpt-6-luna`, `kimi-k3`, `minimax-m3`, ...      |
+| Embedding base URL (`OPENAI_EMBEDDING_BASE_URL`) | `https://opencode.ai/inference/go/openai/v1`    |
+| Embedding API key (`OPENAI_EMBEDDING_API_KEY`)   | _(empty — falls back to the main key)_          |
+| Embedding model (`OPENAI_EMBEDDING_MODEL`)       | `text-embedding-3-small` (1536 dims)            |
+
+For a **Zen** key (pay-as-you-go) the embeddings base is `https://opencode.ai/inference/openai/v1`; a Go key used there is refused with "OpenCode Go covers only requests to the OpenCode Go provider", which **Test connection** now reports as a plan mismatch rather than an invalid key.
+
+If you would rather not route embeddings through the same provider, point the **Embeddings** card at any embeddings endpoint (OpenAI, Ollama, Jina, Mistral, ...); chat and embeddings are independent.
 
 Notes for OpenCode Zen:
 
 - Only models served over `/chat/completions` work (e.g. `kimi-k3`, `deepseek-v4-pro`, `glm-5`, `minimax-m3`); Anthropic/OpenAI-protocol-only models (Claude, GPT, Grok on Zen) are routed through other endpoints and will fail — the **Test connection** button reports this clearly.
 - Zen's `/models` endpoint is public, so the connection test also sends a tiny chat completion to validate the key and model.
-- **Go plan**: use the **OpenCode Zen Go** preset in the **Text model** card (base URL `https://opencode.ai/zen/go/v1`). The Go endpoint serves its own model list (`kimi-k3`, `kimi-k2.7-code`, `glm-5.*`, `minimax-m3`, `longcat-2.0`, `mimo-v2*`, `qwen3.x`, ...) — use **Fetch models from this endpoint** to see it and **Test connection** to verify a model is actually served over `/chat/completions`.
+- **Go plan**: use the **OpenCode Zen Go** preset in the **Text model** card. It sets the chat base URL (`https://opencode.ai/zen/go/v1`) **and** the embeddings base URL (`https://opencode.ai/inference/go/openai/v1`), because Go serves the two from different origins. The Go endpoint has its own model list (`kimi-k3`, `glm-5.*`, `minimax-m3`, `longcat-2.5`, `qwen3.8-max`, `gpt-6-luna`, ...) — use **Fetch models from this endpoint** to see it and **Test connection** to verify a model is actually served over `/chat/completions`.
 - **Go client requirements**: Nexus sends `User-Agent: nexus/1.0` and a stable `x-opencode-session` header with every request (the conversation id for chats, the document id for indexing), as the [Go docs](https://opencode.ai/docs/go) require. Note that Go is designed for coding agents and traffic is monitored for abuse — using it from a RAG workspace is at your discretion.
 
 ## Local LLMs (no API key needed)
@@ -455,25 +467,31 @@ Notes:
 - Embeddings are requested as `encoding_format: float` so plain-float local servers (Ollama/LM Studio) work with the OpenAI SDK's base64 default.
 - Changing the embedding model/dimensions re-indexes: delete the document and re-upload (or use the retry button after changing settings).
 - Retrieval uses exact vector scans (the fixed-dimension HNSW index was removed) — fine at personal-corpus scale.
-- **LM Studio**: base URL `http://localhost:1234/v1` (no key needed). **OpenRouter/Groq/OpenCode Zen**: preset buttons in the **Text model** card; OpenCode Zen additionally needs an embedding provider (see above).
+- **LM Studio**: base URL `http://localhost:1234/v1` (no key needed). **OpenRouter/Groq/OpenCode Zen**: preset buttons in the **Text model** card. The Zen presets also set the separate embeddings origin (see above); OpenRouter and Groq need an embedding provider of your choice.
 
 ## Settings panel
 
 Most configuration can be managed from the **Settings** page in the UI (sidebar → Settings) — no `.env` edits or restarts needed. The page is split into two independent provider cards plus one-time groups:
 
-| Card / group   | What it configures                                                                                                                                                                                                                     |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Text model** | the provider that **answers questions**: endpoint presets (OpenAI, OpenCode Zen/Go, OpenRouter, Groq) or any custom OpenAI-compatible endpoint, API key, chat model (fetch the list from the endpoint), temperature                    |
-| **Embeddings** | the provider that **indexes documents and encodes questions**: endpoint presets (OpenAI, Ollama, Jina, Mistral) or a custom endpoint, API key, embedding model, **embedding dimensions** (any value, e.g. 2560 for qwen3-embedding:4b) |
-| Retrieval      | chunk size, chunk overlap, sources retrieved (top-K), vector/keyword weights, **search language** (28 PostgreSQL FTS configs)                                                                                                          |
-| Vision         | enable vision, vision model / base URL / API key, max image size, OCR on/off and OCR languages                                                                                                                                         |
-| Voice          | speech-to-text engine (browser/server) and language, dedicated transcription/speech endpoints and keys, default read-aloud voice and speed, send-after-dictation, correction policy, audio retention days and storage cap              |
-| Language       | target language, native language, starting CEFR level (the per-skill estimate is computed from practice)                                                                                                                               |
-| Server         | max upload size                                                                                                                                                                                                                        |
-| Auth           | session lifetime (days)                                                                                                                                                                                                                |
-| Appearance     | app name (sidebar + browser title), **system prompt**                                                                                                                                                                                  |
+| Card / group   | What it configures                                                                                                                                                                                                                                      |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Text model** | the provider that **answers questions**: endpoint presets (OpenAI, OpenCode Zen/Go, OpenRouter, Groq) or any custom OpenAI-compatible endpoint, API key, chat model (fetch the list from the endpoint), temperature                                     |
+| **Embeddings** | the provider that **indexes documents and encodes questions**: endpoint presets (OpenAI, OpenCode Zen/Go, Ollama, Jina, Mistral) or a custom endpoint, API key, embedding model, **embedding dimensions** (any value, e.g. 2560 for qwen3-embedding:4b) |
+| Retrieval      | chunk size, chunk overlap, sources retrieved (top-K), vector/keyword weights, **search language** (28 PostgreSQL FTS configs)                                                                                                                           |
+| Vision         | enable vision, vision model / base URL / API key, max image size, OCR on/off and OCR languages                                                                                                                                                          |
+| Voice          | speech-to-text engine (browser/server) and language, dedicated transcription/speech endpoints and keys, default read-aloud voice and speed, send-after-dictation, correction policy, audio retention days and storage cap                               |
+| Language       | target language, native language, starting CEFR level (the per-skill estimate is computed from practice)                                                                                                                                                |
+| Server         | max upload size                                                                                                                                                                                                                                         |
+| Auth           | session lifetime (days)                                                                                                                                                                                                                                 |
+| Appearance     | theme (dark/light/system), **reading comfort** (text size, reading width, message spacing — per device), keyboard shortcuts, interface language, app name (sidebar + browser title), **system prompt**                                                  |
 
-Precedence: **UI value → environment variable → default**. Emptying a field resets it to the env/default. The **Test connection** button verifies both providers end to end (a tiny completion, a real embedding, and the returned vector dimensions); each card's **Fetch models from this endpoint** button lists the models that endpoint serves — click one to select it.
+Precedence: **UI value → environment variable → default**. Emptying a field resets it to the env/default. Each card's **Fetch models from this endpoint** button lists the models that endpoint serves — click one to select it.
+
+### Connections
+
+The **Models & providers** section opens with a **Connections** panel: the five jobs Nexus does — chat, embeddings, vision, dictation, read-aloud — with the endpoint and model each one actually resolved, whether the key is its own or inherited from the chat connection, and a status line. **Test** probes one role and reports ordered steps (_endpoint reachable → credential accepted → model served_), so a failure names the part to fix instead of collapsing into one provider error. **Manage** jumps to the fields for that role; **Test chat + embeddings** keeps the combined check for scripts and the smoke suite.
+
+Inheritance is resolved on the server: a role with an empty base URL, key or model reuses the chat connection. A remote endpoint with no usable key fails before any request is sent — Nexus never sends the `.env.example` placeholder as a credential — and a provider that serves embeddings from another origin (see above) is called out with the exact URL to paste.
 
 ### Secrets & credentials
 

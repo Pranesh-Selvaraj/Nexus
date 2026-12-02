@@ -8,9 +8,38 @@ Releases are listed newest first. Every release uses the same layout: a `## [X.Y
 
 The image scan is now about the release it is named after. `security-scan.yml` resolved its target as `:latest` while triggering on tag pushes, in parallel with the `Release` job that is still building that image — so the scan for `v0.4.21` reported the development dependencies `v0.4.21` had just removed, failed the language-layer gate, and named a release whose image it never looked at. The reference now derives from the tag (`:<version>`), and the job waits, bounded at twenty minutes, for that tag to exist in the registry before scanning, which removes the race without coupling the two workflows. The release step is also idempotent: publishing a release by hand before the workflow reached that step failed the run with `already_exists`, which is what turned the `v0.4.20` release run red; it now rewrites the notes from `CHANGELOG.md` when the release already exists, so the page and the file cannot disagree.
 
+The interface now treats a provider as a set of capabilities instead of one form. Nexus talks to OpenAI-compatible endpoints for five different jobs — answering, indexing, reading images, dictation and read-aloud — and each can point somewhere else. That was previously re-derived in the browser, checked by a single "Test connection" that reported one sentence, and a missing key came back as the provider's own `401 invalid credential`, which cost a user an afternoon: the key was valid, the embedding origin was wrong. The server now resolves each role (including inheritance from the chat connection) and a probe returns ordered steps — endpoint reachable, credential accepted, model served — with a machine-readable failure, so the panel names the part to fix. No request leaves the process for a remote endpoint without a usable key, and the `.env.example` placeholder is never treated as one. OpenCode Zen and Zen Go publish embeddings from a different origin than chat; the presets now write both base URLs, and a 404 names the exact URL to paste.
+
+Answers became checkable rather than merely readable. Citation numbers are assigned per document and stay stable for the whole conversation, so "source 3" three answers later is the same document; `[n]` is a button that opens the evidence beside the transcript — one card per document with its number, a relevance band instead of a percentage, whether the answer actually cited it, and every passage with page and heading. "Ask about this passage" turns evidence into the next question. A question can also be scoped: typing `@` in the composer picks sources, and the scope is enforced in retrieval (both the vector and keyword arms) rather than requested in the prompt, so an unnamed document can never become a citation.
+
+The chat surface was finished where it leaked: `/` opens six learning moves as editable prompts, `⌘K` finds pages, topics, recent conversations and actions, an unsent draft and reading position survive switching conversations, a question typed mid-answer is queued instead of dropped, and editing a question forks the conversation so the answer you were comparing against is kept. Reading comfort — text size, reading width, message spacing — became a per-device setting.
+
+### ✨ Added
+
+- 🧩 **Provider connections are roles, resolved on the server.** Chat, embeddings, vision, dictation and read-aloud each report the endpoint and model they actually resolved, whether the key is their own or inherited from the chat connection, and can be probed on their own; `settings.connections` returns no key material and `settings.testRole` is owner-gated because it spends the instance's credentials (#175).
+- 🎯 **Evidence beside the answer.** Clicking a citation opens a drawer with one card per document — stable number, relevance band, cited marker, and every passage with page and heading — plus "Ask about this passage", which turns a passage into the next question (#173).
+- 🔢 **Citation numbers belong to the conversation.** A document keeps the number it first received, so later answers do not renumber it; passages from one document share its number. Stored in the existing JSONB column, so no migration (#173).
+- 📌 **A question can be scoped with `@`.** Picking sources in the composer sends their ids with the turn; the server intersects them with the topic and scopes both retrieval arms, so the answer cannot be drawn from a document the learner did not name (#178).
+- ⌨️ **`/` learning moves and a `⌘K` palette.** Six moves insert editable prompts (never send them), and one keystroke finds pages, topics, recent conversations and two actions; both are keyboard-first and leave focus in the composer (#173).
+- ✏️ **Editing a question forks the conversation.** Saving copies every earlier turn into a new conversation titled `… (edited)` and asks the edited question there, so the original answer is preserved for comparison; no schema change (#178).
+- 🗂️ **Questions typed while an answer streams are queued.** Up to three wait in a removable chip row and the first sends when the stream ends — including after a failure — through the same path a typed message uses (#178).
+- 📖 **Reading comfort is per device.** Text size, reading width and message spacing are separate settings applied before first paint, so a phone and a wide monitor can each be comfortable (#178).
+
 ### 🔧 Changed
 
 - 🔍 **The security scan inspects the tag it runs for** (`:<version>`, not `:latest`) and waits for the image to reach the registry, so a release can no longer be judged by its predecessor's findings; the release publish step updates an existing release instead of failing (#170).
+- 🎛️ **The settings page answers "is this connected?" first.** Models & providers opens with the five roles, their resolved endpoints and models, and a per-role probe whose steps say which part failed; the combined chat + embeddings check stays for scripts and the smoke suite (#175).
+- 🧭 **The transcript is width-constrained and centred,** with density controlled by the reading-comfort setting instead of a fixed column width (#178).
+
+### 🐛 Fixed
+
+- 🔑 **A missing key is no longer reported as the provider's error.** The `.env.example` placeholder was resolved as the effective key and sent, so a remote endpoint answered `401 invalid credential` and the panel blamed the configured key; the placeholder is now ignored, a remote endpoint without a usable key fails before any request, and 401/402/403 are reported as key or plan refusals (#175).
+- 🔗 **A provider that serves embeddings from another origin names it.** OpenCode Zen and Zen Go answer chat on `/zen/...` and embeddings on `/inference/...`; routing embeddings to the chat base URL returned 404 and read like a rejected key. The presets write both bases and the failure message gives the URL to paste (#175).
+- 🧵 **Stream completion uses the stream's own conversation.** A fork or a switch could leave the render-time conversation behind the stream's, so invalidation targeted the wrong conversation; terminal events now prefer the id the stream reported (#178).
+
+### 🔒 Security
+
+- 🛡️ **`ws` is patched against GHSA-37g9-w4hg-h9qr.** The advisory covers `ws < 8.23.0`: unbounded automatic pong responses let a peer exhaust memory. The backend's direct dependency moves to `^8.23.0` and the override is recorded in `pnpm-workspace.yaml` (where pnpm v11 reads overrides), which also covers the copy `openai` ships; `pnpm audit --prod` is clean again and the dependency policy still records every direct dependency.
 
 ## [0.4.21] - 2026-12-01
 

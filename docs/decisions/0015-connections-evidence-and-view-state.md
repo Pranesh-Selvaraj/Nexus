@@ -1,0 +1,230 @@
+# 0015 — Connections as roles, evidence beside answers, and state that survives a switch
+
+- **Status:** Accepted
+- **Date:** 2026-12-02
+- **Phase:** post-`v0.4.21`
+- **Issues:** #175, #173
+
+## Context
+
+Three problems kept showing up in the same place: the seam between what Nexus
+claims and what it can prove.
+
+1. Provider configuration was one chat connection plus lookalike cards. A
+   workspace can use five different providers — chat, embeddings, vision,
+   dictation, read-aloud — and each can point somewhere else. The UI re-derived
+   inheritance rules in the browser, "Test connection" was a single
+   chat-and-embeddings check with one sentence of output, and a missing key was
+   reported as the provider's own 401 ("invalid credential"). That message cost a
+   user an afternoon: their key was fine, the embedding origin was wrong.
+2. An answer's `[n]` markers were inert text and its sources were a list of
+   chunks. The passage the answer rests on lived behind a disclosure triangle,
+   numbered by chunk within the answer, so "source 3" in one turn and "source 3"
+   in the next could be different documents.
+3. Switching conversations threw away the question being typed and the reading
+   position. Every long answer had to be re-found by scrolling.
+
+## Decisions
+
+### 1. A provider is a role, and the server resolves it
+
+`apps/backend/src/modules/settings/providers.ts` is a registry of five roles
+(chat, embeddings, vision, stt, tts), each with its settings keys, whether it may
+inherit the chat connection, and the kind of probe that proves it. Inheritance
+(base URL, key, and model when unset) is resolved on the server and exposed by
+`settings.connections`; the browser renders the result instead of repeating the
+rules. Nothing in that payload is key material.
+
+`settings.testRole({ role })` runs one role's probe and returns ordered **steps**
+— endpoint reachable, credential accepted, model served — each with an optional
+machine-readable failure (`auth`, `plan`, `model`, `endpoint`, `unreachable`).
+`settings.testOpenAI` remains as the combined chat + embeddings check used by
+scripts and the smoke suite.
+
+**Why:** a connection failure is a claim about which part broke. A single
+sentence cannot carry that, and re-deriving inheritance in two languages
+guarantees they drift.
+
+**Consequences:** adding a capability means adding a role, not a card. The probe
+spends real provider calls, so it is gated to the instance owner in the UI;
+readers still see the resolved connection. A remote endpoint with no usable key
+fails before any request is sent, and the `.env.example` placeholder is never
+treated as a credential.
+
+### 2. Citations belong to the conversation, not to the answer
+
+The chat router numbers an answer's sources per **document**, continuing the
+numbers already used earlier in that conversation
+(`modules/chat/citations.ts`), and stores the number on each source in the
+existing JSONB column. Passages from one document share its number. The client
+groups by document, shows the passages inside, and treats `[n]` as a button.
+
+**Why:** a citation is a promise that "source 3" means the same thing later.
+Chunk-relative numbering breaks that promise on the second answer.
+
+**Consequences:** no migration — the number rides in `messages.sources`. Error
+messages carry no sources, so they never consume a number. Re-indexing a
+document does not change its number (the document id does not change).
+
+### 3. Evidence opens beside the answer, not under it
+
+Clicking `[n]` opens an evidence drawer: one card per document with its number,
+the relevance band (strong/partial/weak, not a percentage), whether the answer
+actually cited it, and every passage with page and heading path. Each passage
+offers "Ask about this passage", which turns it into a question in the composer.
+On wide screens it is a right-hand drawer (the transcript keeps its width); on a
+phone it is a bottom sheet. The compact list under the answer stays for scanning.
+
+**Why:** the learner should be able to check the claim without losing the
+answer. A tooltip cannot hold a passage, and an accordion inside the bubble
+pushes the answer off screen.
+
+**Consequences:** the drawer is a dialog with a single accessible Close control
+(the backdrop is a plain layer, not a second button). Source groups are headings,
+not landmarks. The retrieval inspector ("Why these sources?") remains the place
+for scores; the drawer is for reading.
+
+### 4. Per-conversation view state lives in the tab
+
+`features/chat/view-state.ts` keeps the unsent draft and the reading position
+per `(workspace, conversation)` in `sessionStorage`, with an in-memory fallback
+when storage is unavailable. It never touches the server and disappears with the
+tab.
+
+**Why:** a half-written question is the most expensive thing on the screen, and
+losing it because you glanced at another topic is a self-inflicted wound.
+
+**Consequences:** nothing is synchronised across devices, and nothing here is a
+record of learning. Malformed or partial entries degrade to an empty state.
+
+### 5. The composer is a command surface
+
+`features/chat/commands.ts` defines six learning moves (`/explain`, `/quiz`,
+`/cards`, `/summarise`, `/socratic`, `/check`). They insert an editable prompt;
+they do not send, hide state, or call a model. The palette is a listbox with
+arrow-key selection, Enter/Tab to insert, Escape to dismiss for the current text.
+
+**Why:** the moves a learner repeats most are worth one keystroke, but the
+instruction must stay visible and editable — it is the learner's request.
+
+**Consequences:** commands are data; adding one is a template and a label. The
+palette never opens inside a URL or a word, and never inside code.
+
+### 6. One palette for "take me there"
+
+`⌘K` / `Ctrl-K` (registered in the shared shortcut table, so it also appears in
+Settings) opens a palette of pages, topics, recent conversations and two global
+actions (connections status, focus the composer). It is a navigation surface
+only: it never writes, so opening it mid-draft is safe. Conversations are
+included because `/conversations/:id` is a real address; documents are not,
+because there is no document route yet.
+
+**Why:** the rail answers "what am I working on", not "where is the thing I am
+thinking of". A single box with keyboard selection beats hunting through the
+rail, and it teaches the URL structure by showing the destinations.
+
+**Consequences:** the palette reads two existing queries (topics, recent
+conversations) only while it is open. It is not a search engine: no full-text
+search over message bodies (that is #82), and no document results until a
+document view exists.
+
+### 7. Mentions scope retrieval, not the prompt
+
+Typing `@` in the composer offers the topic's ready sources. Selecting one adds
+a chip and sends `documentIds` with the turn; the server intersects those ids
+with the topic and scopes both retrieval arms (vector and keyword) to them. The
+mention token itself is removed from the message text: the scope is data, not
+wording the model has to interpret.
+
+**Why:** "what does _this_ paper say" is a normal question, and a prompt-level
+instruction ("only use document X") is a request the model can ignore. A
+retrieval filter cannot be ignored — the other documents are never fetched.
+
+**Consequences:** the scope is per turn and per conversation state, not stored
+with the conversation (a follow-up sent later starts unscoped unless you re-add
+the chip). Ids from another topic match nothing rather than erroring. With no
+sources selected the default is unchanged: the whole topic.
+
+### 8. Editing a question forks the conversation
+
+Saving an edited question copies every message _before_ that turn into a new
+conversation in the same topic (`chat.fork`), titles it `… (edited)`, and sends
+the edited question there through the ordinary streaming path. The original
+conversation is never modified.
+
+**Why:** "that is not what I meant" is a normal move, and the answer you already
+have is often the thing you want to compare against. A destructive re-ask loses
+it; a branch tree needs a schema this product does not otherwise need.
+
+**Consequences:** no migration and no new message model — a fork is a real
+conversation, so History, search, export and sharing already work on it. Editing
+the first question forks an empty conversation. The shell is deliberately _not_
+navigated to the fork during the edit: remounting the panel would drop the stream
+that is about to start.
+
+### 9. A question typed while an answer streams is queued
+
+The composer stays usable during a stream. Up to three questions wait in a
+bounded FIFO queue, shown as chips with a remove control; the first is sent when
+the stream completes (or fails), through the same send path as a typed message.
+
+**Why:** the next question usually occurs while reading the current answer, and
+blocking the composer (or silently dropping the text) is a small, repeated loss.
+
+**Consequences:** the queue is client state, not persisted: closing the tab drops
+it, and it is not shared between devices. `queue.ts` holds the rules (limit,
+order, label) as pure functions so the behaviour is tested without a browser.
+
+### 10. Reading comfort is per device
+
+Text size, reading width and message spacing are separate per-device settings,
+applied as `data-chat-font`, `data-chat-width` and `data-chat-density` on
+`<html>` and read by CSS variables. They sit next to the theme, not in instance
+settings.
+
+**Why:** the same answer is comfortable at 14 px on a wide monitor and at 16 px
+on a phone. A single global typography choice forces one of them to be wrong.
+
+**Consequences:** the choice never leaves the browser (localStorage, like the
+theme). Malformed or partial values fall back to defaults per field, so a
+hand-edited entry cannot break the layout.
+
+## Alternatives considered
+
+- **A single "Test connection" that checks everything.** Rejected: it cannot say
+  which role failed, and one failing role makes a working setup look broken.
+- **Numbering citations per answer (what we had).** Rejected: it silently changes
+  what a citation means between turns.
+- **A modal evidence view.** Rejected for wide screens: it hides the answer the
+  evidence is supposed to support.
+- **Persisting drafts server-side.** Rejected: drafts are ephemeral, and
+  server-side drafts raise retention questions the feature does not need.
+- **Slash commands that execute actions.** Rejected: a command that changes state
+  without showing the instruction removes the learner's ability to edit it.
+- **Edit in place (rewrite the same conversation).** Rejected: it destroys the
+  answer the learner is comparing against.
+- **A full branch tree on messages.** Rejected for now: it needs a parent pointer
+  and a "current leaf" per conversation, and a fork already gives the useful
+  half (keep both, compare side by side) with no schema change.
+- **Blocking the composer during streaming.** Rejected: it turns a moment of
+  thinking into a wait.
+- **A prompt-level "only use these sources" instruction instead of a filter.**
+  Rejected: the model can ignore it, and the other documents would still be sent
+  as context.
+- **Document results in the palette.** Rejected for now: there is no document
+  route, so a result could not open anything. Filed in #177 with a source
+  preview.
+
+## Verification
+
+- Unit: `providers.ts`/`probe` rules, `citations.ts` numbering, `connections.ts`
+  status precedence, `commands.ts` matching and insertion, `view-state.ts`
+  persistence and corruption handling.
+- Playwright: composer palette (keyboard + filtering), citation → drawer →
+  "Ask about this passage", settings connections per-role probe, `⌘K` palette
+  navigation, and a two-document scope test that asserts the stored answer's
+  sources come only from the named document.
+- Smoke: combined connection check against the stub, plus the existing retrieval
+  and ingestion suite (225 checks).
+- Visual QA: desktop drawer, mobile sheet, palette, connections panel (dark), plus
+  the light-theme settings capture from the harness.
