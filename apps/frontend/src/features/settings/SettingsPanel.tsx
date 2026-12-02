@@ -7,6 +7,12 @@ import { trpc } from '../../platform/trpc';
 import { useMediaQuery } from '../../platform/useMediaQuery';
 import { modifierLabel, SHORTCUTS } from '../../platform/shortcuts';
 import { useThemePreference, type ThemePreference } from '../../platform/theme';
+import {
+  currentAppearance,
+  DEFAULT_APPEARANCE,
+  setAppearance,
+  type Appearance,
+} from '../../platform/appearance';
 import { IconArrowLeft } from '../../components/Icons';
 import { ApiKeysCard } from './ApiKeysCard';
 import { JobsCard } from './JobsCard';
@@ -20,7 +26,14 @@ import {
   type NavGroupBlock,
   type NavItem,
 } from './SettingsNav';
+import { ConnectionsPanel } from './ConnectionsPanel';
 import { SettingsCard, SettingsSection } from './SettingsSection';
+import {
+  CHAT_PRESETS,
+  EMBEDDING_PRESETS,
+  presetValuesFor,
+  type ProviderPreset,
+} from './presets';
 import {
   groupSettings,
   NAV_GROUPS,
@@ -58,6 +71,11 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
   const [saved, setSaved] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [theme, setTheme] = useThemePreference();
+  const [appearance, setAppearanceState] = useState<Appearance>(() =>
+    typeof localStorage === 'undefined'
+      ? DEFAULT_APPEARANCE
+      : currentAppearance(),
+  );
   const [query, setQuery] = useState('');
   const [active, setActive] = useState<SectionId>('models');
   const [resetArmed, setResetArmed] = useState(false);
@@ -160,83 +178,31 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
     void utils.settings.list.invalidate();
   }
 
-  interface ProviderPreset {
-    id: string;
-    label: string;
-    baseUrl: string;
-    /** Extra guidance shown after applying the preset. */
-    note?: string;
-  }
-
-  /** Providers that answer chat questions (text model). */
-  const CHAT_PRESETS: ProviderPreset[] = [
-    { id: 'openai', label: 'OpenAI', baseUrl: '' },
-    {
-      id: 'opencode-go',
-      label: 'OpenCode Zen Go',
-      baseUrl: 'https://opencode.ai/zen/go/v1',
-      note: 'Go is chat-only — set up an embedding provider below.',
-    },
-    {
-      id: 'opencode',
-      label: 'OpenCode Zen',
-      baseUrl: 'https://opencode.ai/zen/v1',
-      note: 'Zen is chat-only — set up an embedding provider below.',
-    },
-    {
-      id: 'openrouter',
-      label: 'OpenRouter',
-      baseUrl: 'https://openrouter.ai/api/v1',
-    },
-    { id: 'groq', label: 'Groq', baseUrl: 'https://api.groq.com/openai/v1' },
-    {
-      id: 'ollama',
-      label: 'Ollama (local)',
-      baseUrl: 'http://localhost:11434/v1',
-      note: 'no key needed — e.g. llama3.1 for chat.',
-    },
-    {
-      id: 'lmstudio',
-      label: 'LM Studio (local)',
-      baseUrl: 'http://localhost:1234/v1',
-      note: 'no key needed.',
-    },
-  ];
-
-  /** Providers that turn documents/questions into vectors. */
-  const EMBEDDING_PRESETS: ProviderPreset[] = [
-    {
-      id: 'openai',
-      label: 'OpenAI',
-      baseUrl: 'https://api.openai.com/v1',
-      note: 'e.g. text-embedding-3-small (1536 dims).',
-    },
-    {
-      id: 'ollama',
-      label: 'Ollama (local)',
-      baseUrl: 'http://localhost:11434/v1',
-      note: 'no key needed — e.g. qwen3-embedding:4b (2560 dims) or nomic-embed-text (768 dims).',
-    },
-    {
-      id: 'jina',
-      label: 'Jina',
-      baseUrl: 'https://api.jina.ai/v1',
-      note: 'e.g. jina-embeddings-v3 (1024 dims).',
-    },
-    {
-      id: 'mistral',
-      label: 'Mistral',
-      baseUrl: 'https://api.mistral.ai/v1',
-      note: 'e.g. mistral-embed (1024 dims).',
-    },
-  ];
-
+  /**
+   * Apply a provider preset. A chat preset writes the chat base URL and, for
+   * providers that publish embeddings from another origin (OpenCode Zen/Go),
+   * the embedding base URL in the same batch — the two bases differ and using
+   * the chat one for embeddings is what made the connection test look like a
+   * rejected key (issue #175).
+   */
   async function applyPreset(
     key: 'openai.baseUrl' | 'openai.embeddingBaseUrl',
     preset: ProviderPreset,
   ) {
-    await updateSetting.mutateAsync({ key, value: preset.baseUrl });
-    setDrafts((p) => ({ ...p, [key]: preset.baseUrl }));
+    const values =
+      key === 'openai.baseUrl'
+        ? presetValuesFor(preset, {
+            embeddingModel: liveValue('openai.embeddingModel'),
+          })
+        : { [key]: preset.baseUrl };
+    try {
+      await updateMany.mutateAsync({ values });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to apply preset');
+      return;
+    }
+    setDrafts((p) => ({ ...p, ...values }));
+    setError(null);
     void utils.settings.list.invalidate();
     setSaved(
       preset.baseUrl
@@ -608,13 +574,23 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                     >
                       {testOpenAI.isPending
                         ? t('settings.testing')
-                        : t('settings.test')}
+                        : 'Test chat + embeddings'}
                     </button>
                   ) : undefined
                 }
               >
                 {section.id === 'models' && (
                   <>
+                    <SettingsCard
+                      title="Connections"
+                      description="What answers questions, what indexes sources, and what reads images or speech. Each connection is probed on its own, so a failure names the capability."
+                    >
+                      <ConnectionsPanel
+                        onManage={scrollToSection}
+                        canProbe={canEditInstance}
+                      />
+                    </SettingsCard>
+
                     <ProviderPane
                       title="Text model — answers your questions"
                       description="Chat with your documents over WebSocket streams. Pick a preset for the endpoint (or type any OpenAI-compatible endpoint) and choose the model."
@@ -644,7 +620,7 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
 
                     <ProviderPane
                       title="Embeddings — makes your documents searchable"
-                      description="Indexes documents and encodes each question so retrieval can find the right passages. Chat-only endpoints (OpenCode Zen/Go) do not serve embeddings — use OpenAI or a local server here."
+                      description="Indexes documents and encodes each question so retrieval can find the right passages. OpenCode Zen/Go serve embeddings from a different base URL than chat — the presets fill it in."
                       presets={EMBEDDING_PRESETS}
                       activeBaseUrl={liveValue('openai.embeddingBaseUrl')}
                       onApplyPreset={(preset) =>
@@ -915,6 +891,98 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                     </SettingsCard>
 
                     <SettingsCard
+                      title="Reading comfort"
+                      description="Applies to this device. Text size, reading width and message spacing are independent, so a phone and a wide monitor can each be comfortable."
+                    >
+                      <div className="divide-y divide-line">
+                        {(
+                          [
+                            {
+                              key: 'font' as const,
+                              label: 'Text size',
+                              options: [
+                                ['small', 'Small'],
+                                ['default', 'Default'],
+                                ['large', 'Large'],
+                              ],
+                            },
+                            {
+                              key: 'width' as const,
+                              label: 'Reading width',
+                              options: [
+                                ['narrow', 'Narrow'],
+                                ['comfortable', 'Comfortable'],
+                                ['wide', 'Wide'],
+                              ],
+                            },
+                            {
+                              key: 'density' as const,
+                              label: 'Message spacing',
+                              options: [
+                                ['compact', 'Compact'],
+                                ['comfortable', 'Comfortable'],
+                              ],
+                            },
+                          ] as const
+                        ).map((row) => (
+                          <div
+                            key={row.key}
+                            className="flex flex-wrap items-center justify-between gap-2 px-5 py-3"
+                          >
+                            <span className="text-[12px] text-zinc-300">
+                              {row.label}
+                            </span>
+                            <div
+                              role="group"
+                              aria-label={row.label}
+                              className="flex items-center gap-0.5 rounded-lg border border-line p-0.5"
+                            >
+                              {row.options.map(([value, label]) => (
+                                <button
+                                  key={value}
+                                  type="button"
+                                  aria-pressed={
+                                    appearance[row.key] ===
+                                    (value as Appearance[typeof row.key])
+                                  }
+                                  onClick={() =>
+                                    setAppearanceState(
+                                      setAppearance({
+                                        [row.key]:
+                                          value as Appearance[typeof row.key],
+                                      }),
+                                    )
+                                  }
+                                  className={`rounded-md px-2.5 py-1 text-[11px] transition-colors ${
+                                    appearance[row.key] ===
+                                    (value as Appearance[typeof row.key])
+                                      ? 'bg-surface-hover text-zinc-100'
+                                      : 'text-zinc-500 hover:text-zinc-300'
+                                  }`}
+                                >
+                                  {label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                        <div className="flex justify-end px-5 py-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setAppearanceState(
+                                setAppearance(DEFAULT_APPEARANCE),
+                              )
+                            }
+                            className="text-[11px] text-zinc-500 underline underline-offset-2 hover:text-zinc-300"
+                          >
+                            Reset reading comfort
+                          </button>
+                        </div>
+                      </div>
+                    </SettingsCard>
+
+                    <SettingsCard
                       title={t('settings.shortcuts.title')}
                       description={t('settings.shortcuts.hint')}
                     >
@@ -987,17 +1055,10 @@ function SearchIcon() {
   );
 }
 
-interface ProviderPreset {
-  id: string;
-  label: string;
-  baseUrl: string;
-  note?: string;
-}
-
 interface ProviderPaneProps {
   title: string;
   description: string;
-  presets: ProviderPreset[];
+  presets: readonly ProviderPreset[];
   activeBaseUrl: string;
   onApplyPreset: (preset: ProviderPreset) => void;
   pending?: boolean;
@@ -1042,8 +1103,9 @@ function ProviderPane({
           })}
         </div>
         <p className="mt-2 text-[11px] text-zinc-600">
-          Presets fill in the endpoint only — or type any OpenAI-compatible
-          endpoint below. Click a fetched model to select it.
+          Presets fill in the endpoint (and a separate embedding endpoint where
+          the provider needs one) — or type any OpenAI-compatible endpoint
+          below. Click a fetched model to select it.
         </p>
       </div>
       <div className="divide-y divide-line border-t border-line">

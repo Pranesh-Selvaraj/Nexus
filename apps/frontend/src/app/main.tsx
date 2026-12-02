@@ -11,13 +11,16 @@ import App from './App';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { ToastProvider } from '../components/Toast';
 import '../i18n';
+import { applyAppearance, currentAppearance } from '../platform/appearance';
 import { applyTheme, watchSystemTheme } from '../platform/theme';
 import { createTrpcClient, trpc } from '../platform/trpc';
 import { emitUnauthorized, isUnauthorizedError } from '../platform/session';
 import '../styles/globals.css';
 
-// Before the first paint: the theme attribute decides every surface.
+// Before the first paint: the theme attribute decides every surface, and the
+// reading-comfort attributes decide text size, width and density.
 applyTheme();
+applyAppearance(currentAppearance());
 watchSystemTheme();
 
 /** Session expiry anywhere in the app routes back to the login screen. */
