@@ -15,6 +15,12 @@ export interface Message {
   attachments?: { imageDocumentIds: string[] } | null;
   usage?: Usage | null;
   feedback?: 'up' | 'down' | null;
+  /** Optional reason stored with a 👎. */
+  feedbackComment?: string | null;
+  /** 1-based position of the answer shown, when a turn has several. */
+  answerIndex?: number;
+  /** How many answers this turn has produced (absent when it is just one). */
+  answerCount?: number;
   retrieval?: RetrievalDebug | null;
   error?: boolean;
   stopped?: boolean;

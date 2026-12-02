@@ -303,6 +303,25 @@ export function ChatPanel({
   );
 
   const forkConversation = trpc.chat.fork.useMutation();
+  const selectAnswer = trpc.chat.selectAnswer.useMutation({
+    onSuccess: () => {
+      const conversationId = activeConversationId;
+      if (conversationId) {
+        void utils.chat.messages.invalidate({ conversationId });
+      }
+    },
+  });
+  const archiveConversation = trpc.chat.archive.useMutation({
+    onSuccess: () => {
+      void utils.chat.listByWorkspace.invalidate({ workspaceId });
+      void utils.chat.recent.invalidate();
+    },
+  });
+  // The reason attached to a 👎; null when the comment box is closed.
+  const [feedbackDraft, setFeedbackDraft] = useState<{
+    messageId: string;
+    text: string;
+  } | null>(null);
 
   const deleteConversation = trpc.chat.delete.useMutation({
     onSuccess: (_, variables) => {
@@ -391,6 +410,30 @@ export function ChatPanel({
       prev.map((m) => (m.id === message.id ? { ...m, feedback: next } : m)),
     );
     feedbackMutation.mutate({ messageId: message.id, feedback: next });
+    // A 👎 is worth one line of context; a 👍 needs none.
+    setFeedbackDraft(
+      next === 'down' ? { messageId: message.id, text: '' } : null,
+    );
+  }
+
+  /** Store the reason typed for a 👎 (Enter or blur). */
+  function saveFeedbackReason(): void {
+    if (!feedbackDraft) return;
+    const comment = feedbackDraft.text.trim();
+    setFeedbackDraft(null);
+    if (comment === '') return;
+    feedbackMutation.mutate({
+      messageId: feedbackDraft.messageId,
+      feedback: 'down',
+      comment,
+    });
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === feedbackDraft.messageId
+          ? { ...m, feedbackComment: comment }
+          : m,
+      ),
+    );
   }
 
   // Watch for the persisted conversation id when starting a fresh chat.
@@ -950,6 +993,22 @@ export function ChatPanel({
     setStatus('');
   }
 
+  const archived = useMemo(
+    () =>
+      (conversations.data ?? []).filter(
+        (conversation) => conversation.archived,
+      ),
+    [conversations.data],
+  );
+
+  const activeConversations = useMemo(
+    () =>
+      (conversations.data ?? []).filter(
+        (conversation) => !conversation.archived,
+      ),
+    [conversations.data],
+  );
+
   const activeTitle = conversations.data?.find(
     (c) => c.id === activeConversationId,
   )?.title;
@@ -975,13 +1034,13 @@ export function ChatPanel({
             <p className="mb-1.5 px-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">
               History
             </p>
-            {conversations.data?.length === 0 && (
+            {activeConversations.length === 0 && (
               <p className="px-2 py-2 text-xs text-zinc-600">
                 No past chats yet. Conversations are saved automatically.
               </p>
             )}
             <div className="space-y-1">
-              {conversations.data?.map((conversation) => (
+              {activeConversations.map((conversation) => (
                 <div key={conversation.id} className="group relative">
                   <button
                     onClick={() => {
@@ -1030,6 +1089,39 @@ export function ChatPanel({
                 </div>
               ))}
             </div>
+
+            {archived.length > 0 && (
+              <details open className="mt-3 border-t border-zinc-800 px-1 pt-2">
+                <summary className="cursor-pointer list-none text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                  Archived ({archived.length})
+                </summary>
+                <div className="mt-1 space-y-1">
+                  {archived.map((conversation) => (
+                    <div
+                      key={conversation.id}
+                      className="flex items-center gap-1 rounded-lg px-2 py-1"
+                    >
+                      <span className="min-w-0 flex-1 truncate text-[12px] text-zinc-500">
+                        {conversation.title}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          archiveConversation.mutate({
+                            conversationId: conversation.id,
+                            archived: false,
+                          })
+                        }
+                        aria-label={`Restore conversation: ${conversation.title}`}
+                        className="shrink-0 rounded px-1.5 py-0.5 text-[10px] text-nexus-300 hover:bg-zinc-800"
+                      >
+                        Restore
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
           </div>
         </aside>
 
@@ -1074,15 +1166,32 @@ export function ChatPanel({
                 </select>
               )}
             </div>
-            {messages.length > 0 && (
-              <button
-                onClick={newChat}
-                disabled={streaming}
-                className="shrink-0 rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-400 hover:bg-zinc-800 disabled:opacity-40"
-              >
-                Clear chat
-              </button>
-            )}
+            <div className="flex shrink-0 items-center gap-1.5">
+              {activeConversationId && !temporary && (
+                <button
+                  onClick={() => {
+                    archiveConversation.mutate({
+                      conversationId: activeConversationId,
+                      archived: true,
+                    });
+                    newChat();
+                  }}
+                  disabled={streaming}
+                  className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-400 transition-colors hover:bg-zinc-800 disabled:opacity-40"
+                >
+                  Archive
+                </button>
+              )}
+              {messages.length > 0 && (
+                <button
+                  onClick={newChat}
+                  disabled={streaming}
+                  className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-400 transition-colors hover:bg-zinc-800 disabled:opacity-40"
+                >
+                  Clear chat
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Screen-reader status for stream phases (not per token). */}
@@ -1215,6 +1324,55 @@ export function ChatPanel({
                                     >
                                       Copy
                                     </button>
+                                    {(message.answerCount ?? 1) > 1 && (
+                                      <span
+                                        className="flex items-center gap-1"
+                                        aria-label="Answer versions"
+                                      >
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            selectAnswer.mutate({
+                                              messageId: message.id,
+                                              index:
+                                                (message.answerIndex ?? 1) - 2,
+                                            })
+                                          }
+                                          disabled={
+                                            (message.answerIndex ?? 1) <= 1 ||
+                                            selectAnswer.isPending
+                                          }
+                                          aria-label="Previous answer"
+                                          title="Previous answer"
+                                          className="rounded px-1 hover:text-zinc-300 disabled:opacity-30"
+                                        >
+                                          ‹
+                                        </button>
+                                        <span className="tabular-nums text-[10px] text-zinc-500">
+                                          {message.answerIndex ?? 1}/
+                                          {message.answerCount}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            selectAnswer.mutate({
+                                              messageId: message.id,
+                                              index: message.answerIndex ?? 0,
+                                            })
+                                          }
+                                          disabled={
+                                            (message.answerIndex ?? 1) >=
+                                              (message.answerCount ?? 1) ||
+                                            selectAnswer.isPending
+                                          }
+                                          aria-label="Next answer"
+                                          title="Next answer"
+                                          className="rounded px-1 hover:text-zinc-300 disabled:opacity-30"
+                                        >
+                                          ›
+                                        </button>
+                                      </span>
+                                    )}
                                     {message.error && (
                                       <button
                                         onClick={regenerate}
@@ -1279,6 +1437,36 @@ export function ChatPanel({
                                         </span>
                                       )}
                                   </div>
+                                  {feedbackDraft?.messageId === message.id && (
+                                    <input
+                                      value={feedbackDraft.text}
+                                      onChange={(event) =>
+                                        setFeedbackDraft({
+                                          messageId: message.id,
+                                          text: event.target.value,
+                                        })
+                                      }
+                                      onKeyDown={(event) => {
+                                        if (event.key === 'Enter') {
+                                          event.preventDefault();
+                                          saveFeedbackReason();
+                                        }
+                                        if (event.key === 'Escape') {
+                                          setFeedbackDraft(null);
+                                        }
+                                      }}
+                                      onBlur={() => saveFeedbackReason()}
+                                      aria-label="What was wrong with this answer"
+                                      placeholder="What was wrong? (optional)"
+                                      maxLength={280}
+                                      className="mt-1.5 w-full rounded-lg border border-line bg-surface-hover px-2 py-1 text-[11px] text-zinc-200 outline-none placeholder:text-zinc-600 focus:border-nexus-500"
+                                    />
+                                  )}
+                                  {message.feedbackComment && (
+                                    <p className="mt-1 text-[10px] italic text-zinc-500">
+                                      “{message.feedbackComment}”
+                                    </p>
+                                  )}
                                   {message.content && !message.error && (
                                     <ReadAloudPlayer
                                       text={message.content}

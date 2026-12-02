@@ -9,6 +9,9 @@ export function toLocalMessage(message: MessageDTO): Message {
     attachments: message.attachments ?? undefined,
     usage: message.usage,
     feedback: message.feedback ?? null,
+    feedbackComment: message.feedbackComment ?? null,
+    answerIndex: message.answerIndex,
+    answerCount: message.answerCount,
     retrieval: message.retrievalDebug ?? null,
     error: message.kind === 'error',
   };
