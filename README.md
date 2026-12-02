@@ -504,6 +504,10 @@ The **Models & providers** section opens with a **Connections** panel: the five 
 
 Inheritance is resolved on the server: a role with an empty base URL, key or model reuses the chat connection. A remote endpoint with no usable key fails before any request is sent — Nexus never sends the `.env.example` placeholder as a credential — and a provider that serves embeddings from another origin (see above) is called out with the exact URL to paste.
 
+### Tagging conversations
+
+A conversation can carry up to eight free-form **tags** (`#chapter-4`, `#exams`) added from its header; they show on the history row and in the `⌘K` palette, so typing a tag finds the chats that carry it. Tags are normalised rather than registered: trimmed, deduplicated case-insensitively, capped, and removed by taking them off the conversations that carry them — there is no tag registry to keep in sync.
+
 ### Shared collections
 
 A **collection** is a set of sources several topics can use without copying anything. It is a workspace with `is_collection = true`, so it has the same memberships, roles, uploads and chunking as a topic — it only stays out of the topic lists. In a topic's sources rail, **Shared collections → Attach** lists the collections you can read and lets you create one; attaching it makes the topic's retrieval search the collection's chunks too (the whole-document rule and `@` scoping still apply to the topic's own sources), and **Detach** removes that access. Shared sources appear read-only in the rail: they belong to the collection. Retrieval re-checks your own access to the collection on every turn, so a membership revoked after the attach stops being used.

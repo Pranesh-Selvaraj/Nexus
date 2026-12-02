@@ -419,6 +419,22 @@ Collections are hidden from the topic list; they are created from the rail (or
 the API) and are not yet curated in a dedicated gallery. Deleting a collection
 cascades the attachment rows but leaves the topics intact.
 
+### 24. Tags are free-form values on the conversation, not a registry
+
+A conversation stores a JSONB array of up to eight tags (trimmed, deduplicated
+case-insensitively, 24 characters each) with a GIN index; `chat.tags` returns the
+distinct values with conversation counts, and the palette includes them in a
+conversation's hint so typing a tag finds it.
+
+**Why:** a tag registry needs renaming, deleting, colours and orphan cleanup — a
+schema and three screens — for a personal recall aid. Rewriting the array on the
+conversations that carry it is the whole lifecycle.
+
+**Consequences:** renaming a tag means editing the conversations that use it
+(there is no bulk rename yet); an unused tag disappears when its last
+conversation drops it. Tags are per conversation and visible to everyone who can
+read that conversation — they are labels, not access control.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
@@ -486,6 +502,9 @@ cascades the attachment rows but leaves the topics intact.
   chunks and embeddings, and edits would drift between copies.
 - **A separate collection store beside workspaces.** Rejected: it would duplicate
   membership, roles, uploads and quotas just to avoid one boolean.
+- **A tag registry with rename/colour management.** Rejected for now: it is a
+  schema and three screens for a personal recall aid; a value array has no
+  lifecycle to maintain.
 - **A prompt-level "only use these sources" instruction instead of a filter.**
   Rejected: the model can ignore it, and the other documents would still be sent
   as context.
