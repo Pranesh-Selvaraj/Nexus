@@ -428,11 +428,24 @@ export async function rerankHits(
 // Candidate retrieval
 // ---------------------------------------------------------------------------
 
+/**
+ * `AND c.document_id IN (...)` for a scoped question, empty otherwise. Ids are
+ * validated UUIDs (see the chat router) and each one is bound, never inlined.
+ */
+function documentScope(documentIds: readonly string[]) {
+  if (documentIds.length === 0) return sql``;
+  return sql`AND c.document_id IN (${sql.join(
+    documentIds.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  )})`;
+}
+
 async function fetchVectorCandidates(
   workspaceId: string,
   embedding: number[],
   model: string,
   dims: number,
+  documentIds: string[] = [],
 ): Promise<RawCandidate[]> {
   const vectorLiteral = sql.raw(
     `'[${embedding.map((n) => n.toFixed(6)).join(',')}]'`,
@@ -451,6 +464,9 @@ async function fetchVectorCandidates(
   // `vector` stops at 2000 dimensions, so larger models index/cast as halfvec.
   const dimension = Math.trunc(dims);
   const dimsLiteral = sql.raw(String(dimension));
+  // Scope (issue #60 / composer mentions): answer only from the sources the
+  // learner named. Empty means the whole topic. Each id is a bound parameter.
+  const scope = documentScope(documentIds);
   const castType = sql.raw(
     `${dimension > 2000 ? 'halfvec' : 'vector'}(${dimension})`,
   );
@@ -464,6 +480,7 @@ async function fetchVectorCandidates(
       WHERE c.workspace_id = ${workspaceId}
         AND c.embedding_dims = ${dimsLiteral}
         AND (c.embedding_model = ${model} OR c.embedding_model IS NULL)
+        ${scope}
       ORDER BY (c.embedding::${castType}) <=> ${vectorLiteral}::${castType}
       LIMIT ${CANDIDATE_LIMIT}
     `,
@@ -492,7 +509,9 @@ async function fetchKeywordCandidates(
   workspaceId: string,
   query: string,
   language: string,
+  documentIds: string[] = [],
 ): Promise<RawCandidate[]> {
+  const scope = documentScope(documentIds);
   const result = await db.execute(
     sql`
       SELECT c.id, c.content, c.document_id, d.title, c.metadata,
@@ -503,6 +522,7 @@ async function fetchKeywordCandidates(
       WHERE c.workspace_id = ${workspaceId}
         AND c.content_fts IS NOT NULL
         AND c.content_fts @@ websearch_to_tsquery(${language}::regconfig, ${query})
+        ${scope}
       ORDER BY keyword_rank DESC
       LIMIT ${CANDIDATE_LIMIT}
     `,
@@ -573,7 +593,13 @@ export async function retrieveForChat(params: {
    * text, so the answer can cite the image like any other source.
    */
   attachedDocumentIds?: string[];
+  /**
+   * Restrict retrieval to these documents (the composer's `@` mentions). Empty
+   * or absent searches the whole topic.
+   */
+  documentIds?: string[];
 }): Promise<RetrievalResult> {
+  const scope = params.documentIds ?? [];
   const [
     profileSetting,
     queryRewrite,
@@ -621,8 +647,8 @@ export async function retrieveForChat(params: {
   const embedding = await embedTextCached(searchQuery);
   const [vectorHits, keywordHits] = await timedStage('candidates', () =>
     Promise.all([
-      fetchVectorCandidates(params.workspaceId, embedding, model, dims),
-      fetchKeywordCandidates(params.workspaceId, searchQuery, language),
+      fetchVectorCandidates(params.workspaceId, embedding, model, dims, scope),
+      fetchKeywordCandidates(params.workspaceId, searchQuery, language, scope),
     ]),
   );
 

@@ -1,6 +1,7 @@
 import { performance } from 'node:perf_hooks';
 
 import { TRPCError } from '@trpc/server';
+import { z } from 'zod';
 import { observable } from '@trpc/server/observable';
 import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 
@@ -34,6 +35,7 @@ import { generateConversationTitle, streamAnswer } from './llm.service.js';
 import { discoverModelOptions, reasoningEffortFor } from './models.service.js';
 import type { ChatHistoryItem } from './llm.service.js';
 import { PERSONAS } from './personas.js';
+import { assignCitationNumbers } from './citations.js';
 import { retrieveForChat, validateCitations } from '../retrieval/service.js';
 import { chatTtft, chatTokens } from '../../platform/observability/metrics.js';
 import { getSetting, getSettingNumber } from '../settings/settings.service.js';
@@ -339,6 +341,100 @@ export const chatRouter = t.router({
         retrievalDebug: m.retrievalDebug ?? null,
         createdAt: new Date(m.createdAt).toISOString(),
       }));
+    }),
+
+  /**
+   * Fork a conversation at one user turn and replace that turn.
+   *
+   * Editing an earlier question must not destroy the answer it already got:
+   * "that is not what I meant" is a normal move, and the old exchange is often
+   * the thing you want to compare against. The fork copies every message
+   * *before* the edited turn into a new conversation in the same topic and
+   * returns its id; the client then sends the edited question there, so the
+   * streaming path stays exactly the one a new chat uses.
+   */
+  fork: protectedProcedure
+    .input(
+      z.object({
+        conversationId: z.string().uuid(),
+        messageId: z.string().uuid(),
+      }),
+    )
+    .mutation(async ({ ctx, input }): Promise<{ conversationId: string }> => {
+      await assertConversationOwnership(
+        ctx.user.id,
+        input.conversationId,
+        'editor',
+      );
+
+      const [source] = await db
+        .select()
+        .from(conversations)
+        .where(eq(conversations.id, input.conversationId))
+        .limit(1);
+      if (!source) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'Conversation not found',
+        });
+      }
+
+      const rows = await db
+        .select()
+        .from(messages)
+        .where(eq(messages.conversationId, input.conversationId))
+        .orderBy(asc(messages.createdAt), asc(messages.id));
+      const index = rows.findIndex((row) => row.id === input.messageId);
+      if (index === -1) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'Message not found in this conversation',
+        });
+      }
+      if (rows[index]?.role !== 'user') {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Only a question can be edited',
+        });
+      }
+
+      const history = rows.slice(0, index);
+      const [created] = await db
+        .insert(conversations)
+        .values({
+          workspaceId: source.workspaceId,
+          // Same title with a marker, so the two branches are distinguishable
+          // in the history list without inventing a branch tree.
+          title: `${source.title} (edited)`.slice(0, 200),
+          model: source.model,
+          reasoningEffort: source.reasoningEffort,
+          grounded: source.grounded,
+        })
+        .returning({ id: conversations.id });
+      if (!created) {
+        throw new TRPCError({
+          code: 'INTERNAL_SERVER_ERROR',
+          message: 'Could not create the forked conversation',
+        });
+      }
+
+      if (history.length > 0) {
+        await db.insert(messages).values(
+          history.map((row) => ({
+            conversationId: created.id,
+            role: row.role,
+            kind: row.kind,
+            content: row.content,
+            sources: row.sources,
+            attachments: row.attachments,
+            usage: row.usage,
+            retrievalDebug: row.retrievalDebug,
+            createdAt: row.createdAt,
+          })),
+        );
+      }
+
+      return { conversationId: created.id };
     }),
 
   /**
@@ -714,6 +810,13 @@ export const chatRouter = t.router({
             // A plain chat skips retrieval entirely — no embedding call, no
             // search, and no sources event, so the client never shows a source
             // panel for an answer that has none.
+            // Composer mentions scope the question: keep only the requested
+            // documents that actually live in this topic, so an id from
+            // somewhere else can never widen what retrieval reads.
+            const scopedDocumentIds =
+              input.documentIds && input.documentIds.length > 0
+                ? await topicDocumentIds(input.workspaceId, input.documentIds)
+                : undefined;
             const retrieval = grounded
               ? await retrieveForChat({
                   workspaceId: input.workspaceId,
@@ -723,6 +826,9 @@ export const chatRouter = t.router({
                   attachedDocumentIds: turnImages.map(
                     (image) => image.documentId,
                   ),
+                  ...(scopedDocumentIds && scopedDocumentIds.length > 0
+                    ? { documentIds: scopedDocumentIds }
+                    : {}),
                 })
               : null;
             const sources = retrieval?.sources ?? [];
@@ -798,11 +904,20 @@ export const chatRouter = t.router({
               ...source,
               cited: cited.has(index + 1),
             }));
+            // Citation numbers belong to the conversation: a document keeps
+            // the number it first received, so "source 3" means the same
+            // source three answers later.
+            const numberedSources = conversation
+              ? assignCitationNumbers(
+                  citedSources,
+                  await conversationSources(conversation),
+                )
+              : citedSources;
             const messageId = conversation
               ? await persistAssistantMessage(
                   conversation,
                   answer,
-                  citedSources,
+                  numberedSources,
                   usage,
                   'answer',
                   retrieval?.debug,
@@ -813,7 +928,7 @@ export const chatRouter = t.router({
             }
             emit.next({
               type: 'done',
-              sources: citedSources,
+              sources: numberedSources,
               ...(messageId ? { messageId } : {}),
             });
           } catch (error) {
@@ -887,6 +1002,53 @@ async function loadConversationHistory(
     .slice(0, limit)
     .reverse()
     .map((row) => ({ role: row.role, content: row.content }));
+}
+
+/**
+ * Requested document ids that belong to this topic. Anything else is dropped
+ * rather than rejected: the learner asked for a scope, not a specific row.
+ */
+async function topicDocumentIds(
+  workspaceId: string,
+  documentIds: readonly string[],
+): Promise<string[]> {
+  const rows = await db
+    .select({ id: documents.id })
+    .from(documents)
+    .where(
+      and(
+        eq(documents.workspaceId, workspaceId),
+        inArray(documents.id, [...documentIds]),
+      ),
+    );
+  return rows.map((row) => row.id);
+}
+
+/**
+ * The documents already cited in this conversation, ordered by first
+ * appearance. Aggregated in SQL so a long conversation costs one small result
+ * instead of every message's JSONB payload in Node.
+ */
+async function conversationSources(
+  conversationId: string,
+): Promise<{ sources: { documentId: string }[] }[]> {
+  const rows = await db.execute<{ document_id: string }>(sql`
+    SELECT element->>'documentId' AS document_id
+    FROM ${messages} AS m,
+         jsonb_array_elements(m.sources) AS element
+    WHERE m.conversation_id = ${conversationId}
+      AND m.sources IS NOT NULL
+      AND jsonb_typeof(m.sources) = 'array'
+    GROUP BY 1
+    ORDER BY MIN(m.created_at)
+  `);
+  return [
+    {
+      sources: (rows.rows ?? []).map((row) => ({
+        documentId: row.document_id,
+      })),
+    },
+  ];
 }
 
 async function persistAssistantMessage(

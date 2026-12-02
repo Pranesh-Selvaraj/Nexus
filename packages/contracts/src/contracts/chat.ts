@@ -42,6 +42,12 @@ export const chatStreamInputSchema = z.object({
    * returned and the prompt drops the citation rules.
    */
   grounded: z.boolean().optional(),
+  /**
+   * Restrict retrieval to these documents (composer `@` mentions). Ids are
+   * intersected with the topic on the server, so an id from another topic
+   * matches nothing instead of leaking content.
+   */
+  documentIds: z.array(z.string().uuid()).max(20).optional(),
 });
 export type ChatStreamInput = z.infer<typeof chatStreamInputSchema>;
 
@@ -86,6 +92,12 @@ export const sourceSchema = z.object({
   fusedScore: z.number().min(0).optional(),
   /** True when the final answer cited this source by number. */
   cited: z.boolean().optional(),
+  /**
+   * Stable per-conversation citation number. A document keeps the number it
+   * first received in the conversation, and every passage from it shares that
+   * number, so "source 3" still means the same document three answers later.
+   */
+  citationNumber: z.number().int().positive().optional(),
 });
 export type Source = z.infer<typeof sourceSchema>;
 
