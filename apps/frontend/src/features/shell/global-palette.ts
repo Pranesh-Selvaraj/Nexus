@@ -66,6 +66,13 @@ export const PALETTE_PAGES: readonly PaletteItem[] = [
     path: '/calendar',
   },
   {
+    id: 'page-collections',
+    kind: 'page',
+    label: 'Collections',
+    hint: 'Sources shared across topics',
+    path: '/collections',
+  },
+  {
     id: 'page-playground',
     kind: 'page',
     label: 'Playground',

@@ -138,6 +138,14 @@ export const IconLanguage = ({ className }: { className?: string }) => (
 );
 
 /** A flask: the playground where a prompt is tried before it is saved. */
+/** A deck: two panels sharing a spine. Used for collections. */
+export const IconLibrary = ({ className }: { className?: string }) => (
+  <Svg className={className}>
+    <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H9v16H5.5A1.5 1.5 0 0 1 4 18.5z" />
+    <path d="M12 4h4.5A1.5 1.5 0 0 1 18 5.5v13a1.5 1.5 0 0 1-1.5 1.5H12" />
+  </Svg>
+);
+
 export const IconFlask = ({ className }: { className?: string }) => (
   <Svg className={className}>
     <path d="M9 3.5h6M10 3.5v5.2L4.8 18a2 2 0 0 0 1.7 3h11a2 2 0 0 0 1.7-3L14 8.7V3.5" />

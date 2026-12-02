@@ -135,3 +135,45 @@ test('a conversation can be tagged, and the tag finds it in the palette', async 
   await page.getByRole('button', { name: 'Remove tag chapter-4' }).click();
   await expect(page.getByText('#chapter-4')).toHaveCount(0);
 });
+
+test('the collections gallery creates, fills, renames and deletes a collection', async ({
+  page,
+}) => {
+  const name = `Gallery ${Date.now()}`;
+  await page.goto('/collections', { waitUntil: 'networkidle' });
+
+  const gallery = page.getByRole('list', { name: 'Collections' });
+  await page.getByLabel('New collection name').fill(name);
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(
+    gallery.getByRole('button', { name: new RegExp(name) }),
+  ).toBeVisible({ timeout: 15_000 });
+
+  // A collection is a workspace, so the page reuses the topic's own uploader.
+  const panel = page.getByRole('region', { name: 'Collection' });
+  const fileInput = page.locator('input[type="file"]');
+  await fileInput.setInputFiles({
+    name: 'gallery-source.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('A shared source lives in the collection. '.repeat(20)),
+  });
+  await expect(panel.getByText('gallery-source.txt')).toBeVisible({
+    timeout: 30_000,
+  });
+
+  // Rename through the panel; the list follows.
+  await panel.getByRole('button', { name: 'Rename' }).click();
+  const renamed = `${name} renamed`;
+  await panel.getByLabel('Collection name').fill(renamed);
+  await panel.getByRole('button', { name: 'Save' }).click();
+  await expect(
+    gallery.getByRole('button', { name: new RegExp(renamed) }),
+  ).toBeVisible({ timeout: 15_000 });
+
+  // Delete it: the gallery empties for that row.
+  page.once('dialog', (dialog) => void dialog.accept());
+  await panel.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(
+    gallery.getByRole('button', { name: new RegExp(renamed) }),
+  ).toHaveCount(0, { timeout: 15_000 });
+});

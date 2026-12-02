@@ -3425,6 +3425,31 @@ try {
       ),
     );
 
+    // The gallery can rename a collection and delete it again; deleting takes
+    // its sources with it and leaves the topic working.
+    const renamed = await fetchJson('/trpc/collection.update', {
+      method: 'POST',
+      body: JSON.stringify({
+        collectionId,
+        name: 'Renamed collection',
+      }),
+    });
+    print(
+      'collection.update renames a collection',
+      renamed.body?.result?.data?.name === 'Renamed collection',
+    );
+    const renamedList = await fetchJson(
+      `/trpc/collection.list?input=${encodeURIComponent(JSON.stringify({ topicId: collectionTopicId }))}`,
+      { method: 'GET' },
+    );
+    print(
+      'the rename is visible through collection.list',
+      (renamedList.body?.result?.data ?? []).some(
+        (item: { id?: string; name?: string }) =>
+          item.id === collectionId && item.name === 'Renamed collection',
+      ),
+    );
+
     // Retrieval includes the collection: a golden question that only the
     // collection's document can answer is scored against it.
     await fetchJson('/trpc/evaluation.create', {

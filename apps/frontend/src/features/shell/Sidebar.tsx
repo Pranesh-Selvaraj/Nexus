@@ -12,6 +12,7 @@ import {
   IconHome,
   IconNotes,
   IconLanguage,
+  IconLibrary,
   IconLogout,
   IconSettings,
   IconTopics,
@@ -29,6 +30,7 @@ export type PortalPage =
   | 'topics'
   | 'notes'
   | 'calendar'
+  | 'collections'
   | 'playground'
   | 'topic'
   | 'settings';
@@ -229,6 +231,19 @@ export function Sidebar({
         >
           <IconNotes />
           {!collapsed && t('nav.notes')}
+        </button>
+        <button
+          className={
+            collapsed
+              ? navItemCompact(page === 'collections')
+              : navItem(page === 'collections')
+          }
+          onClick={() => onNavigate('collections')}
+          aria-label={t('nav.collections')}
+          title={collapsed ? t('nav.collections') : undefined}
+        >
+          <IconLibrary />
+          {!collapsed && t('nav.collections')}
         </button>
         <button
           className={

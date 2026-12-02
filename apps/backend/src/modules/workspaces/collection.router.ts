@@ -112,6 +112,80 @@ export const collectionRouter = t.router({
       return toCollection({ ...row, documentCount: 0 });
     }),
 
+  /** Rename or re-describe a collection (its editors may). */
+  update: protectedProcedure
+    .input(
+      z.object({
+        collectionId: z.string().uuid(),
+        name: z.string().trim().min(1).max(120).optional(),
+        description: z.string().trim().max(500).optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }): Promise<CollectionDTO> => {
+      await assertWorkspaceAccessTrpc(
+        ctx.user!.id,
+        input.collectionId,
+        'editor',
+      );
+      const [row] = await db
+        .update(workspaces)
+        .set({
+          ...(input.name !== undefined ? { name: input.name } : {}),
+          ...(input.description !== undefined
+            ? { description: input.description }
+            : {}),
+        })
+        .where(
+          and(
+            eq(workspaces.id, input.collectionId),
+            eq(workspaces.isCollection, true),
+          ),
+        )
+        .returning({
+          id: workspaces.id,
+          name: workspaces.name,
+          description: workspaces.description,
+          createdAt: workspaces.createdAt,
+        });
+      if (!row) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'Collection not found',
+        });
+      }
+      return toCollection({ ...row, documentCount: 0 });
+    }),
+
+  /**
+   * Delete a collection. Its sources go with it and the attachment rows cascade;
+   * topics that included it keep working, minus those sources.
+   */
+  remove: protectedProcedure
+    .input(z.object({ collectionId: z.string().uuid() }))
+    .mutation(async ({ ctx, input }): Promise<{ deleted: boolean }> => {
+      await assertWorkspaceAccessTrpc(
+        ctx.user!.id,
+        input.collectionId,
+        'owner',
+      );
+      const [row] = await db
+        .delete(workspaces)
+        .where(
+          and(
+            eq(workspaces.id, input.collectionId),
+            eq(workspaces.isCollection, true),
+          ),
+        )
+        .returning({ id: workspaces.id });
+      if (!row) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'Collection not found',
+        });
+      }
+      return { deleted: true };
+    }),
+
   /** Attach a readable collection to a topic the caller can edit. */
   attach: protectedProcedure
     .input(

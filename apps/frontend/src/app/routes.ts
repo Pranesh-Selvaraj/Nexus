@@ -27,6 +27,7 @@ export type Route =
   | { name: 'conversation'; id: string }
   | { name: 'notes' }
   | { name: 'calendar' }
+  | { name: 'collections' }
   | { name: 'playground' }
   | { name: 'settings' }
   | { name: 'share'; token: string }
@@ -86,6 +87,10 @@ export function parsePath(pathname: string): Route {
 
   if (root === 'calendar' && rest.length === 0) return { name: 'calendar' };
 
+  if (root === 'collections' && rest.length === 0) {
+    return { name: 'collections' };
+  }
+
   if (root === 'playground' && rest.length === 0) return { name: 'playground' };
 
   if (root === 'settings' && rest.length === 0) return { name: 'settings' };
@@ -119,6 +124,8 @@ export function pathFor(route: Route): string {
       return '/notes';
     case 'calendar':
       return '/calendar';
+    case 'collections':
+      return '/collections';
     case 'playground':
       return '/playground';
     case 'settings':
@@ -140,6 +147,7 @@ export function portalPageFor(
   | 'topics'
   | 'notes'
   | 'calendar'
+  | 'collections'
   | 'playground'
   | 'topic'
   | 'settings' {
@@ -153,6 +161,8 @@ export function portalPageFor(
       return 'notes';
     case 'calendar':
       return 'calendar';
+    case 'collections':
+      return 'collections';
     case 'playground':
       return 'playground';
     case 'settings':

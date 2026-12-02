@@ -22,6 +22,7 @@ export function TopicList({
     | 'topics'
     | 'notes'
     | 'calendar'
+    | 'collections'
     | 'playground'
     | 'topic'
     | 'settings';
