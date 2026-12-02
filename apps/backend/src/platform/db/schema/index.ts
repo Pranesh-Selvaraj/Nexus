@@ -12,3 +12,4 @@ export * from './prompts.js';
 export * from './settings.js';
 export * from './voice.js';
 export * from './language.js';
+export * from './notifications.js';

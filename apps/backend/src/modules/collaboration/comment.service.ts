@@ -15,6 +15,7 @@ import {
 } from '../../platform/db/schema/index.js';
 import { ApiError } from '../../platform/errors.js';
 import { assertWorkspaceAccess } from '../workspaces/access.service.js';
+import { notify, topicAudience } from '../notifications/service.js';
 
 type CommentRow = typeof comments.$inferSelect;
 
@@ -123,6 +124,19 @@ export async function createComment(
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);
+  // Everyone else who can read this topic gets one line: a discussion is the
+  // reason a shared topic exists, and it should not require polling.
+  void (async () => {
+    const audience = await topicAudience(input.workspaceId, userId);
+    const preview = input.bodyMd.replace(/\s+/g, ' ').trim().slice(0, 140);
+    await notify({
+      userIds: audience,
+      kind: 'comment',
+      title: `${author?.name || author?.email || 'Someone'} commented in this topic`,
+      body: preview,
+      href: `/topics/${input.workspaceId}/practice/notes`,
+    });
+  })();
   return toDTO(
     created,
     { userId, role },

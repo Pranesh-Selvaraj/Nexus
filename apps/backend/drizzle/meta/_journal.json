@@ -246,6 +246,13 @@
       "when": 1796219234431,
       "tag": "0034_charming_randall",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796221814566,
+      "tag": "0035_dashing_nightshade",
+      "breakpoints": true
     }
   ]
 }

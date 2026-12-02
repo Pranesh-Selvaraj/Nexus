@@ -9,6 +9,7 @@ export * from './contracts/evaluation.js';
 export * from './contracts/language.js';
 export * from './contracts/dashboard.js';
 export * from './contracts/packs.js';
+export * from './contracts/notifications.js';
 export * from './contracts/openai-compat.js';
 export * from './contracts/personas.js';
 export * from './contracts/playground.js';

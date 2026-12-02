@@ -3057,6 +3057,75 @@ try {
     });
   }
 
+  // --- notifications ---------------------------------------------------
+  {
+    // A comment by another member of the topic is the event that rings the bell
+    // for everyone else who can read it.
+    const notifyTopic = await fetchJson('/trpc/workspace.create', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Notifications topic' }),
+    });
+    const notifyTopicId = notifyTopic.body?.result?.data?.id;
+    const before = await fetchJson('/trpc/notifications.list', {
+      method: 'GET',
+    });
+    const beforeUnread = before.body?.result?.data?.unread ?? 0;
+
+    // The local user is the only account on this instance, so a real comment
+    // has no recipient besides its author. The read/clear path is exercised
+    // below with a seeded row, which is what the bell actually calls.
+    {
+      const pg = await import('pg');
+      const client = new pg.Client({
+        connectionString: process.env.DATABASE_URL,
+      });
+      await client.connect();
+      const owner = await client.query(
+        `SELECT id FROM users WHERE email = $1 LIMIT 1`,
+        [process.env.LOCAL_USER_EMAIL ?? 'local@nexus.dev'],
+      );
+      await client.query(
+        `INSERT INTO notifications (user_id, kind, title, body, href)
+         VALUES ($1, 'comment', 'Someone commented in this topic', 'A preview', $2)`,
+        [owner.rows[0]?.id, `/topics/${notifyTopicId}`],
+      );
+      await client.end();
+    }
+
+    const listed = await fetchJson('/trpc/notifications.list', {
+      method: 'GET',
+    });
+    const listedData = listed.body?.result?.data ?? {};
+    print(
+      'notifications.list returns the item and the unread count',
+      listedData.unread === beforeUnread + 1 &&
+        (listedData.items ?? []).some(
+          (item: { title: string; read: boolean }) =>
+            item.title === 'Someone commented in this topic' && !item.read,
+        ),
+      { unread: listedData.unread, before: beforeUnread },
+    );
+
+    const cleared = await fetchJson('/trpc/notifications.markRead', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+    const after = await fetchJson('/trpc/notifications.list', {
+      method: 'GET',
+    });
+    print(
+      'notifications.markRead clears the unread count',
+      cleared.body?.result?.data?.updated >= 1 &&
+        after.body?.result?.data?.unread === 0,
+      { updated: cleared.body?.result?.data?.updated },
+    );
+
+    await fetchJson('/trpc/workspace.delete', {
+      method: 'POST',
+      body: JSON.stringify({ workspaceId: notifyTopicId }),
+    });
+  }
+
   // --- playground ------------------------------------------------------
   {
     // A raw completion: no retrieval, no conversation, nothing stored.

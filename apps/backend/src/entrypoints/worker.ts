@@ -35,6 +35,7 @@ import {
   deliverWebhook,
   emitWebhookEvent,
 } from '../modules/webhooks/webhook.service.js';
+import { notify } from '../modules/notifications/service.js';
 import { runAutomations } from '../modules/automations/automation.service.js';
 import { sanitizeForLog } from '../shared/sanitize.js';
 import { storage } from '../platform/storage/index.js';
@@ -314,6 +315,16 @@ worker.on('failed', async (job, err) => {
           workspaceId: owner.workspaceId,
           error: sanitizeForLog(err.message),
         },
+      });
+
+      // The owner also gets an in-app notification: a failed source is invisible
+      // otherwise until someone opens the topic and wonders why answers ignore it.
+      await notify({
+        userIds: [owner.ownerId],
+        kind: 'document',
+        title: 'A source could not be indexed',
+        body: sanitizeForLog(err.message).slice(0, 200),
+        href: `/topics/${owner.workspaceId}`,
       });
 
       // Automations get the same event (#139): a rule can notify or log when
