@@ -98,6 +98,9 @@ const server = createServer(async (req, res) => {
         object: 'list',
         data: [
           { id: 'stub-chat-model', object: 'model' },
+          // A second chat model, so side-by-side comparison has something to
+          // compare. The embedding model is excluded from chat pickers.
+          { id: 'stub-chat-model-b', object: 'model' },
           { id: 'stub-embedding-model', object: 'model' },
         ],
       });

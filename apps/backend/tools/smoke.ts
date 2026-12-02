@@ -3300,6 +3300,80 @@ try {
     );
   }
 
+  // --- comparing models inside a conversation -------------------------
+  {
+    const compareTopic = await fetchJson('/trpc/workspace.create', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Compare models' }),
+    });
+    const compareTopicId = compareTopic.body?.result?.data?.id;
+    const compareFile = new FormData();
+    compareFile.append('workspaceId', compareTopicId ?? '');
+    compareFile.append(
+      'file',
+      new File(
+        [
+          'Hybrid retrieval fuses vector similarity and keyword search. '.repeat(
+            20,
+          ),
+        ],
+        'compare-source.txt',
+        { type: 'text/plain' },
+      ),
+    );
+    await fetch(`${BASE}/api/upload`, { method: 'POST', body: compareFile });
+    // Wait for the document to be usable: a comparison with no evidence would
+    // pass the shape checks while proving nothing.
+    for (let i = 0; i < 20; i++) {
+      await sleep(1000);
+      const list = await fetchJson(
+        `/trpc/document.listByWorkspace?input=${encodeURIComponent(JSON.stringify({ workspaceId: compareTopicId }))}`,
+        { method: 'GET' },
+      );
+      if ((list.body?.result?.data ?? [])[0]?.status === 'ready') break;
+    }
+
+    const compared = await fetchJson('/trpc/chat.compareAnswers', {
+      method: 'POST',
+      body: JSON.stringify({
+        workspaceId: compareTopicId,
+        question: 'What does hybrid retrieval fuse?',
+        models: ['stub-a', 'stub-b'],
+      }),
+    });
+    const columns = compared.body?.result?.data?.results ?? [];
+    print(
+      'chat.compareAnswers returns one column per model',
+      columns.length === 2 &&
+        columns.every((column: { content: string | null }) => !!column.content),
+      columns,
+    );
+    print(
+      'every compared column is given the same evidence',
+      (compared.body?.result?.data?.sources ?? []).length > 0,
+      (compared.body?.result?.data?.sources ?? []).length,
+    );
+
+    const tooFew = await fetchJson('/trpc/chat.compareAnswers', {
+      method: 'POST',
+      body: JSON.stringify({
+        workspaceId: compareTopicId,
+        question: 'What does hybrid retrieval fuse?',
+        models: ['only-one'],
+      }),
+    });
+    print(
+      'chat.compareAnswers rejects a single model',
+      tooFew.body?.error?.data?.code === 'BAD_REQUEST',
+      tooFew.body?.error?.data?.code,
+    );
+
+    await fetchJson('/trpc/workspace.delete', {
+      method: 'POST',
+      body: JSON.stringify({ workspaceId: compareTopicId }),
+    });
+  }
+
   // --- conversation tags ----------------------------------------------
   {
     const tagTopic = await fetchJson('/trpc/workspace.create', {

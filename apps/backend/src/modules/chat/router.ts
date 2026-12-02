@@ -23,6 +23,9 @@ import {
   tagsInputSchema,
   conversationIdSchema,
   conversationSettingsInputSchema,
+  compareAnswersInputSchema,
+  CHAT_COMPARE_MAX_MODELS,
+  type CompareAnswersResult,
   workspaceIdSchema,
 } from '@nexus/contracts';
 
@@ -33,6 +36,7 @@ import {
   workspaceEditPredicate,
 } from '../workspaces/access.service.js';
 import { assertWorkspaceAccessTrpc } from '../workspaces/access.trpc.js';
+import { compareAnswers } from './compare.service.js';
 import {
   conversations,
   documents,
@@ -687,6 +691,33 @@ export const chatRouter = t.router({
       conversations: Number(row.conversations),
     }));
   }),
+
+  /**
+   * The same grounded question, answered by 2-4 models side by side.
+   *
+   * Nothing is stored: this is a comparison, not a turn. Keeping a column sends
+   * that answer through the normal chat path, where it is persisted and cited.
+   */
+  compareAnswers: protectedProcedure
+    .input(compareAnswersInputSchema)
+    .mutation(async ({ ctx, input }): Promise<CompareAnswersResult> => {
+      await assertWorkspaceAccessTrpc(ctx.user.id, input.workspaceId, 'reader');
+      const models = [...new Set(input.models.map((model) => model.trim()))]
+        .filter((model) => model !== '')
+        .slice(0, CHAT_COMPARE_MAX_MODELS);
+      if (models.length < 2) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Comparing needs at least two different models',
+        });
+      }
+      return compareAnswers({
+        workspaceId: input.workspaceId,
+        question: input.question,
+        models,
+        persona: input.persona,
+      });
+    }),
 
   /**
    * Rename a tag everywhere it is used, or remove it (`to: null`).

@@ -47,6 +47,7 @@ import {
 } from './commands';
 import { EvidenceDock } from './EvidenceDock';
 import { StructuredAnswer } from './StructuredAnswer';
+import { ComparePanel, type CompareColumn } from './ComparePanel';
 import { parseStructuredAnswers } from './structured';
 import { SourceViewer } from './SourceViewer';
 import {
@@ -103,6 +104,18 @@ export function ChatPanel({
   // Per-conversation model overrides (issue #135). Empty means "follow the
   // instance default", which is what the server does when the field is absent.
   const [model, setModel] = useState('');
+  // Comparing models: two or more, chosen from the same list the model picker
+  // uses. The comparison is transient — see `ComparePanel`.
+  const [compareModels, setCompareModels] = useState<string[]>([]);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [comparison, setComparison] = useState<{
+    question: string;
+    columns: CompareColumn[];
+    sources: Source[];
+    pending: boolean;
+    /** Sent through the normal path after "Keep this answer". */
+    keepModel: string | null;
+  } | null>(null);
   const [reasoningEffort, setReasoningEffort] = useState('');
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const modelOptions = trpc.chat.modelOptions.useQuery(undefined, {
@@ -330,6 +343,57 @@ export function ChatPanel({
       }
     },
   });
+  const compareAnswers = trpc.chat.compareAnswers.useMutation({
+    onError: (error) => toast.push({ kind: 'error', message: error.message }),
+  });
+
+  /**
+   * Ask the same grounded question of every chosen model. Nothing is stored:
+   * the panel's "Keep this answer" re-asks through the normal path, which is the
+   * only way an answer becomes a turn.
+   */
+  function runComparison(question: string): void {
+    const models = compareModels;
+    setComparison({
+      question,
+      columns: models.map((each) => ({
+        model: each,
+        content: null,
+        error: null,
+      })),
+      sources: [],
+      pending: true,
+      keepModel: null,
+    });
+    setInput('');
+    viewState.current.setDraft('');
+    compareAnswers.mutate(
+      { workspaceId, question, models, persona: persona ?? undefined },
+      {
+        onSuccess: (result) =>
+          setComparison({
+            question,
+            columns: result.results,
+            sources: result.sources,
+            pending: false,
+            keepModel: null,
+          }),
+        onError: (error) =>
+          setComparison({
+            question,
+            columns: models.map((each) => ({
+              model: each,
+              content: null,
+              error: error.message,
+            })),
+            sources: [],
+            pending: false,
+            keepModel: null,
+          }),
+      },
+    );
+  }
+
   const setTags = trpc.chat.setTags.useMutation({
     onSuccess: () => {
       void utils.chat.listByWorkspace.invalidate({ workspaceId });
@@ -640,7 +704,26 @@ export function ChatPanel({
     );
   }
 
-  function handleSend(override?: string, conversationOverride?: string | null) {
+  /**
+   * What the composer's send does: route to a comparison when models are chosen,
+   * otherwise send the turn. Kept separate from `handleSend` so "Keep this
+   * answer" can send directly without re-entering the comparison.
+   */
+  function submit(override?: string): void {
+    const message = (override ?? input).trim();
+    if (!message) return;
+    if (compareModels.length >= 2) {
+      runComparison(message);
+      return;
+    }
+    handleSend(override);
+  }
+
+  function handleSend(
+    override?: string,
+    conversationOverride?: string | null,
+    modelOverride?: string,
+  ) {
     const message = (override ?? input).trim();
     if (!message) return;
     // An answer is already streaming: keep the question instead of dropping it.
@@ -696,7 +779,7 @@ export function ChatPanel({
         imageDocumentIds.length > 0 ? imageDocumentIds : undefined,
       visionMode: imageDocumentIds.length > 0 ? visionMode : undefined,
       temporary: temporary || undefined,
-      model: model || undefined,
+      model: (modelOverride ?? model) || undefined,
       reasoningEffort: reasoningEffort || undefined,
       // Omitted when grounded, so the wire stays unchanged for the common case.
       ...(grounded ? {} : { grounded: false }),
@@ -994,7 +1077,7 @@ export function ChatPanel({
     }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      handleSend();
+      submit();
     }
   }
 
@@ -1755,6 +1838,27 @@ export function ChatPanel({
           {/* Composer */}
           <div className="border-t border-zinc-800 p-3 md:p-4">
             <div className="mx-auto max-w-3xl">
+              {comparison && (
+                <ComparePanel
+                  question={comparison.question}
+                  columns={comparison.columns}
+                  sources={comparison.sources}
+                  pending={comparison.pending}
+                  onKeep={(kept) => {
+                    const question = comparison.question;
+                    setComparison(null);
+                    setCompareModels([]);
+                    // Asking through the normal path is what makes the kept
+                    // answer a real, persisted turn.
+                    setModel(kept);
+                    handleSend(question, undefined, kept);
+                  }}
+                  onDismiss={() => {
+                    setComparison(null);
+                    setCompareModels([]);
+                  }}
+                />
+              )}
               {personas.data && personas.data.length > 0 && (
                 <div className="mb-2 flex items-center gap-2">
                   <label
@@ -1999,6 +2103,76 @@ export function ChatPanel({
                     {temporary ? 'Temporary' : 'Temporary off'}
                   </button>
 
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setCompareOpen((open) => !open)}
+                      aria-label="Compare models"
+                      aria-haspopup="listbox"
+                      aria-expanded={compareOpen}
+                      className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] transition-colors ${
+                        compareModels.length >= 2
+                          ? 'border-nexus-600 bg-nexus-600/20 text-nexus-200'
+                          : 'border-zinc-800 text-zinc-400 hover:bg-surface-hover'
+                      }`}
+                    >
+                      Compare
+                      {compareModels.length > 0 && (
+                        <span className="tabular-nums">
+                          {compareModels.length}
+                        </span>
+                      )}
+                    </button>
+                    {compareOpen && (
+                      <div
+                        role="listbox"
+                        aria-label="Models to compare"
+                        aria-multiselectable="true"
+                        className="absolute bottom-full end-0 z-20 mb-1 max-h-64 w-64 overflow-y-auto rounded-xl border border-line bg-popover p-1 shadow-2xl"
+                      >
+                        <p className="px-2 py-1 text-[10px] leading-relaxed text-zinc-500">
+                          Pick 2-4 models. The next question goes to all of them
+                          with the same sources.
+                        </p>
+                        {(modelOptions.data?.models ?? []).map((option) => {
+                          const chosen = compareModels.includes(option.id);
+                          return (
+                            <button
+                              key={option.id}
+                              type="button"
+                              role="option"
+                              aria-selected={chosen}
+                              onClick={() =>
+                                setCompareModels((prev) =>
+                                  chosen
+                                    ? prev.filter((id) => id !== option.id)
+                                    : prev.length >= 4
+                                      ? prev
+                                      : [...prev, option.id],
+                                )
+                              }
+                              className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-[11px] transition-colors hover:bg-surface-hover ${
+                                chosen ? 'text-zinc-100' : 'text-zinc-400'
+                              }`}
+                            >
+                              <span aria-hidden className="w-3 text-nexus-400">
+                                {chosen ? '✓' : ''}
+                              </span>
+                              <span className="min-w-0 flex-1 truncate font-mono">
+                                {option.id}
+                              </span>
+                            </button>
+                          );
+                        })}
+                        {(modelOptions.data?.models ?? []).length === 0 && (
+                          <p className="px-2 py-2 text-[11px] text-zinc-500">
+                            This endpoint did not list its models.
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
                   <div>
                     <button
                       type="button"
@@ -2238,7 +2412,7 @@ export function ChatPanel({
                     onTranscript={(text) => {
                       setInput(text);
                       composerRef.current?.focus();
-                      if (voiceConfig.data?.autoSend) handleSend(text);
+                      if (voiceConfig.data?.autoSend) submit(text);
                     }}
                   />
                   {streaming ? (
@@ -2252,7 +2426,7 @@ export function ChatPanel({
                     </button>
                   ) : (
                     <button
-                      onClick={() => handleSend()}
+                      onClick={() => submit()}
                       disabled={!input.trim()}
                       aria-label={streaming ? 'Queue message' : 'Send message'}
                       title={streaming ? 'Queue for after this answer' : 'Send'}

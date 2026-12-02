@@ -100,3 +100,58 @@ test('a diff answer distinguishes added and removed lines', async ({
     log.getByText('const ordered = fused.sort(byScore);'),
   ).toBeVisible();
 });
+
+test('a comparison asks two models the same grounded question', async ({
+  page,
+}) => {
+  await topicWithSource(page, `Compare E2E ${Date.now()}`);
+
+  await page.getByRole('button', { name: 'Compare models' }).click();
+  const picker = page.getByRole('listbox', { name: 'Models to compare' });
+  await picker
+    .getByRole('option', { name: 'stub-chat-model', exact: true })
+    .click();
+  await picker
+    .getByRole('option', { name: 'stub-chat-model-b', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'Compare models' }).click();
+
+  const composer = page.getByRole('textbox', { name: 'Message' });
+  await composer.fill('What does hybrid retrieval fuse?');
+  await composer.press('Enter');
+
+  const comparison = page.getByRole('region', { name: 'Model comparison' });
+  await expect(comparison).toBeVisible({ timeout: 30_000 });
+  await expect(
+    comparison.getByRole('article', {
+      name: 'Answer from stub-chat-model',
+      exact: true,
+    }),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(
+    comparison.getByRole('article', {
+      name: 'Answer from stub-chat-model-b',
+      exact: true,
+    }),
+  ).toBeVisible();
+  // Both columns were given the same evidence.
+  await expect(comparison.getByText(/shared source/)).toBeVisible();
+
+  // Nothing was stored: the transcript has no answer yet.
+  await expect(
+    page.getByRole('log').getByText(/Stub answer: Nexus/),
+  ).toHaveCount(0);
+
+  // Keeping one answer asks through the normal path, so it becomes a turn.
+  await comparison
+    .getByRole('article', { name: 'Answer from stub-chat-model-b' })
+    .getByRole('button', { name: 'Keep this answer' })
+    .click();
+  await expect(
+    page
+      .getByRole('log')
+      .getByText(/Stub answer: Nexus/)
+      .first(),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(comparison).toHaveCount(0);
+});

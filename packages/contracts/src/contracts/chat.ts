@@ -195,3 +195,40 @@ export const conversationSettingsInputSchema = z.object({
 export type ConversationSettingsInput = z.infer<
   typeof conversationSettingsInputSchema
 >;
+
+/**
+ * Comparing models inside a conversation.
+ *
+ * One retrieval pass, then the same grounded question to 2-4 models: the sources
+ * and their citation numbers are identical across columns, so a difference is a
+ * difference in the answer, not in the evidence. Nothing is stored — keeping an
+ * answer sends it again through the normal chat path.
+ */
+export const CHAT_COMPARE_MAX_MODELS = 4;
+
+export const compareAnswersInputSchema = z.object({
+  conversationId: conversationIdSchema.optional(),
+  workspaceId: z.string().uuid(),
+  question: z.string().trim().min(1).max(8000),
+  models: z
+    .array(z.string().min(1).max(120))
+    .min(2)
+    .max(CHAT_COMPARE_MAX_MODELS),
+  persona: z.string().max(60).optional(),
+});
+export type CompareAnswersInput = z.infer<typeof compareAnswersInputSchema>;
+
+export const compareAnswersResultSchema = z.object({
+  /** One entry per requested model, in request order. */
+  results: z.array(
+    z.object({
+      model: z.string(),
+      content: z.string().nullable(),
+      error: z.string().nullable(),
+    }),
+  ),
+  /** The evidence every column was given, with its citation numbers. */
+  sources: z.array(sourceSchema),
+  query: z.string(),
+});
+export type CompareAnswersResult = z.infer<typeof compareAnswersResultSchema>;
