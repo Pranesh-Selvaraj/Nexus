@@ -22,14 +22,7 @@ export function TopicList({
   onBrowse,
   onDeleted,
 }: {
-  page:
-    | 'home'
-    | 'topics'
-    | 'notes'
-    | 'calendar'
-    | 'playground'
-    | 'topic'
-    | 'settings';
+  page: 'home' | 'topics' | 'notes' | 'calendar' | 'topic' | 'settings';
   topicId: string | null;
   onOpenTopic: (id: string) => void;
   onBrowse: () => void;

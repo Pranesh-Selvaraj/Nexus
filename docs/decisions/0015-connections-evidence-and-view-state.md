@@ -440,6 +440,10 @@ read that conversation — they are labels, not access control.
 
 ### 25. The playground is a raw completion, not a chat
 
+> **Superseded by ADR 0018.** The playground was removed; comparing models now
+> happens inside a conversation (decision 37), where the answers are grounded in
+> the same evidence.
+
 `playground.run` sends the caller's turns and optional system prompt to the chat
 provider with no retrieval, no conversation row and no persistence, returning the
 content, the model the provider reports and the token usage. It is a route

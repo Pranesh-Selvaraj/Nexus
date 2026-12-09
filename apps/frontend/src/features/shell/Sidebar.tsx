@@ -8,7 +8,6 @@ import { IconPanelLeft } from '../../components/Icons';
 import {
   IconChevronUpDown,
   IconCalendar,
-  IconFlask,
   IconHome,
   IconNotes,
   IconLanguage,
@@ -25,13 +24,7 @@ import { RecentChats } from './RecentChats';
 import { TopicList } from './TopicList';
 
 export type PortalPage =
-  | 'home'
-  | 'topics'
-  | 'notes'
-  | 'calendar'
-  | 'playground'
-  | 'topic'
-  | 'settings';
+  'home' | 'topics' | 'notes' | 'calendar' | 'topic' | 'settings';
 
 interface Props {
   appName: string;
@@ -232,19 +225,6 @@ export function Sidebar({
         >
           <IconNotes />
           {!collapsed && t('nav.notes')}
-        </button>
-        <button
-          className={
-            collapsed
-              ? navItemCompact(page === 'playground')
-              : navItem(page === 'playground')
-          }
-          onClick={() => onNavigate('playground')}
-          aria-label={t('nav.playground')}
-          title={collapsed ? t('nav.playground') : undefined}
-        >
-          <IconFlask />
-          {!collapsed && t('nav.playground')}
         </button>
         <button
           className={

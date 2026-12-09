@@ -137,14 +137,6 @@ export const IconLanguage = ({ className }: { className?: string }) => (
   </Svg>
 );
 
-/** A flask: the playground where a prompt is tried before it is saved. */
-export const IconFlask = ({ className }: { className?: string }) => (
-  <Svg className={className}>
-    <path d="M9 3.5h6M10 3.5v5.2L4.8 18a2 2 0 0 0 1.7 3h11a2 2 0 0 0 1.7-3L14 8.7V3.5" />
-    <path d="M7.2 14h9.6" />
-  </Svg>
-);
-
 /** A bell: notifications waiting for you. */
 export const IconBell = ({ className }: { className?: string }) => (
   <Svg className={className}>

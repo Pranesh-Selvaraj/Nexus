@@ -42,12 +42,6 @@ const CalendarPage = lazy(() =>
   })),
 );
 
-const PlaygroundPage = lazy(() =>
-  import('../features/playground/PlaygroundPage').then((module) => ({
-    default: module.PlaygroundPage,
-  })),
-);
-
 const NotesPage = lazy(() =>
   import('../features/notes/NotesPage').then((m) => ({
     default: m.NotesPage,
@@ -255,13 +249,11 @@ export default function App() {
               ? { name: 'notes' }
               : next === 'calendar'
                 ? { name: 'calendar' }
-                : next === 'playground'
-                  ? { name: 'playground' }
-                  : next === 'settings'
-                    ? { name: 'settings' }
-                    : route.name === 'topic'
-                      ? route
-                      : { name: 'topics' },
+                : next === 'settings'
+                  ? { name: 'settings' }
+                  : route.name === 'topic'
+                    ? route
+                    : { name: 'topics' },
       );
       setSidebarOpen(false);
     },
@@ -424,7 +416,6 @@ export default function App() {
                 onBackHome={() => navigate({ name: 'home' })}
               />
             ))}
-          {route.name === 'playground' && <PlaygroundPage />}
           {route.name === 'notes' && <NotesPage />}
           {route.name === 'calendar' && (
             <CalendarPage

@@ -12,7 +12,6 @@ export * from './contracts/packs.js';
 export * from './contracts/notifications.js';
 export * from './contracts/openai-compat.js';
 export * from './contracts/personas.js';
-export * from './contracts/playground.js';
 export * from './contracts/prompts.js';
 export * from './contracts/providers.js';
 export * from './contracts/quizzes.js';

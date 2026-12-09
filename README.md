@@ -518,8 +518,6 @@ Inheritance is resolved on the server: a role with an empty base URL, key or mod
 
 **Previews.** Hovering a topic or a recent chat in the rail shows what is inside without opening it: a topic's kind, role and source count (or "no sources yet"), and a chat's topic, size, when it last changed and **the last answer**, so a three-week-old conversation is recognisable at a glance. The card also opens on keyboard focus, closes on Escape or scroll, and fetches the answer only while it is open.
 
-**Compare models.** The playground has a _Compare models_ mode: name two to four models, send the same turns and system prompt to each, and read the answers side by side with their own token counts. Each call settles independently, so a model that fails shows its error in its own card instead of hiding the others — and nothing is ranked or merged automatically. The same turns go to every model, which is what makes the comparison mean something.
-
 ### Notifications
 
 The sidebar bell carries an unread count and opens a list of things that happened while you were elsewhere: **a comment on a topic you can read**, and **a source that failed to index** (with the reason and a link to the topic). Notifications are personal, so every read and clear is scoped to the caller; opening the panel marks everything read, and "mark all read" is explicit. It polls once a minute rather than opening a socket — notifications are low-volume, and a second realtime channel would be a lot of machinery for a badge.
@@ -540,10 +538,6 @@ curl -s http://localhost:3000/api/v1/chat/completions \
 - The request needs an API key with the **`ask`** scope (Settings → Access & integrations → API keys); workspace access is checked with the same rule as the rest of the API, so a key cannot probe topic ids it cannot open.
 - The response is a standard `chat.completion` with `choices[0].message.content` and `usage`, plus a `nexus` object carrying the retrieval query and the cited sources (`nexus.sources`). `stream: true` returns OpenAI-shaped SSE chunks followed by `data: [DONE]`; the final chunk also carries `nexus`.
 - System messages in the request replace the instance's system prompt for that call; earlier user/assistant turns are used as history. Nothing is persisted — this is an integration surface, not a second chat history.
-
-### Playground
-
-`/playground` sends **exactly the turns you write** to the configured chat model — no retrieval, no conversation, nothing stored — with an optional system prompt and temperature. It is where an instruction is tuned before it becomes a saved prompt: **Save as prompt** hands the system prompt to the library, where it appears as a `/` command and its `{{variables}}` are asked for. It is a real route, so it is linkable and reachable from the sidebar or `⌘K`.
 
 ### Tagging conversations
 
