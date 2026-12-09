@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { UserDTO } from '@nexus/contracts';
 
 import { NexusLogo } from '../../components/NexusLogo';
+import { NexusLockup } from '../../components/NexusLockup';
 import { PopoverMenu, type MenuItem } from '../../components/PopoverMenu';
 import { IconPanelLeft } from '../../components/Icons';
 import {
@@ -145,20 +146,15 @@ export function Sidebar({
       <div
         className={`flex items-center py-3 ${collapsed ? 'flex-col gap-1.5 px-2' : 'justify-between px-3'}`}
       >
-        <button
-          onClick={() => onNavigate('home')}
-          className="flex min-w-0 items-center gap-2.5 rounded-lg py-0.5 text-zinc-100"
-          aria-label={appName}
-        >
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-surface-hover ring-1 ring-inset ring-line">
-            <NexusLogo className="h-3 w-[22px] text-nexus-400" />
-          </span>
-          {!collapsed && (
-            <span className="truncate text-[13px] font-semibold tracking-tight">
-              {appName}
-            </span>
-          )}
-        </button>
+        {!collapsed && (
+          <button
+            onClick={() => onNavigate('home')}
+            className="min-w-0 truncate rounded-lg py-0.5 text-[13px] font-semibold tracking-tight text-zinc-100"
+            aria-label={appName}
+          >
+            {appName}
+          </button>
+        )}
         {onClose ? (
           <button
             onClick={onClose}
@@ -244,7 +240,9 @@ export function Sidebar({
       {/* Topics, flat: filing a topic was more work than picking it from a
           short list, so the rail now shows one order and no folders (#158). */}
       {!collapsed && (
-        <div className="mt-5 flex min-h-0 flex-1 flex-col">
+        // min-h-0 + overflow-hidden: the topic and chat lists scroll inside this
+        // box instead of pushing their rows under the footer.
+        <div className="mt-5 flex min-h-0 flex-1 flex-col overflow-hidden">
           <TopicList
             page={page}
             topicId={topicId}
@@ -259,10 +257,34 @@ export function Sidebar({
         </div>
       )}
 
+      {/* Brand signature: the transparent lockup lives at the foot of the rail
+          instead of competing with navigation at the top-left. Home already
+          carries the lockup as its page hero, so it is not repeated there. */}
+      {page !== 'home' && (
+        <div
+          className={`mt-auto shrink-0 border-t border-line bg-rail px-3 py-2 ${
+            collapsed ? 'flex justify-center' : ''
+          }`}
+        >
+          <button
+            onClick={() => onNavigate('home')}
+            aria-label={appName}
+            title={appName}
+            className="rounded-lg py-1 text-zinc-500 transition-colors hover:text-zinc-300"
+          >
+            {collapsed ? (
+              <NexusLogo className="h-3.5 w-6.5" />
+            ) : (
+              <NexusLockup className="h-4 w-auto" title={appName} />
+            )}
+          </button>
+        </div>
+      )}
+
       {/* Notifications sit above the account menu: they are about you, but
           they are not settings. */}
       <div className="border-t border-line p-2">
-        <NotificationsBell onNavigate={openHref} />
+        <NotificationsBell onNavigate={openHref} collapsed={collapsed} />
       </div>
 
       {/* Account */}

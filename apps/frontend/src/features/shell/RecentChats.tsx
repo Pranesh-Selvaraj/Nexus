@@ -22,7 +22,7 @@ export function RecentChats({
   if (chats.length === 0) return null;
 
   return (
-    <div className="mt-3 border-t border-line px-2 pt-3">
+    <div className="mt-3 min-h-0 shrink border-t border-line px-2 pt-3">
       <div className="flex items-center justify-between px-1.5 pb-1">
         <p className="text-[11px] font-medium text-zinc-500">Chats</p>
         <button
@@ -64,7 +64,7 @@ export function RecentChats({
               )}
               <span
                 aria-hidden
-                className="shrink-0 text-[10px] text-zinc-600"
+                className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-[8px] font-semibold text-zinc-500"
                 title={chat.workspaceName}
               >
                 {chat.workspaceName.slice(0, 1).toUpperCase()}
