@@ -97,7 +97,7 @@ importers:
         version: 10.6.1
       openai:
         specifier: ^6.49.0
-        version: 6.49.0(@aws-sdk/credential-provider-node@3.972.94)(@smithy/signature-v4@5.7.5)(ws@8.22.2)(zod@4.6.7)
+        version: 6.49.0(@aws-sdk/credential-provider-node@3.972.94)(@smithy/signature-v4@5.7.5)(ws@8.23.0)(zod@4.6.7)
       pdf-parse:
         specifier: ^1.1.1
         version: 1.1.4
@@ -115,7 +115,7 @@ importers:
         version: 5.4.2
       ws:
         specifier: ^8.18.0
-        version: 8.22.2
+        version: 8.23.0
       zod:
         specifier: '>=4.6.6'
         version: 4.6.7
@@ -3335,6 +3335,18 @@ packages:
       utf-8-validate:
         optional: true
 
+  ws@8.23.0:
+    resolution: {integrity: sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==}
+    engines: {node: '>=10.0.0'}
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
+
   xml-name-validator@5.0.0:
     resolution: {integrity: sha512-EvGK8EJ3DhaHfbRlETOWAS5pO9MZITeauHKJyb8wyajUfQUenkIg2MvLDTZ4T/TgIcm3HU0TFBgWWboAZ30UHg==}
     engines: {node: '>=18'}
@@ -5832,11 +5844,11 @@ snapshots:
     dependencies:
       wrappy: 1.0.2
 
-  openai@6.49.0(@aws-sdk/credential-provider-node@3.972.94)(@smithy/signature-v4@5.7.5)(ws@8.22.2)(zod@4.6.7):
+  openai@6.49.0(@aws-sdk/credential-provider-node@3.972.94)(@smithy/signature-v4@5.7.5)(ws@8.23.0)(zod@4.6.7):
     optionalDependencies:
       '@aws-sdk/credential-provider-node': 3.972.94
       '@smithy/signature-v4': 5.7.5
-      ws: 8.22.2
+      ws: 8.23.0
       zod: 4.6.7
 
   option@0.2.4: {}
@@ -6614,6 +6626,8 @@ snapshots:
   wrappy@1.0.2: {}
 
   ws@8.22.2: {}
+
+  ws@8.23.0: {}
 
   xml-name-validator@5.0.0: {}
 
