@@ -49,7 +49,6 @@ import { EvidenceDock } from './EvidenceDock';
 import { StructuredAnswer } from './StructuredAnswer';
 import { ComparePanel, type CompareColumn } from './ComparePanel';
 import { parseStructuredAnswers } from './structured';
-import { SourceViewer } from './SourceViewer';
 import {
   dequeue,
   enqueue,
@@ -169,7 +168,7 @@ export function ChatPanel({
   const mentionDismissed = useRef<string | null>(null);
   // Evidence the learner asked to see: the sources of one answer, and - when
   // they clicked a `[n]` - the document to bring into view.
-  // Editing a question forks the conversation (the old answer is kept).
+  // Editing a question rewrites it in place and drops the turns after it.
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(
     null,
   );
@@ -180,10 +179,6 @@ export function ChatPanel({
   const pendingRef = useRef<PendingQuestion | null>(null);
   const queuedRef = useRef<QueuedQuestion[]>([]);
   // The document behind a citation, opened at the page it was cited from.
-  const [viewingSource, setViewingSource] = useState<{
-    documentId: string;
-    page: number | null;
-  } | null>(null);
   const [evidence, setEvidence] = useState<{
     sources: Source[];
     number: number | null;
@@ -334,7 +329,7 @@ export function ChatPanel({
     [documents.data],
   );
 
-  const forkConversation = trpc.chat.fork.useMutation();
+  const editMessage = trpc.chat.editMessage.useMutation();
   const selectAnswer = trpc.chat.selectAnswer.useMutation({
     onSuccess: () => {
       const conversationId = activeConversationId;
@@ -444,7 +439,7 @@ export function ChatPanel({
     onSuccess: (data) => {
       toast.push({
         kind: 'success',
-        message: `Created ${data.created.length} flashcard${data.created.length === 1 ? '' : 's'} — open Study to review.`,
+        message: `Created ${data.created.length} flashcard${data.created.length === 1 ? '' : 's'} — open Practice to review.`,
       });
       void utils.study.progress.invalidate({ workspaceId });
       void utils.study.decks.list.invalidate({ workspaceId });
@@ -833,10 +828,17 @@ export function ChatPanel({
     }
   }
 
-  function regenerate() {
-    if (pending || !activeConversationId) return;
+  /**
+   * Ask the last question again. `force` skips the "already streaming" guard for
+   * the edit path: the edit removes the old answer first, and `pending` can still
+   * be set for a moment after the previous stream finished, which made Save & ask
+   * silently do nothing.
+   */
+  function regenerate(overrideText?: string, force = false) {
+    if ((pending && !force) || !activeConversationId) return;
     const lastUser = [...messages].reverse().find((m) => m.role === 'user');
-    if (!lastUser) return;
+    const question = overrideText ?? lastUser?.content;
+    if (!question) return;
 
     const id = crypto.randomUUID();
     streamMessageId.current = id;
@@ -847,7 +849,7 @@ export function ChatPanel({
     setStatus(grounded ? 'Searching your documents...' : 'Thinking...');
     setPending({
       workspaceId,
-      message: lastUser.content,
+      message: question,
       conversationId: activeConversationId,
       history: [],
       regenerate: true,
@@ -1094,25 +1096,30 @@ export function ChatPanel({
     if (!editing || !activeConversationId) return;
     const text = editing.text.trim();
     if (!text) return;
+    const editedId = editing.id;
     try {
-      const { conversationId } = await forkConversation.mutateAsync({
-        conversationId: activeConversationId,
-        messageId: editing.id,
-      });
+      // Edit in place: same conversation, rewritten question, later turns gone.
+      // Creating a second conversation for a correction made the chat list
+      // collect "(edited)" twins and hid where the answer went.
+      await editMessage.mutateAsync({ messageId: editedId, content: text });
       setEditing(null);
-      setMessages([]);
-      setActiveConversationId(conversationId);
-      // No shell navigation here: opening `/conversations/:id` would remount
-      // this panel and drop the stream we are about to start. The forked
-      // conversation is already the active one, and the history list shows it.
-      void utils.chat.listByWorkspace.invalidate({ workspaceId });
+      setMessages((prev) => {
+        const index = prev.findIndex((m) => m.id === editedId);
+        const kept = index === -1 ? prev : prev.slice(0, index + 1);
+        return kept.map((m) =>
+          m.id === editedId ? { ...m, content: text } : m,
+        );
+      });
+      void utils.chat.messages.invalidate({
+        conversationId: activeConversationId,
+      });
       void utils.chat.recent.invalidate();
-      handleSend(text, conversationId);
+      // Answer the edited question again, in the same conversation.
+      regenerate(text, true);
     } catch (err) {
       toast.push({
         kind: 'error',
-        message:
-          err instanceof Error ? err.message : 'Could not start the edit',
+        message: err instanceof Error ? err.message : 'Could not save the edit',
       });
     }
   }
@@ -1575,7 +1582,7 @@ export function ChatPanel({
                                     )}
                                     {message.error && (
                                       <button
-                                        onClick={regenerate}
+                                        onClick={() => regenerate()}
                                         className="hover:text-zinc-300"
                                       >
                                         Retry
@@ -1585,7 +1592,7 @@ export function ChatPanel({
                                       activeConversationId !== null &&
                                       index === messages.length - 1 && (
                                         <button
-                                          onClick={regenerate}
+                                          onClick={() => regenerate()}
                                           className="hover:text-zinc-300"
                                         >
                                           Regenerate
@@ -1749,8 +1756,20 @@ export function ChatPanel({
                           />
                           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                             <p className="text-[10px] leading-relaxed text-zinc-500">
-                              The current answer is kept; the edited question
-                              opens a new conversation with this history.
+                              {(() => {
+                                // Everything after this question was an answer
+                                // to the old wording, so it goes with it.
+                                const index = messages.findIndex(
+                                  (m) => m.id === message.id,
+                                );
+                                const later =
+                                  index === -1
+                                    ? 0
+                                    : messages.length - index - 1;
+                                return later > 0
+                                  ? `Saving re-asks this question here and removes ${later} later message${later === 1 ? '' : 's'}.`
+                                  : 'Saving re-asks this question here.';
+                              })()}
                             </p>
                             <span className="flex items-center gap-1.5">
                               <button
@@ -1764,13 +1783,13 @@ export function ChatPanel({
                                 type="button"
                                 onClick={() => void submitEdit()}
                                 disabled={
-                                  forkConversation.isPending ||
+                                  editMessage.isPending ||
                                   editing.text.trim() === ''
                                 }
                                 className="rounded-lg bg-nexus-600 px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:bg-nexus-500 disabled:opacity-50"
                               >
-                                {forkConversation.isPending
-                                  ? 'Starting…'
+                                {editMessage.isPending
+                                  ? 'Saving…'
                                   : 'Save & ask'}
                               </button>
                             </span>
@@ -2065,7 +2084,7 @@ export function ChatPanel({
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center gap-1.5 px-1 pb-1.5">
+                <div className="scrollbar-none flex flex-nowrap items-center gap-1.5 overflow-x-auto px-1 pb-1.5">
                   <button
                     type="button"
                     onClick={() => setGrounded((on) => !on)}
@@ -2075,7 +2094,7 @@ export function ChatPanel({
                         ? "Answers are grounded in this topic's sources. Turn off for a plain chat."
                         : 'Plain chat: no retrieval, no citations. Turn on to ground answers in your sources.'
                     }
-                    className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] transition-colors ${
+                    className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] whitespace-nowrap transition-colors ${
                       grounded
                         ? 'border-zinc-800 text-zinc-400 hover:bg-surface-hover'
                         : 'border-nexus-500 bg-nexus-600/20 text-nexus-200'
@@ -2093,7 +2112,7 @@ export function ChatPanel({
                     }}
                     aria-pressed={temporary}
                     title="Temporary chat: nothing is saved"
-                    className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] transition-colors ${
+                    className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] whitespace-nowrap transition-colors ${
                       temporary
                         ? 'border-amber-700/60 bg-amber-950/40 text-amber-300'
                         : 'border-zinc-800 text-zinc-400 hover:bg-surface-hover'
@@ -2103,14 +2122,14 @@ export function ChatPanel({
                     {temporary ? 'Temporary' : 'Temporary off'}
                   </button>
 
-                  <div className="relative">
+                  <div className="relative shrink-0">
                     <button
                       type="button"
                       onClick={() => setCompareOpen((open) => !open)}
                       aria-label="Compare models"
                       aria-haspopup="listbox"
                       aria-expanded={compareOpen}
-                      className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] transition-colors ${
+                      className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] whitespace-nowrap transition-colors ${
                         compareModels.length >= 2
                           ? 'border-nexus-600 bg-nexus-600/20 text-nexus-200'
                           : 'border-zinc-800 text-zinc-400 hover:bg-surface-hover'
@@ -2173,17 +2192,18 @@ export function ChatPanel({
                     )}
                   </div>
 
-                  <div>
+                  <div className="shrink-0">
                     <button
                       type="button"
                       onClick={() => setModelPickerOpen((open) => !open)}
                       aria-label="Model"
                       aria-haspopup="listbox"
                       aria-expanded={modelPickerOpen}
-                      className="flex max-w-[16rem] items-center gap-1.5 rounded-lg border border-zinc-800 px-2 py-1 text-[11px] text-zinc-300 transition-colors hover:bg-surface-hover"
+                      title={model || selectedCapability?.id || 'default model'}
+                      className="flex max-w-[16rem] items-center gap-1.5 rounded-lg border border-zinc-800 px-2 py-1 text-[11px] whitespace-nowrap text-zinc-300 transition-colors hover:bg-surface-hover"
                     >
                       <IconCpu className="h-3.5 w-3.5 text-zinc-500" />
-                      <span className="truncate font-mono">
+                      <span className="hidden truncate font-mono sm:inline">
                         {model || selectedCapability?.id || 'default model'}
                       </span>
                       <IconChevronDown className="h-3 w-3 text-zinc-500" />
@@ -2194,7 +2214,7 @@ export function ChatPanel({
                     <div
                       role="group"
                       aria-label="Reasoning effort"
-                      className="flex items-center gap-0.5 rounded-lg border border-zinc-800 p-0.5"
+                      className="flex shrink-0 items-center gap-0.5 rounded-lg border border-zinc-800 p-0.5"
                     >
                       {effortValues.map((value) => (
                         <button
@@ -2369,12 +2389,17 @@ export function ChatPanel({
                     // `dir="auto"` keeps an English placeholder (and an English
                     // question) left-to-right inside an RTL interface.
                     dir="auto"
+                    title={
+                      grounded
+                        ? 'Type / for moves and @ to scope a document'
+                        : undefined
+                    }
                     placeholder={
                       grounded
                         ? scope.length > 0
-                          ? 'Ask about the selected sources… (/ for moves, @ to add another)'
-                          : `Ask about the documents in "${workspaceName}"... (/ for moves, @ to scope)`
-                        : 'Ask anything — this chat does not read your sources...'
+                          ? 'Ask about the selected sources…'
+                          : 'Ask about the documents…'
+                        : 'Ask anything — this chat does not read your sources'
                     }
                     className="max-h-40 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-zinc-600"
                   />
@@ -2457,9 +2482,17 @@ export function ChatPanel({
               setEvidence(null);
               composerRef.current?.focus();
             }}
-            onOpenSource={(documentId, page) =>
-              setViewingSource({ documentId, page })
-            }
+            onOpenSource={(documentId, page) => {
+              // The topic view owns the reading pane, so the answer only asks.
+              // The dock closes first: it is a full-screen overlay, and leaving
+              // it open would put its backdrop over the document it just opened.
+              setEvidence(null);
+              window.dispatchEvent(
+                new CustomEvent('nexus:view-source', {
+                  detail: { documentId, page },
+                }),
+              );
+            }}
           />
         )}
       </div>
@@ -2547,14 +2580,6 @@ export function ChatPanel({
             onClose={() => setSpeakSelection(null)}
           />
         </div>
-      )}
-
-      {viewingSource && (
-        <SourceViewer
-          documentId={viewingSource.documentId}
-          initialPage={viewingSource.page}
-          onClose={() => setViewingSource(null)}
-        />
       )}
 
       {inspector && (

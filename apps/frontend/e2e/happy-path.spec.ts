@@ -47,7 +47,7 @@ test('workspace -> upload -> index -> streamed chat answer', async ({
 
   // --- chat with the document -------------------------------------------
   const question = 'What is Nexus?';
-  await page.getByPlaceholder(/Ask about the documents in/).fill(question);
+  await page.getByPlaceholder(/Ask about the documents/).fill(question);
   await page.keyboard.press('Enter');
 
   // User message appears, then the stub streams its answer token by token.

@@ -6,6 +6,12 @@ import { MembersDialog } from '../sharing/MembersDialog';
 import { ShareDialog } from '../sharing/ShareDialog';
 import { StudyPanel } from '../study/StudyPanel';
 import { SharedSourcesSection } from '../documents/SharedSourcesSection';
+import { SourcePane, SourceViewer } from '../chat/SourceViewer';
+import {
+  readSourceMode,
+  writeSourceMode,
+  type SourceMode,
+} from '../chat/source-pane';
 import { MEMBERS_EVENT, takeMembersIntent } from './members-intent';
 import { DocumentList } from '../documents/DocumentList';
 import { UploadDropzone } from '../documents/UploadDropzone';
@@ -102,6 +108,35 @@ export function TopicPage({
   const publicConfig = trpc.config.public.useQuery(undefined);
   const sharingEnabled = publicConfig.data?.features.sharing ?? false;
   const [membersOpen, setMembersOpen] = useState(false);
+  // Reading a source beside the chat: the pane takes the sources column's place,
+  // because three columns (history, chat, sources) leave the chat too narrow at
+  // the widths people actually use. Closing it gives the column back.
+  const [reading, setReading] = useState<{
+    documentId: string;
+    page: number | null;
+  } | null>(null);
+  const [sourceMode, setSourceMode] = useState<SourceMode>(() =>
+    readSourceMode(),
+  );
+  function chooseSourceMode(mode: SourceMode): void {
+    setSourceMode(mode);
+    writeSourceMode(mode);
+  }
+  useEffect(() => {
+    const onView = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{ documentId: string; page?: number | null }>
+      ).detail;
+      if (detail?.documentId) {
+        setReading({
+          documentId: detail.documentId,
+          page: detail.page ?? null,
+        });
+      }
+    };
+    window.addEventListener('nexus:view-source', onView);
+    return () => window.removeEventListener('nexus:view-source', onView);
+  }, []);
   // A request from the rail's topic menu survives mounting: see members-intent.
   // Reading it during render (and consuming it) avoids a state write in an
   // effect; it waits for the public config so an instance without collaboration
@@ -393,6 +428,18 @@ export function TopicPage({
           </div>
         )}
 
+      {reading && (
+        <div className={sourceMode === 'docked' ? 'xl:hidden' : undefined}>
+          <SourceViewer
+            documentId={reading.documentId}
+            initialPage={reading.page}
+            onClose={() => setReading(null)}
+            mode={sourceMode}
+            onModeChange={chooseSourceMode}
+          />
+        </div>
+      )}
+
       {shareOpen && (
         <ShareDialog
           workspaceId={workspaceId}
@@ -422,9 +469,22 @@ export function TopicPage({
         {/* The sources column is the visual promise that answers come from
             these documents. A plain chat makes no such promise, so the column
             steps aside and the conversation uses the width (#158). */}
+        {/* Reading a source takes the column over; it is the same slot, used for
+            the evidence instead of the list of evidence. */}
+        {reading && sourceMode === 'docked' && (
+          <SourcePane
+            documentId={reading.documentId}
+            initialPage={reading.page}
+            onClose={() => setReading(null)}
+            mode={sourceMode}
+            onModeChange={chooseSourceMode}
+          />
+        )}
         <aside
-          className={`max-h-[45vh] w-full shrink-0 flex-col border-t border-zinc-800 bg-zinc-900/30 xl:max-h-none xl:w-80 xl:border-l xl:border-t-0 ${
-            groundedChat ? 'flex' : 'hidden'
+          className={`max-h-[45vh] w-full shrink-0 flex-col overflow-y-auto border-t border-zinc-800 bg-zinc-900/30 xl:max-h-none xl:w-80 xl:border-l xl:border-t-0 ${
+            groundedChat && !(reading && sourceMode === 'docked')
+              ? 'flex'
+              : 'hidden'
           }`}
         >
           <div className="flex items-center justify-between px-4 pb-1 pt-3">

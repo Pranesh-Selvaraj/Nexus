@@ -167,11 +167,11 @@ export function TopicActionsMenu({
               event.stopPropagation();
               toggle();
             }}
-            className={`shrink-0 rounded px-1 text-[13px] leading-none transition-opacity ${
+            className={`shrink-0 rounded px-1 text-[13px] leading-none transition-colors ${
               isOpen
-                ? 'text-zinc-200 opacity-100'
-                : 'text-zinc-600 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100'
-            } hover:text-zinc-200`}
+                ? 'text-zinc-200'
+                : 'text-zinc-500 hover:text-zinc-200 group-hover:text-zinc-300'
+            }`}
           >
             ⋯
           </button>

@@ -143,7 +143,7 @@ test('image ingestion, vision analysis, vision chat and url import', async ({
   await page.getByLabel('Vision').selectOption('diagram');
 
   await page
-    .getByPlaceholder(/Ask about the documents in/)
+    .getByPlaceholder(/Ask about the documents/)
     .fill('What does this diagram show?');
   await page.keyboard.press('Enter');
 

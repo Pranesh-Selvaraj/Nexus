@@ -109,9 +109,11 @@ export function TopicList({
                   <span dir="auto" className="min-w-0 flex-1 truncate">
                     {topic.name}
                   </span>
-                  <span className="shrink-0 text-[10px] tabular-nums text-zinc-600">
-                    {topic.documentCount}
-                  </span>
+                  {topic.documentCount > 0 && (
+                    <span className="shrink-0 text-[10px] tabular-nums text-zinc-600">
+                      {topic.documentCount}
+                    </span>
+                  )}
                 </button>
                 <TopicActionsMenu
                   topic={topic}

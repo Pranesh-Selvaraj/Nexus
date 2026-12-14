@@ -22,6 +22,21 @@ import { getProviderConfig } from './openai-client.js';
 
 const CACHE_TTL_MS = 5 * 60_000;
 
+/**
+ * `/v1/models` lists every model the key can see: embeddings, whisper, TTS,
+ * image and moderation models included. The chat selector only makes sense for
+ * chat-capable models, and choosing the embedding model fails at the first
+ * message, so drop the families whose purpose is structural rather than
+ * heuristic. Separators are required so a chat model whose name happens to
+ * contain "tts" is not hidden by accident.
+ */
+const NON_CHAT_MODEL =
+  /(^|[-_/])(embed|embedding|embeddings|whisper|tts|transcribe|transcription|dall-e|dalle|moderation|rerank|audio)([-_/]|$)/i;
+
+export function isChatModel(id: string): boolean {
+  return !NON_CHAT_MODEL.test(id);
+}
+
 interface CacheEntry {
   at: number;
   value: ModelOptions;
@@ -181,6 +196,7 @@ async function loadModelOptions(): Promise<ModelOptions> {
   const models = entries
     .map((entry, index) => capabilityFromRawModel(entry, `model-${index}`))
     .filter((model) => model.id && !model.id.startsWith('model-'))
+    .filter((model) => isChatModel(model.id))
     .sort((a, b) => a.id.localeCompare(b.id));
 
   const declared = entries.some((entry) => {

@@ -522,98 +522,103 @@ export const chatRouter = t.router({
     }),
 
   /**
-   * Fork a conversation at one user turn and replace that turn.
+   * Edit a question in place.
    *
-   * Editing an earlier question must not destroy the answer it already got:
-   * "that is not what I meant" is a normal move, and the old exchange is often
-   * the thing you want to compare against. The fork copies every message
-   * *before* the edited turn into a new conversation in the same topic and
-   * returns its id; the client then sends the edited question there, so the
-   * streaming path stays exactly the one a new chat uses.
+   * Editing is a correction, not a fork: the conversation stays the same, the
+   * question is rewritten, and every message that came after it is removed —
+   * those turns were answers to a question that no longer exists. The client
+   * then regenerates the answer for the edited question, so the user gets a new
+   * reply in the same chat instead of a second conversation named "(edited)".
    */
-  fork: protectedProcedure
+  editMessage: protectedProcedure
     .input(
       z.object({
-        conversationId: z.string().uuid(),
         messageId: z.string().uuid(),
+        content: z.string().trim().min(1).max(8000),
       }),
     )
-    .mutation(async ({ ctx, input }): Promise<{ conversationId: string }> => {
-      await assertConversationOwnership(
-        ctx.user.id,
-        input.conversationId,
-        'editor',
-      );
-
-      const [source] = await db
-        .select()
-        .from(conversations)
-        .where(eq(conversations.id, input.conversationId))
-        .limit(1);
-      if (!source) {
-        throw new TRPCError({
-          code: 'NOT_FOUND',
-          message: 'Conversation not found',
-        });
-      }
-
-      const rows = await db
-        .select()
-        .from(messages)
-        .where(eq(messages.conversationId, input.conversationId))
-        .orderBy(asc(messages.createdAt), asc(messages.id));
-      const index = rows.findIndex((row) => row.id === input.messageId);
-      if (index === -1) {
-        throw new TRPCError({
-          code: 'NOT_FOUND',
-          message: 'Message not found in this conversation',
-        });
-      }
-      if (rows[index]?.role !== 'user') {
-        throw new TRPCError({
-          code: 'BAD_REQUEST',
-          message: 'Only a question can be edited',
-        });
-      }
-
-      const history = rows.slice(0, index);
-      const [created] = await db
-        .insert(conversations)
-        .values({
-          workspaceId: source.workspaceId,
-          // Same title with a marker, so the two branches are distinguishable
-          // in the history list without inventing a branch tree.
-          title: `${source.title} (edited)`.slice(0, 200),
-          model: source.model,
-          reasoningEffort: source.reasoningEffort,
-          grounded: source.grounded,
-        })
-        .returning({ id: conversations.id });
-      if (!created) {
-        throw new TRPCError({
-          code: 'INTERNAL_SERVER_ERROR',
-          message: 'Could not create the forked conversation',
-        });
-      }
-
-      if (history.length > 0) {
-        await db.insert(messages).values(
-          history.map((row) => ({
-            conversationId: created.id,
-            role: row.role,
-            kind: row.kind,
-            content: row.content,
-            sources: row.sources,
-            attachments: row.attachments,
-            usage: row.usage,
-            retrievalDebug: row.retrievalDebug,
-            createdAt: row.createdAt,
-          })),
+    .mutation(
+      async ({
+        ctx,
+        input,
+      }): Promise<{ conversationId: string; removed: number }> => {
+        const [target] = await db
+          .select({
+            id: messages.id,
+            role: messages.role,
+            conversationId: messages.conversationId,
+            createdAt: messages.createdAt,
+          })
+          .from(messages)
+          .innerJoin(
+            conversations,
+            eq(conversations.id, messages.conversationId),
+          )
+          .innerJoin(workspaces, eq(workspaces.id, conversations.workspaceId))
+          .where(
+            and(
+              eq(messages.id, input.messageId),
+              workspaceAccessPredicate(ctx.user.id),
+            ),
+          )
+          .limit(1);
+        if (!target) {
+          throw new TRPCError({
+            code: 'NOT_FOUND',
+            message: 'Message not found',
+          });
+        }
+        await assertConversationOwnership(
+          ctx.user.id,
+          target.conversationId,
+          'editor',
         );
-      }
+        if (target.role !== 'user') {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: 'Only a question can be edited',
+          });
+        }
 
-      return { conversationId: created.id };
-    }),
+        // "After" is the read order, not just the timestamp: two rows can share
+        // a millisecond, and then the id has to break the tie. Written out as
+        // two comparisons because a row comparison against bound parameters
+        // deleted the edited row itself in testing.
+        // Delete by ids read in the conversation's own order, not by a
+        // timestamp boundary: Postgres keeps microseconds in `timestamptz` and
+        // a JS Date keeps milliseconds, so `created_at > boundary` matched the
+        // edited row itself and deleted it. Reading the ordered ids and slicing
+        // after the target has no precision trap and matches what the UI shows.
+        const ordered = await db
+          .select({ id: messages.id })
+          .from(messages)
+          .where(eq(messages.conversationId, target.conversationId))
+          .orderBy(asc(messages.createdAt), asc(messages.id));
+        const index = ordered.findIndex((row) => row.id === target.id);
+        const stale = ordered.slice(index + 1).map((row) => row.id);
+        const removed =
+          stale.length > 0
+            ? await db
+                .delete(messages)
+                .where(inArray(messages.id, stale))
+                .returning({ id: messages.id })
+            : [];
+
+        await db
+          .update(messages)
+          .set({ content: input.content })
+          .where(eq(messages.id, target.id));
+        await db
+          .update(conversations)
+          .set({ updatedAt: new Date() })
+          .where(eq(conversations.id, target.conversationId));
+
+        return {
+          conversationId: target.conversationId,
+          removed: removed.length,
+        };
+      },
+    ),
 
   /**
    * Thumbs up/down on an assistant answer. Feedback is stored per message
@@ -1060,21 +1065,21 @@ export const chatRouter = t.router({
               query = lastUser.content;
               currentUserMessageId = lastUser.id;
               regenerateImageIds = lastUser.attachments?.imageDocumentIds ?? [];
-              // Replace the most recent assistant row in place rather than
-              // deleting it: its text becomes a version of the new answer, so
-              // the learner can compare the two instead of losing the first.
-              const [trailing] = await db
-                .select({ id: messages.id })
+              // Replace the answer that follows this question in place rather
+              // than deleting it: its text becomes a version, so the learner
+              // can compare. It must be the row *after* the question, not the
+              // last assistant row overall — after an edit, the last assistant
+              // belongs to an earlier turn and replacing it would move an old
+              // answer forward.
+              const ordered = await db
+                .select({ id: messages.id, role: messages.role })
                 .from(messages)
-                .where(
-                  and(
-                    eq(messages.conversationId, conversation),
-                    eq(messages.role, 'assistant'),
-                  ),
-                )
-                .orderBy(desc(messages.createdAt), desc(messages.id))
-                .limit(1);
-              regenerateTargetId = trailing?.id ?? null;
+                .where(eq(messages.conversationId, conversation))
+                .orderBy(asc(messages.createdAt), asc(messages.id));
+              const index = ordered.findIndex((row) => row.id === lastUser.id);
+              const next = index === -1 ? undefined : ordered[index + 1];
+              regenerateTargetId =
+                next && next.role === 'assistant' ? next.id : null;
             } else if (conversation) {
               const [inserted] = await db
                 .insert(messages)

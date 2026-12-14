@@ -20,6 +20,7 @@ export type SectionId =
   | 'files'
   | 'jobs'
   | 'access'
+  | 'notifications'
   | 'appearance'
   | 'branding'
   | 'usage'
@@ -153,6 +154,16 @@ export const SECTIONS: readonly SectionDef[] = [
     matches: ['auth.', 'features.'],
     searchTerms:
       'api key token session ttl login webhook signature integration access revoke',
+  },
+  {
+    id: 'notifications',
+    navGroup: 'workspace',
+    scope: 'instance',
+    titleKey: 'settings.sections.notifications.title',
+    descriptionKey: 'settings.sections.notifications.description',
+    matches: [],
+    searchTerms:
+      'notifications bell unread digest email comments failures membership',
   },
   {
     id: 'appearance',

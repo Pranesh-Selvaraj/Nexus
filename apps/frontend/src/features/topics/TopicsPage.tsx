@@ -244,11 +244,93 @@ export function TopicsPage({ onOpenTopic, autoCreate = false }: Props) {
           </form>
         )}
 
+        {overview.isLoading && (
+          <p className="mt-8 text-sm text-zinc-500">Loading topics...</p>
+        )}
+
+        {!overview.isLoading && topics.length === 0 && (
+          <div className="mt-8 rounded-2xl border border-dashed border-zinc-700 bg-zinc-900/30 p-10 text-center">
+            <h2 className="text-lg font-semibold text-zinc-200">
+              {query
+                ? 'No topic matches that search'
+                : 'Your first topic awaits'}
+            </h2>
+            <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-zinc-400">
+              {query
+                ? 'Try another word, or clear the search.'
+                : 'Create a topic for whatever you want to learn, then add a PDF, a web page, a lecture recording or an image.'}
+            </p>
+          </div>
+        )}
+
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {topics.map((topic) => (
+            <article
+              key={topic.id}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                setMenuFor(topic.id);
+              }}
+              className="group flex flex-col rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 transition-colors hover:border-nexus-700/60"
+            >
+              <button
+                onClick={() => onOpenTopic(topic.id)}
+                className="text-left"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <h2 className="min-w-0 truncate text-sm font-semibold text-zinc-100">
+                    {topic.name}
+                  </h2>
+                  {topic.dueCount > 0 && (
+                    <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                      {topic.dueCount} due
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 line-clamp-2 min-h-[2.2em] text-[11px] leading-relaxed text-zinc-500">
+                  {topic.description ?? 'No description yet'}
+                </p>
+              </button>
+              <div className="mt-3 flex items-center justify-between text-[11px] text-zinc-500">
+                <span>
+                  {topic.documentCount} source
+                  {topic.documentCount === 1 ? '' : 's'}
+                  {topic.processingCount > 0 && (
+                    <span className="text-amber-400">
+                      {' '}
+                      · {topic.processingCount} processing
+                    </span>
+                  )}
+                </span>
+                <span className="flex items-center gap-1">
+                  <TopicActionsMenu
+                    topic={topic}
+                    open={menuFor === topic.id}
+                    onOpenChange={(open) => setMenuFor(open ? topic.id : null)}
+                    onRenamed={() => undefined}
+                    onDeleted={() => void utils.dashboard.overview.invalidate()}
+                    onOpenMembers={() => {
+                      requestMembers(topic.id);
+                      onOpenTopic(topic.id);
+                    }}
+                  />
+                  <button
+                    onClick={() => onOpenTopic(topic.id)}
+                    className="rounded-lg bg-zinc-800 px-2.5 py-1 text-[11px] text-zinc-300 transition-colors hover:bg-zinc-700 hover:text-white"
+                  >
+                    Open →
+                  </button>
+                </span>
+              </div>
+            </article>
+          ))}
+        </div>
+
         {(packs.data?.packs.length ?? 0) > 0 && (
-          <section className="mt-6" aria-label="Domain packs">
+          <section className="mt-8" aria-label="Domain packs">
             <div className="flex items-baseline justify-between">
               <div>
-                <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-400">
+                <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
                   Start from a pack
                 </h2>
                 <p className="mt-0.5 text-[11px] text-zinc-600">
@@ -292,10 +374,10 @@ export function TopicsPage({ onOpenTopic, autoCreate = false }: Props) {
                           : installPack.mutate({ packId: pack.id })
                       }
                       disabled={installPack.isPending}
-                      className={`mt-2 rounded-lg px-2.5 py-1.5 text-[11px] font-medium transition-colors disabled:opacity-40 ${
+                      className={`mt-2 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition-colors disabled:opacity-40 ${
                         installedId
-                          ? 'border border-zinc-700 text-zinc-300 hover:bg-zinc-800'
-                          : 'bg-nexus-600 text-white hover:bg-nexus-500'
+                          ? 'border-zinc-700 text-zinc-300 hover:bg-zinc-800'
+                          : 'border-nexus-600/50 bg-nexus-600/10 text-nexus-200 hover:bg-nexus-600/20'
                       }`}
                     >
                       {installedId
@@ -310,88 +392,6 @@ export function TopicsPage({ onOpenTopic, autoCreate = false }: Props) {
             </div>
           </section>
         )}
-
-        {overview.isLoading && (
-          <p className="mt-8 text-sm text-zinc-500">Loading topics...</p>
-        )}
-
-        {!overview.isLoading && topics.length === 0 && (
-          <div className="mt-8 rounded-2xl border border-dashed border-zinc-700 bg-zinc-900/30 p-10 text-center">
-            <h2 className="text-lg font-semibold text-zinc-200">
-              {query
-                ? 'No topic matches that search'
-                : 'Your first topic awaits'}
-            </h2>
-            <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-zinc-400">
-              {query
-                ? 'Try another word, or clear the search.'
-                : 'Create a topic for whatever you want to learn, then add a PDF, a web page, a lecture recording or an image.'}
-            </p>
-          </div>
-        )}
-
-        <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {topics.map((topic) => (
-            <article
-              key={topic.id}
-              onContextMenu={(event) => {
-                event.preventDefault();
-                setMenuFor(topic.id);
-              }}
-              className="group flex flex-col rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 transition-colors hover:border-nexus-700/60"
-            >
-              <button
-                onClick={() => onOpenTopic(topic.id)}
-                className="text-left"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <h2 className="min-w-0 truncate text-sm font-semibold text-zinc-100">
-                    {topic.name}
-                  </h2>
-                  {topic.dueCount > 0 && (
-                    <span className="shrink-0 rounded-full bg-amber-950/60 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
-                      {topic.dueCount} due
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1 line-clamp-2 min-h-[2.2em] text-[11px] leading-relaxed text-zinc-500">
-                  {topic.description ?? 'No description yet'}
-                </p>
-              </button>
-              <div className="mt-3 flex items-center justify-between text-[11px] text-zinc-500">
-                <span>
-                  {topic.documentCount} source
-                  {topic.documentCount === 1 ? '' : 's'}
-                  {topic.processingCount > 0 && (
-                    <span className="text-amber-400">
-                      {' '}
-                      · {topic.processingCount} processing
-                    </span>
-                  )}
-                </span>
-                <span className="flex items-center gap-1">
-                  <TopicActionsMenu
-                    topic={topic}
-                    open={menuFor === topic.id}
-                    onOpenChange={(open) => setMenuFor(open ? topic.id : null)}
-                    onRenamed={() => undefined}
-                    onDeleted={() => void utils.dashboard.overview.invalidate()}
-                    onOpenMembers={() => {
-                      requestMembers(topic.id);
-                      onOpenTopic(topic.id);
-                    }}
-                  />
-                  <button
-                    onClick={() => onOpenTopic(topic.id)}
-                    className="rounded-lg bg-zinc-800 px-2.5 py-1 text-[11px] text-zinc-200 opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
-                  >
-                    Open →
-                  </button>
-                </span>
-              </div>
-            </article>
-          ))}
-        </div>
       </div>
     </div>
   );

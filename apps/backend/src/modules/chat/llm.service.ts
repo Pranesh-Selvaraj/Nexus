@@ -217,6 +217,30 @@ export function personaSystemPrompt(personaId: string | undefined): string {
   return persona && persona.id !== 'default' ? persona.systemPrompt : '';
 }
 
+/**
+ * Turn the model's title reply into a plain one-line title.
+ *
+ * The prompt asks for a bare title, but models sometimes answer with the
+ * structured payload they were already producing (a flashcard JSON array,
+ * a fenced block, an XML tag). Storing that leaves the history rail full of
+ * `[["front":"…` fragments, so structured output is rejected and the caller
+ * keeps the question-prefix fallback instead.
+ */
+export function cleanConversationTitle(raw: string): string {
+  const withoutFences = raw.replace(/```[\s\S]*?```/g, ' ');
+  const firstLine = withoutFences.split(/\r?\n/)[0] ?? '';
+  const title = firstLine
+    .replace(/^[#>*\-\s]+/, '')
+    .replace(/[*_`]/g, '')
+    .replace(/^["'“”‘’]+|["'“”‘’]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[.,;:!?]+$/, '');
+  // Structured output is a model failure, not a title.
+  if (!title || /[[\]{}<>]|:\s*"/.test(title)) return '';
+  return title;
+}
+
 export async function generateConversationTitle(
   firstMessage: string,
   sessionId?: string,
@@ -243,7 +267,7 @@ export async function generateConversationTitle(
   );
 
   const raw = completion.choices[0]?.message?.content?.trim() ?? '';
-  const title = raw.replace(/^["']+|["']+$/g, '').trim();
+  const title = cleanConversationTitle(raw);
   if (!title) {
     throw new Error('LLM returned an empty conversation title');
   }

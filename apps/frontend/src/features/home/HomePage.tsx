@@ -86,6 +86,9 @@ export function HomePage({
   const minutes = Math.max(1, Math.round((due * 25) / 60));
 
   const words = data?.totals.wordsIngested ?? 0;
+  // The topic the learner touched most recently, used as the "continue" action
+  // when nothing is due (creating a new topic is not the next step then).
+  const recentTopic = data?.topics[0];
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
@@ -157,8 +160,10 @@ export function HomePage({
               </>
             ) : (data?.topics.length ?? 0) > 0 ? (
               t('home.planClear', {
-                sources,
-                threads: data?.topics.length ?? 0,
+                sources: `${sources} source${sources === 1 ? '' : 's'}`,
+                threads: `${data?.topics.length ?? 0} thread${
+                  (data?.topics.length ?? 0) === 1 ? '' : 's'
+                }`,
               })
             ) : (
               t('home.planEmpty')
@@ -179,6 +184,14 @@ export function HomePage({
                 className="rounded-xl bg-nexus-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-nexus-500"
               >
                 {t('home.startReview')}
+              </button>
+            ) : recentTopic ? (
+              <button
+                onClick={() => onOpenTopic(recentTopic.id)}
+                className="max-w-[18rem] truncate rounded-xl bg-nexus-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-nexus-500"
+                title={recentTopic.name}
+              >
+                Continue: {recentTopic.name}
               </button>
             ) : (
               <button
@@ -307,7 +320,7 @@ export function HomePage({
                           {topic.dueCount} due
                         </span>
                       ) : (
-                        <span className="shrink-0 text-[10px] text-zinc-600">
+                        <span className="shrink-0 text-[10px] text-zinc-500">
                           quiet
                         </span>
                       )}
@@ -332,7 +345,7 @@ export function HomePage({
 
         {(data?.recentDocuments.length ?? 0) > 0 && (
           <section className="mt-8 pb-8">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-400">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
               Recently added
             </h2>
             <ul className="mt-2 divide-y divide-zinc-800/70 rounded-2xl border border-zinc-800">
@@ -356,10 +369,10 @@ export function HomePage({
                   <span
                     className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] uppercase ${
                       doc.status === 'ready'
-                        ? 'bg-emerald-950/50 text-emerald-400'
+                        ? 'bg-emerald-500/15 text-emerald-400'
                         : doc.status === 'failed'
-                          ? 'bg-red-950/50 text-red-400'
-                          : 'bg-amber-950/40 text-amber-400'
+                          ? 'bg-red-500/15 text-red-400'
+                          : 'bg-amber-500/15 text-amber-400'
                     }`}
                   >
                     {doc.status}

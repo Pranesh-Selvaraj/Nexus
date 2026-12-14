@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+
 import { SectionIcon } from './SettingsSection';
 import type { NavGroup, SectionId } from './sections';
 
@@ -16,9 +18,9 @@ export interface NavGroupBlock {
 
 /**
  * Settings categories. A list, not tabs: all categories are visible at once so
- * the shape of the page is obvious, and the highlight follows the scroll
- * position instead of pretending the page is paginated. Groups are hairlines
- * apart rather than boxed, so the rail reads as a table of contents.
+ * the shape of the settings is obvious; selecting one swaps the content beside
+ * the rail. Groups are hairlines apart rather than boxed, so the rail reads as
+ * a table of contents.
  */
 export function SettingsNav({
   groups,
@@ -81,6 +83,16 @@ export function SettingsTabs({
   active: SectionId;
   onSelect: (id: SectionId) => void;
 }) {
+  const activeRef = useRef<HTMLButtonElement>(null);
+  // The chip row is wider than a phone: keep the current category visible
+  // instead of leaving the highlight off-screen after a selection.
+  useEffect(() => {
+    activeRef.current?.scrollIntoView({
+      inline: 'nearest',
+      block: 'nearest',
+    });
+  }, [active]);
+
   return (
     <div
       role="tablist"
@@ -92,6 +104,7 @@ export function SettingsTabs({
         return (
           <button
             key={item.id}
+            ref={isActive ? activeRef : undefined}
             role="tab"
             aria-selected={isActive}
             type="button"

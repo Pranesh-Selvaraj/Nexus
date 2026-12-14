@@ -29,6 +29,7 @@ export const en = {
     notes: 'Notes',
     calendar: 'Calendar',
     settings: 'Settings',
+    notifications: 'Notifications',
     signOut: 'Sign out',
     account: 'Account',
     collapseSidebar: 'Collapse sidebar',
@@ -64,6 +65,15 @@ export const en = {
     footer: 'Self-hosted · your sources, your data',
     fallbackError: 'Something went wrong. Try again.',
   },
+  notifications: {
+    title: 'Notifications',
+    markAllRead: 'Mark all read',
+    unread: 'Unread',
+    emptyTitle: 'You are all caught up',
+    emptyHint:
+      'Comments on your topics and sources that fail to index land here.',
+    open: 'Open notification',
+  },
   invite: {
     title: 'Join a Nexus topic',
     checking: 'Checking your invitation…',
@@ -92,7 +102,7 @@ export const en = {
     today: 'Today',
     planDue: 'waiting across',
     planClear:
-      'Nothing is due. {{sources}} sources across {{threads}} threads are ready to be asked about.',
+      'Nothing is due — {{sources}} across {{threads}}, ready when you are.',
     planReviewed_one: 'You reviewed {{count}} card today.',
     planReviewed_other: 'You reviewed {{count}} cards today.',
     planHint: 'Pick a thread and continue where you stopped.',
@@ -287,10 +297,15 @@ export const en = {
         description:
           'Keys for scripts, session lifetime and outbound webhooks.',
       },
+      notifications: {
+        title: 'Notifications',
+        description:
+          'What lands in the bell, and the email digest that summarises it.',
+      },
       appearance: {
         title: 'Appearance',
         description:
-          'The interface language this browser uses, and the keys that move around the app.',
+          'Theme, accent colour, reading comfort, motion, language and shortcuts for this browser.',
       },
       branding: {
         title: 'Branding',

@@ -333,9 +333,6 @@ export default function App() {
             <IconMenu className="h-4 w-4" />
           </button>
           <span className="flex items-center gap-2 text-[13px] font-semibold text-zinc-100">
-            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-surface-hover ring-1 ring-inset ring-line">
-              <NexusLogo className="h-2.5 w-[19px] text-nexus-400" />
-            </span>
             {appName}
           </span>
         </div>

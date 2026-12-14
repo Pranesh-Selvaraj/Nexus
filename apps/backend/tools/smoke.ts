@@ -3334,6 +3334,83 @@ try {
     });
   }
 
+  // --- editing a question in place -------------------------------------
+  {
+    // An edit is a correction, not a fork: the same conversation, a rewritten
+    // question, and the turns after it removed because they answered the old
+    // wording. The browser spec covers the UI; this pins the API contract.
+    const editTopic = await fetchJson('/trpc/workspace.create', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Edit in place' }),
+    });
+    const editTopicId = editTopic.body?.result?.data?.id;
+
+    const seeded = await seedConversation(editTopicId);
+    const before = await fetchJson(
+      `/trpc/chat.messages?input=${encodeURIComponent(JSON.stringify({ conversationId: seeded }))}`,
+      { method: 'GET' },
+    );
+    const rows = before.body?.result?.data ?? [];
+    const question = rows.find((row: { role: string }) => row.role === 'user');
+    const answer = rows.find(
+      (row: { role: string }) => row.role === 'assistant',
+    );
+
+    const edited = await fetchJson('/trpc/chat.editMessage', {
+      method: 'POST',
+      body: JSON.stringify({
+        messageId: question?.id,
+        content: 'hello nexus, edited',
+      }),
+    });
+    print(
+      'chat.editMessage rewrites the question and removes the answer after it',
+      edited.body?.result?.data?.conversationId === seeded &&
+        edited.body?.result?.data?.removed === 1,
+      edited.body?.result?.data,
+    );
+
+    const after = await fetchJson(
+      `/trpc/chat.messages?input=${encodeURIComponent(JSON.stringify({ conversationId: seeded }))}`,
+      { method: 'GET' },
+    );
+    const remaining = after.body?.result?.data ?? [];
+    print(
+      'the edit stays in the same conversation and keeps the earlier rows',
+      remaining.length === 1 &&
+        remaining[0]?.content === 'hello nexus, edited' &&
+        remaining[0]?.id === question?.id,
+      remaining.map((row: { content: string }) => row.content),
+    );
+
+    // A fresh conversation, because the answer above was the row just removed.
+    const seededSecond = await seedConversation(editTopicId);
+    const second = await fetchJson(
+      `/trpc/chat.messages?input=${encodeURIComponent(JSON.stringify({ conversationId: seededSecond }))}`,
+      { method: 'GET' },
+    );
+    const secondAnswer = (second.body?.result?.data ?? []).find(
+      (row: { role: string }) => row.role === 'assistant',
+    );
+    const refuseAnswer = await fetchJson('/trpc/chat.editMessage', {
+      method: 'POST',
+      body: JSON.stringify({
+        messageId: secondAnswer?.id,
+        content: 'editing an answer',
+      }),
+    });
+    print(
+      'chat.editMessage refuses to edit an answer',
+      refuseAnswer.body?.error?.data?.code === 'BAD_REQUEST',
+      refuseAnswer.body?.error?.data?.code,
+    );
+
+    await fetchJson('/trpc/workspace.delete', {
+      method: 'POST',
+      body: JSON.stringify({ workspaceId: editTopicId }),
+    });
+  }
+
   // --- comparing models inside a conversation -------------------------
   {
     const compareTopic = await fetchJson('/trpc/workspace.create', {

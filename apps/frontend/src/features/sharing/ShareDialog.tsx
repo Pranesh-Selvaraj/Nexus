@@ -113,7 +113,7 @@ export function ShareDialog({ workspaceId, onClose }: Props) {
               maxLength={80}
               onChange={(event) => setLabel(event.target.value)}
               placeholder="e.g. for the study group"
-              className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-200 placeholder:text-zinc-600 focus:border-nexus-500 focus:outline-none"
+              className="mt-1 h-9 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 text-sm text-zinc-200 placeholder:text-zinc-600 focus:border-nexus-500 focus:outline-none"
             />
           </label>
           <label className="block text-xs font-medium text-zinc-400">
@@ -121,7 +121,7 @@ export function ShareDialog({ workspaceId, onClose }: Props) {
             <select
               value={expiresInDays}
               onChange={(event) => setExpiresInDays(Number(event.target.value))}
-              className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-200"
+              className="mt-1 h-9 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 text-sm text-zinc-200"
             >
               <option value={7}>in 7 days</option>
               <option value={30}>in 30 days</option>

@@ -78,8 +78,10 @@ export function ModeSwitch<T extends string>({
               {mode.label}
               <span
                 aria-hidden
-                className={`text-[9px] tabular-nums ${
-                  isActive ? 'text-nexus-300/70' : 'text-zinc-600'
+                className={`hidden rounded-[3px] border px-1 text-[8px] leading-[1.35] tabular-nums sm:inline-block ${
+                  isActive
+                    ? 'border-nexus-500/40 text-nexus-300/80'
+                    : 'border-line text-zinc-600'
                 }`}
               >
                 {index + 1}
@@ -89,7 +91,7 @@ export function ModeSwitch<T extends string>({
         })}
       </div>
       {current && (
-        <p className="min-w-0 flex-1 truncate text-[11px] text-zinc-500">
+        <p className="hidden min-w-0 flex-1 truncate text-[11px] text-zinc-500 sm:block">
           {current.hint}
         </p>
       )}

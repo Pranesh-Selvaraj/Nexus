@@ -250,6 +250,25 @@ describe('generateConversationTitle', () => {
     expect(createArgs.messages[0]?.content).toContain('What are our Q3 goals?');
   });
 
+  it('rejects structured output instead of storing it as a title', async () => {
+    // A model that was already producing flashcards sometimes answers the
+    // title prompt with the JSON array; the history rail must fall back to the
+    // question instead of showing the raw payload.
+    completionsCreate.mockResolvedValue({
+      choices: [
+        {
+          message: {
+            content: '[["front":"What does hybrid retrieval fuse?"]]',
+          },
+        },
+      ],
+    });
+
+    await expect(
+      generateConversationTitle('What does hybrid retrieval fuse?'),
+    ).rejects.toThrow('empty conversation title');
+  });
+
   it('throws when the LLM returns no content', async () => {
     completionsCreate.mockResolvedValue({
       choices: [{ message: { content: '' } }],

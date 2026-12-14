@@ -113,7 +113,7 @@ Everything is ordinary user data afterwards: rename, edit, delete or add sources
 - **Regenerating keeps the answer it replaced.** A turn can hold several answers: the footer shows `‹ 2/3 ›` and switching compares them without losing either. Nothing is silently overwritten.
 - **A 👎 can say why.** Choosing "not helpful" opens a one-line reason, stored with the vote and shown under the answer — the signal a retrieval change can actually be judged by.
 - **Conversations can be archived instead of deleted.** Archive from the chat header; the history list drops it and an **Archived (n)** section keeps it restorable.
-- **A question can be edited without losing the answer it got.** Every question you sent has an **Edit** action: saving asks the edited question in a **forked conversation** that keeps every earlier turn, leaves the original untouched (its title gains "(edited)"), and sends the new question through the normal streaming path. Comparing "what I asked" with "what I meant to ask" is part of studying.
+- **A question can be edited in place.** Every question you sent has an **Edit** action: saving rewrites the question where it stands, removes the turns that came after it (they answered the old wording) and asks it again in the same conversation, so the answer lands next to the corrected question instead of in a second chat. The dialog says how many later messages saving removes before you save.
 - **A question typed mid-answer is kept, not dropped.** While an answer streams the send button becomes **Queue message**: up to three questions wait in a chip row above the composer (removable) and the first one sends as soon as the current answer finishes. A failed answer drains the queue too, so nothing is stranded.
 - **Repeated instructions become one keystroke.** Settings → Tutor & prompts has a **prompt library**: a named prompt appears as a `/` command in the composer, and `{{variables}}` in its text are asked for in a small form before insertion, so a prompt is never inserted half-filled. Variables are parsed from the body rather than stored, so editing the text cannot leave stale metadata behind.
 - **The composer is a command surface.** Typing `/` opens six learning moves — `/explain`, `/quiz`, `/cards`, `/summarise`, `/socratic`, `/check` — filtered as you type, chosen with the arrow keys and inserted as an **editable** prompt. Nothing is sent until you send it.
@@ -167,7 +167,7 @@ When OCR is unavailable, ingestion still works: images fall back to the vision m
 
 | Layer    | Technology                                                                |
 | -------- | ------------------------------------------------------------------------- |
-| Frontend | React 18, Vite 8, TypeScript, Tailwind CSS 4, tRPC v11, TanStack Query v5 |
+| Frontend | React 18, Vite 8, TypeScript, Tailwind CSS 4, tRPC v11 |
 | Backend  | Node.js, Express, tRPC, Drizzle ORM, BullMQ, LangChain, OpenAI            |
 | Data     | PostgreSQL 16 + pgvector, Redis 7                                         |
 | Tooling  | pnpm, Turborepo, Docker Compose                                           |
@@ -554,6 +554,12 @@ While it is off, the app does not advertise it: a topic header has no _Members_ 
 Every topic has a menu — the `⋯` button on a rail row or on a topics-gallery card, **or a right-click anywhere on either** — with the actions that belong to the topic itself: **Rename…**, **Members & sharing**, **Export as archive** and **Delete topic…** (owners only; the confirmation names the topic and how many sources go with it). Deleting the topic you are currently reading takes you back to the topics list instead of leaving you on a 404 for something you just removed on purpose.
 
 The menu is portalled and positioned against the viewport, so a rail row near the top and the account menu at the bottom both open where they should instead of being clipped by a scroll container.
+
+### Reading a source beside the chat
+
+Every source in a topic's **Documents** list has a **Read** action (an open-book button), and every passage in the evidence dock has **Open source**. Either opens the document in a **pane beside the conversation**, in the sources column's place: the chat keeps its width, the source scrolls page by page, and the cited page is scrolled into view and outlined. The pane shows the same text the answer was given; **Open original** serves the stored file (PDFs and images render, HTML is served as plain text so a stored page cannot run script).
+
+On a phone — or whenever you prefer more room — the same document opens as an **overlay**: a drawer on a wide screen, a sheet on a phone. **Overlay** and **Dock** switch between the two, and the choice is remembered per device, because it is about this screen rather than the account. Opening a document from the evidence dock closes the dock first: it is a full-screen overlay, and leaving it open would put its backdrop over the document.
 
 ### Sharing sources between topics
 

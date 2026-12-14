@@ -4,9 +4,10 @@ import type { Page } from '@playwright/test';
 /**
  * Editing a question and reading comfort.
  *
- * Editing must not destroy the answer you already got: the edited question is
- * asked in a forked conversation that keeps every earlier turn, and the original
- * stays intact. Reading comfort is per device and survives a reload.
+ * Editing is a correction, not a branch: the question is rewritten in place and
+ * the turns after it are removed, because they answered the old wording. The
+ * same conversation answers the edited question again — a correction used to
+ * create a second "(edited)" conversation. Reading comfort is per device.
  */
 
 function apiBase(): string {
@@ -63,7 +64,7 @@ async function messages(page: Page, conversationId: string) {
   return body.result.data;
 }
 
-test('editing a question forks the conversation and keeps the original', async ({
+test('editing a question re-asks it in the same conversation', async ({
   page,
 }) => {
   const workspaceId = await createTopic(page, `Edit E2E ${Date.now()}`);
@@ -85,80 +86,77 @@ test('editing a question forks the conversation and keeps the original', async (
     .waitFor({ timeout: 30_000 });
 
   await ask(page, 'What does hybrid retrieval fuse?');
-  // The topic view keeps its own URL until a conversation is opened, so read
-  // the id from the API rather than the address bar.
-  const originalId = await expect
+  const conversationId = await expect
     .poll(async () => latestConversationId(page, workspaceId), {
       timeout: 30_000,
     })
     .not.toBeNull()
     .then(() => latestConversationId(page, workspaceId));
-  expect(originalId).toBeTruthy();
+  expect(conversationId).toBeTruthy();
 
   await ask(page, 'Why does that matter for study?');
-  // The stored answer, not the live bubble: the fork copies rows, so wait for
-  // the second exchange to be persisted.
   await expect
-    .poll(async () => (await messages(page, originalId!)).length, {
+    .poll(async () => (await messages(page, conversationId!)).length, {
       timeout: 30_000,
     })
     .toBe(4);
 
-  const conversations = (await (
-    await page.request.get(
-      `${apiBase()}/trpc/chat.listByWorkspace?input=${encodeURIComponent(
-        JSON.stringify({ workspaceId }),
-      )}`,
-    )
-  ).json()) as { result: { data: Array<{ id: string; title: string }> } };
-  const original = conversations.result.data.find(
-    (conversation) => conversation.id === originalId,
-  )!;
-  const originalMessages = await messages(page, original.id);
-  expect(originalMessages).toHaveLength(4);
+  const before = await messages(page, conversationId!);
+  expect(before).toHaveLength(4);
 
-  // Edit the second question: the fork keeps the first exchange.
+  // Edit the second question. There is exactly one conversation before and
+  // after, which is the point: a correction used to create a "(edited)" twin.
   await page.getByRole('button', { name: 'Edit question' }).last().click();
   const editor = page.getByRole('textbox', { name: 'Edit question' });
   await expect(editor).toHaveValue('Why does that matter for study?');
   await editor.fill('What does fusion mean here?');
+  // The box says what saving costs: the answer to the old wording goes with it.
+  await expect(
+    page.getByText(
+      /Saving re-asks this question here and removes 1 later message/,
+    ),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Save & ask' }).click();
 
-  // The fork becomes the active conversation without a navigation that would
-  // remount the panel mid-stream, so read it from the API.
+  // Same conversation — the topic view keeps its own URL, so ask the API — and
+  // four messages again: question, answer. Poll on the *content*, not the count:
+  // the count is still 4 for a moment after the click, before the edit lands.
   await expect
     .poll(async () => latestConversationId(page, workspaceId), {
       timeout: 30_000,
     })
-    .not.toBe(originalId);
-  const forkedId = (await latestConversationId(page, workspaceId))!;
-  expect(forkedId).not.toBe(originalId);
-
+    .toBe(conversationId);
   await expect
-    .poll(async () => (await messages(page, forkedId)).length, {
-      timeout: 30_000,
-    })
-    .toBe(4);
+    .poll(
+      async () => {
+        const rows = await messages(page, conversationId!);
+        return (
+          rows.length === 4 &&
+          rows[2]?.content === 'What does fusion mean here?'
+        );
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true);
 
-  const forked = await messages(page, forkedId);
-  // The copied history carries the same turns (the conversation id is new).
-  expect(forked[0]).toMatchObject({
+  const after = await messages(page, conversationId!);
+  expect(after).toHaveLength(4);
+  // The first exchange is untouched; the edited question replaced the old one,
+  // and the old answer is gone with it.
+  expect(after[0]).toMatchObject({
     role: 'user',
-    content: originalMessages[0]!.content,
+    content: before[0]!.content,
   });
-  expect(forked[1]).toMatchObject({
+  expect(after[1]).toMatchObject({
     role: 'assistant',
-    content: originalMessages[1]!.content,
+    content: before[1]!.content,
   });
-  expect(forked[2]).toMatchObject({
+  expect(after[2]).toMatchObject({
     role: 'user',
     content: 'What does fusion mean here?',
   });
-  expect(forked[3]?.role).toBe('assistant');
+  expect(after[3]?.role).toBe('assistant');
 
-  // The original is untouched, and the fork is titled as an edit.
-  const after = await messages(page, original.id);
-  expect(after).toHaveLength(4);
   const list = (await (
     await page.request.get(
       `${apiBase()}/trpc/chat.listByWorkspace?input=${encodeURIComponent(
@@ -166,10 +164,13 @@ test('editing a question forks the conversation and keeps the original', async (
       )}`,
     )
   ).json()) as { result: { data: Array<{ id: string; title: string }> } };
-  const fork = list.result.data.find(
-    (conversation) => conversation.id === forkedId,
+  // One conversation, and it is not titled as an edit.
+  expect(
+    list.result.data.filter((item) => item.id === conversationId),
+  ).toHaveLength(1);
+  expect(list.result.data.some((item) => item.title.includes('(edited)'))).toBe(
+    false,
   );
-  expect(fork?.title).toContain('(edited)');
 });
 
 test('reading comfort is per device and survives a reload', async ({

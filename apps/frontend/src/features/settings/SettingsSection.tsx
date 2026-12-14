@@ -32,7 +32,7 @@ export function SettingsSection({
     <section
       id={`settings-${id}`}
       aria-labelledby={`settings-${id}-title`}
-      className="scroll-mt-16"
+      className="scroll-mt-3"
     >
       <div className="mb-3 flex items-start justify-between gap-4">
         <div className="flex min-w-0 items-start gap-2.5">
@@ -53,7 +53,7 @@ export function SettingsSection({
               {description}
               {scope && (
                 <span
-                  className={`ms-2 rounded px-1.5 py-0.5 text-[9px] uppercase tracking-wide ${
+                  className={`ms-2 inline-block whitespace-nowrap rounded px-1.5 py-0.5 text-[9px] uppercase tracking-wide ${
                     scope === 'personal'
                       ? 'bg-surface-hover text-zinc-400'
                       : 'bg-nexus-600/15 text-nexus-300'
@@ -168,6 +168,12 @@ const ICONS: Record<SectionId, ReactNode> = {
     <>
       <path d="M15.5 8.5a3.5 3.5 0 1 0-3.4 3.5l-6.6 6.6v2h2v-2h2v-2h2l1.7-1.7a3.5 3.5 0 0 0 2.3-1.4" />
       <circle cx="16.5" cy="7.5" r="1" />
+    </>
+  ),
+  notifications: (
+    <>
+      <path d="M6 9.5a6 6 0 0 1 12 0c0 4 1.5 5.5 1.5 5.5h-15S6 13.5 6 9.5Z" />
+      <path d="M10 18a2 2 0 0 0 4 0" />
     </>
   ),
   appearance: (

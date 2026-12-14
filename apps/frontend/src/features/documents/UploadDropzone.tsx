@@ -219,8 +219,8 @@ export function UploadDropzone({ workspaceId }: Props) {
               className="mt-1 line-clamp-2 text-[10px] leading-4 text-zinc-500"
               title={FORMAT_HINT}
             >
-              PDF, EPUB, DOCX, PPTX, XLSX, ODT, RTF, HTML, ZIP, text, subtitles,
-              audio/video, images · up to {maxUploadMb} MB
+              PDF, EPUB, DOCX, images, audio/video and more · up to{' '}
+              {maxUploadMb} MB
               {vision ? ` · images up to ${vision.maxImageMb} MB` : ''}
             </p>
           </>

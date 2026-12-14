@@ -8,6 +8,7 @@ import { useMediaQuery } from '../../platform/useMediaQuery';
 import { modifierLabel, SHORTCUTS } from '../../platform/shortcuts';
 import { useThemePreference, type ThemePreference } from '../../platform/theme';
 import {
+  ACCENT_OPTIONS,
   currentAppearance,
   DEFAULT_APPEARANCE,
   setAppearance,
@@ -48,8 +49,9 @@ import {
 
 /**
  * Settings, grouped by the decision they govern rather than by the module that
- * happens to own the key. A left rail lists the categories and follows the
- * scroll position; the search box filters sections, settings and card-level
+ * happens to own the key. The rail is a category picker: selecting one shows
+ * just that category, so the page is a set of focused screens instead of one
+ * long column. The search box filters categories, settings and card-level
  * concepts ("queue", "webhook") at once.
  *
  * Saving stays explicit and batched: edits are drafts until "Save changes",
@@ -266,6 +268,7 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
       new Set<SectionId>([
         'jobs',
         'access',
+        'notifications',
         'appearance',
         ...(packs.length > 0 ? (['appearance'] as SectionId[]) : []),
       ]),
@@ -298,12 +301,6 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
     [CARD_SECTIONS, grouped, data, query, t],
   );
 
-  const navItems: NavItem[] = sections.map((entry) => ({
-    id: entry.section.id,
-    title: entry.title,
-    count: entry.settings.length,
-  }));
-
   // Rail groups. A group with no surviving section is dropped entirely, so
   // search never leaves an empty heading behind.
   const navGroups: NavGroupBlock[] = NAV_GROUPS.map((group) => ({
@@ -317,6 +314,10 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
         count: entry.settings.length,
       })),
   })).filter((group) => group.items.length > 0);
+
+  // The narrow-screen chips follow the same grouped order as the rail, so the
+  // two navigations never disagree about where a category lives.
+  const navItems: NavItem[] = navGroups.flatMap((group) => group.items);
 
   const searchBox = (
     <div className="relative">
@@ -351,67 +352,37 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
     </div>
   );
 
-  // Scroll-spy: the highlighted category is the last section whose heading has
-  // passed the top of the scroll area.
-  const sectionIds = sections.map((entry) => entry.section.id).join(',');
-  useEffect(() => {
-    const container = scrollRef.current;
-    if (!container) return;
-    let frame = 0;
-
-    const update = () => {
-      frame = 0;
-      const ids = sectionIds ? sectionIds.split(',') : [];
-      if (ids.length === 0) return;
-
-      // A section clicked in the rail lands at `scroll-mt-16` (64px), so the
-      // threshold sits just below that: otherwise the previous section keeps
-      // the highlight because the target heading never crosses it.
-      const box = container.getBoundingClientRect();
-      const threshold = box.top + 96;
-      let current = ids[0] as SectionId;
-      for (const id of ids) {
-        const el = container.querySelector<HTMLElement>(`#settings-${id}`);
-        if (el && el.getBoundingClientRect().top <= threshold) {
-          current = id as SectionId;
-        }
-      }
-
-      // Short last section: nothing crosses the threshold at the page bottom,
-      // so the highlight would stick to the previous one.
-      const atBottom =
-        container.scrollTop + container.clientHeight >=
-        container.scrollHeight - 4;
-      if (atBottom) current = ids[ids.length - 1] as SectionId;
-
-      setActive(current);
-    };
-
-    const onScroll = () => {
-      if (frame === 0) frame = requestAnimationFrame(update);
-    };
-
-    update();
-    container.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      container.removeEventListener('scroll', onScroll);
-      if (frame !== 0) cancelAnimationFrame(frame);
-    };
-  }, [sectionIds]);
-
-  function scrollToSection(id: SectionId) {
-    // Respect the reduced-motion preference: a long smooth scroll is a
-    // vestibular problem for some readers and makes screenshots racy.
+  // A category is a page, not an anchor: selecting one replaces the content
+  // and returns to the top, so the rail never leaves half of the previous
+  // section above the new one.
+  function selectSection(id: SectionId) {
+    setActive(id);
     const reduced =
       typeof matchMedia === 'function' &&
       matchMedia('(prefers-reduced-motion: reduce)').matches;
-    scrollRef.current
-      ?.querySelector<HTMLElement>(`#settings-${id}`)
-      ?.scrollIntoView({
-        behavior: reduced ? 'auto' : 'smooth',
-        block: 'start',
-      });
+    scrollRef.current?.scrollTo({
+      top: 0,
+      behavior: reduced ? 'auto' : 'smooth',
+    });
   }
+
+  // If the search filters out the current category, follow the first visible
+  // one. Render-phase adjustment (the same pattern used for drafts) keeps this
+  // out of an effect and avoids a frame with an empty pane.
+  const visibleIds = sections.map((entry) => entry.section.id).join(',');
+  const [prevVisibleIds, setPrevVisibleIds] = useState(visibleIds);
+  if (prevVisibleIds !== visibleIds) {
+    setPrevVisibleIds(visibleIds);
+    if (
+      sections.length > 0 &&
+      !sections.some((entry) => entry.section.id === active)
+    ) {
+      setActive(sections[0]!.section.id);
+    }
+  }
+
+  const activeSection =
+    sections.find((entry) => entry.section.id === active) ?? sections[0];
 
   const secretSetupMissing = data.some(
     (s) => s.def.type === 'secret' && !s.secretConfigured,
@@ -449,8 +420,8 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
         <div className="min-h-0 flex-1 overflow-y-auto">
           <SettingsNav
             groups={navGroups}
-            active={active}
-            onSelect={scrollToSection}
+            active={activeSection?.section.id ?? active}
+            onSelect={selectSection}
           />
         </div>
       </aside>
@@ -514,8 +485,8 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
           <div className="mx-auto w-full max-w-4xl">
             <SettingsTabs
               items={navItems}
-              active={active}
-              onSelect={scrollToSection}
+              active={activeSection?.section.id ?? active}
+              onSelect={selectSection}
             />
           </div>
         </div>
@@ -561,383 +532,452 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
               </SettingsCard>
             )}
 
-            {sections.map(({ section, title, description, settings: rows }) => (
-              <SettingsSection
-                key={section.id}
-                id={section.id}
-                title={title}
-                description={description}
-                scope={section.scope}
-                readOnly={section.scope === 'instance' && !canEditInstance}
-                aside={
-                  section.id === 'models' ? (
-                    <button
-                      onClick={() => testOpenAI.mutate()}
-                      disabled={testOpenAI.isPending}
-                      className="rounded-lg border border-line px-3 py-1.5 text-xs text-zinc-400 transition-colors hover:bg-surface-hover disabled:opacity-40"
-                    >
-                      {testOpenAI.isPending
-                        ? t('settings.testing')
-                        : 'Test chat + embeddings'}
-                    </button>
-                  ) : undefined
-                }
-              >
-                {section.id === 'models' && (
-                  <>
-                    <SettingsCard
-                      title="Connections"
-                      description="What answers questions, what indexes sources, and what reads images or speech. Each connection is probed on its own, so a failure names the capability."
-                    >
-                      <ConnectionsPanel
-                        onManage={scrollToSection}
-                        canProbe={canEditInstance}
-                      />
-                    </SettingsCard>
-
-                    <ProviderPane
-                      title="Text model — answers your questions"
-                      description="Chat with your documents over WebSocket streams. Pick a preset for the endpoint (or type any OpenAI-compatible endpoint) and choose the model."
-                      presets={CHAT_PRESETS}
-                      activeBaseUrl={liveValue('openai.baseUrl')}
-                      onApplyPreset={(preset) =>
-                        void applyPreset('openai.baseUrl', preset)
-                      }
-                      pending={saving}
-                    >
-                      {renderField('openai.baseUrl')}
-                      {renderField('openai.apiKey')}
-                      {renderField('openai.model')}
-                      <div className="border-t border-line px-5 py-4">
-                        <ModelPickerRow
-                          label="Fetch models from this endpoint"
-                          onFetch={() => listModels.mutate()}
-                          pending={listModels.isPending}
-                          result={listModels.data}
-                          activeModel={liveValue('openai.model')}
-                          onPick={(model) =>
-                            void pickModel('openai.model', model)
-                          }
+            {sections
+              .filter((entry) => entry.section.id === activeSection?.section.id)
+              .map(({ section, title, description, settings: rows }) => (
+                <SettingsSection
+                  key={section.id}
+                  id={section.id}
+                  title={title}
+                  description={description}
+                  scope={section.scope}
+                  readOnly={section.scope === 'instance' && !canEditInstance}
+                  aside={
+                    section.id === 'models' ? (
+                      <button
+                        onClick={() => testOpenAI.mutate()}
+                        disabled={testOpenAI.isPending}
+                        className="rounded-lg border border-line px-3 py-1.5 text-xs text-zinc-400 transition-colors hover:bg-surface-hover disabled:opacity-40"
+                      >
+                        {testOpenAI.isPending
+                          ? t('settings.testing')
+                          : 'Test chat + embeddings'}
+                      </button>
+                    ) : undefined
+                  }
+                >
+                  {section.id === 'models' && (
+                    <>
+                      <SettingsCard
+                        title="Connections"
+                        description="What answers questions, what indexes sources, and what reads images or speech. Each connection is probed on its own, so a failure names the capability."
+                      >
+                        <ConnectionsPanel
+                          onManage={selectSection}
+                          canProbe={canEditInstance}
                         />
-                      </div>
-                    </ProviderPane>
+                      </SettingsCard>
 
-                    <ProviderPane
-                      title="Embeddings — makes your documents searchable"
-                      description="Indexes documents and encodes each question so retrieval can find the right passages. OpenCode Zen/Go serve embeddings from a different base URL than chat — the presets fill it in."
-                      presets={EMBEDDING_PRESETS}
-                      activeBaseUrl={liveValue('openai.embeddingBaseUrl')}
-                      onApplyPreset={(preset) =>
-                        void applyPreset('openai.embeddingBaseUrl', preset)
-                      }
-                      pending={saving}
-                    >
-                      {renderField('openai.embeddingBaseUrl')}
-                      {renderField('openai.embeddingApiKey')}
-                      {renderField('openai.embeddingModel')}
-                      <div className="border-t border-line px-5 py-4">
-                        <ModelPickerRow
-                          label="Fetch models from this endpoint"
-                          onFetch={() => listEmbeddingModels.mutate()}
-                          pending={listEmbeddingModels.isPending}
-                          result={listEmbeddingModels.data}
-                          activeModel={liveValue('openai.embeddingModel')}
-                          onPick={(model) =>
-                            void pickModel('openai.embeddingModel', model)
-                          }
-                        />
-                      </div>
-                      {renderField('embedding.dimensions')}
-                    </ProviderPane>
+                      <ProviderPane
+                        title="Text model — answers your questions"
+                        description="Chat with your documents over WebSocket streams. Pick a preset for the endpoint (or type any OpenAI-compatible endpoint) and choose the model."
+                        presets={CHAT_PRESETS}
+                        activeBaseUrl={liveValue('openai.baseUrl')}
+                        onApplyPreset={(preset) =>
+                          void applyPreset('openai.baseUrl', preset)
+                        }
+                        pending={saving}
+                      >
+                        {renderField('openai.baseUrl')}
+                        {renderField('openai.apiKey')}
+                        {renderField('openai.model')}
+                        <div className="border-t border-line px-5 py-4">
+                          <ModelPickerRow
+                            label="Fetch models from this endpoint"
+                            onFetch={() => listModels.mutate()}
+                            pending={listModels.isPending}
+                            result={listModels.data}
+                            activeModel={liveValue('openai.model')}
+                            onPick={(model) =>
+                              void pickModel('openai.model', model)
+                            }
+                          />
+                        </div>
+                      </ProviderPane>
 
+                      <ProviderPane
+                        title="Embeddings — makes your documents searchable"
+                        description="Indexes documents and encodes each question so retrieval can find the right passages. OpenCode Zen/Go serve embeddings from a different base URL than chat — the presets fill it in."
+                        presets={EMBEDDING_PRESETS}
+                        activeBaseUrl={liveValue('openai.embeddingBaseUrl')}
+                        onApplyPreset={(preset) =>
+                          void applyPreset('openai.embeddingBaseUrl', preset)
+                        }
+                        pending={saving}
+                      >
+                        {renderField('openai.embeddingBaseUrl')}
+                        {renderField('openai.embeddingApiKey')}
+                        {renderField('openai.embeddingModel')}
+                        <div className="border-t border-line px-5 py-4">
+                          <ModelPickerRow
+                            label="Fetch models from this endpoint"
+                            onFetch={() => listEmbeddingModels.mutate()}
+                            pending={listEmbeddingModels.isPending}
+                            result={listEmbeddingModels.data}
+                            activeModel={liveValue('openai.embeddingModel')}
+                            onPick={(model) =>
+                              void pickModel('openai.embeddingModel', model)
+                            }
+                          />
+                        </div>
+                        {renderField('embedding.dimensions')}
+                      </ProviderPane>
+
+                      <SettingsCard
+                        title="Helper models"
+                        description="Optional cheaper models for retrieval helper calls. Leave empty to reuse the chat model."
+                      >
+                        {fields(['job.queryRewrite.model', 'job.rerank.model'])}
+                      </SettingsCard>
+
+                      <SettingsCard title="Answer style">
+                        {fields(['openai.temperature'])}
+                      </SettingsCard>
+
+                      <p className="px-1 text-[11px] leading-relaxed text-zinc-600">
+                        API keys are encrypted at rest (AES-256-GCM) and never
+                        shown in full — only a masked preview. Keys provided by
+                        the environment carry an “env” badge.
+                        {permissions.data?.secretsKeyFromFile ? (
+                          <>
+                            {' '}
+                            This instance generated its own encryption key (
+                            <code>.settings-secret</code> beside the uploads);
+                            set <code>SETTINGS_SECRET</code> to manage it
+                            yourself, and keep that file with your data.
+                          </>
+                        ) : (
+                          <>
+                            {' '}
+                            The key comes from <code>SETTINGS_SECRET</code>.
+                          </>
+                        )}
+                      </p>
+                    </>
+                  )}
+
+                  {section.id === 'retrieval' && (
                     <SettingsCard
-                      title="Helper models"
-                      description="Optional cheaper models for retrieval helper calls. Leave empty to reuse the chat model."
+                      title="Retrieval evaluation"
+                      description="Golden questions with the documents a correct answer must cite. A run retrieves through the same pipeline chat uses and reports Recall@k, MRR and nDCG, so a chunking or ranking change is a comparison rather than an opinion."
                     >
-                      {fields(['job.queryRewrite.model', 'job.rerank.model'])}
+                      <EvaluationCard />
                     </SettingsCard>
+                  )}
 
-                    <SettingsCard title="Answer style">
-                      {fields(['openai.temperature'])}
+                  {section.id === 'retrieval' && (
+                    <>
+                      <SettingsCard
+                        title="How documents are split"
+                        description="Chunking decides what a citation can point at. Re-index after changing it."
+                      >
+                        {fields(['rag.chunkSize', 'rag.chunkOverlap'])}
+                      </SettingsCard>
+                      <SettingsCard
+                        title="What one answer retrieves"
+                        description="Candidates fetched, how often they are cleaned up, and the context budget handed to the model."
+                      >
+                        {fields([
+                          'rag.topK',
+                          'rag.profile',
+                          'rag.minScore',
+                          'rag.maxContextTokens',
+                        ])}
+                      </SettingsCard>
+                      <SettingsCard
+                        title="Hybrid ranking"
+                        description="Vector similarity and keyword matching are fused; these weights decide which side wins a tie."
+                      >
+                        {fields(['rag.similarityWeight', 'rag.keywordWeight'])}
+                      </SettingsCard>
+                      <SettingsCard
+                        title="Query refinement"
+                        description="Extra model calls that make follow-up questions and borderline candidates easier to match."
+                      >
+                        {fields([
+                          'rag.queryRewrite',
+                          'rag.rerank',
+                          'retrieval.language',
+                        ])}
+                      </SettingsCard>
+                    </>
+                  )}
+
+                  {section.id === 'tutor' && (
+                    <SettingsCard
+                      title="Prompt library"
+                      description="Saved instructions that appear as / commands in the composer. Use {{variable}} where the composer should ask you for a value."
+                    >
+                      <PromptLibraryCard />
                     </SettingsCard>
+                  )}
 
-                    <p className="px-1 text-[11px] leading-relaxed text-zinc-600">
-                      API keys are encrypted at rest (AES-256-GCM) and never
-                      shown in full — only a masked preview. Keys provided by
-                      the environment carry an “env” badge.
-                      {permissions.data?.secretsKeyFromFile ? (
-                        <>
-                          {' '}
-                          This instance generated its own encryption key (
-                          <code>.settings-secret</code> beside the uploads); set{' '}
-                          <code>SETTINGS_SECRET</code> to manage it yourself,
-                          and keep that file with your data.
-                        </>
-                      ) : (
-                        <>
-                          {' '}
-                          The key comes from <code>SETTINGS_SECRET</code>.
-                        </>
+                  {section.id === 'tutor' && (
+                    <SettingsCard
+                      title="Persona and prompt"
+                      description="Applies to new conversations. The system prompt is prepended to every grounded answer."
+                    >
+                      {fields(['chat.persona', 'prompt.system'])}
+                    </SettingsCard>
+                  )}
+
+                  {section.id === 'vision' && (
+                    <>
+                      <SettingsCard
+                        title="Image understanding"
+                        description="Describes uploaded images so they become searchable passages."
+                      >
+                        {fields([
+                          'vision.enabled',
+                          'vision.model',
+                          'vision.baseUrl',
+                          'vision.apiKey',
+                        ])}
+                      </SettingsCard>
+                      <SettingsCard
+                        title="Scanned documents (OCR)"
+                        description="Text layer extraction for screenshots, scans and photos without selectable text."
+                      >
+                        {fields([
+                          'vision.ocrEnabled',
+                          'vision.ocrLanguages',
+                          'vision.maxImageMb',
+                        ])}
+                      </SettingsCard>
+                    </>
+                  )}
+
+                  {section.id === 'voice' && (
+                    <>
+                      <SettingsCard
+                        title="Dictation — speech to text"
+                        description="The microphone in chat, the voice tutor and language drills all use this engine."
+                      >
+                        {fields([
+                          'voice.sttMode',
+                          'voice.sttModel',
+                          'voice.sttBaseUrl',
+                          'voice.sttApiKey',
+                          'voice.sttLanguage',
+                          'voice.autoSend',
+                        ])}
+                      </SettingsCard>
+                      <SettingsCard
+                        title="Read aloud — text to speech"
+                        description="Used by the read-aloud player and the voice tutor's replies."
+                      >
+                        {fields([
+                          'voice.ttsProvider',
+                          'voice.ttsModel',
+                          'voice.ttsVoice',
+                          'voice.ttsSpeed',
+                          'voice.ttsBaseUrl',
+                          'voice.ttsApiKey',
+                        ])}
+                      </SettingsCard>
+                      <SettingsCard
+                        title="Corrections and audio retention"
+                        description="How the tutor corrects spoken answers, and how long recordings stay on disk."
+                      >
+                        {fields([
+                          'voice.correctionPolicy',
+                          'voice.retentionDays',
+                          'voice.maxStorageMb',
+                        ])}
+                      </SettingsCard>
+                    </>
+                  )}
+
+                  {section.id === 'language' && (
+                    <SettingsCard
+                      title="What you are learning"
+                      description="Drives vocabulary translation, dictation and the CEFR estimate."
+                    >
+                      {fields([
+                        'language.target',
+                        'language.native',
+                        'language.level',
+                      ])}
+                    </SettingsCard>
+                  )}
+
+                  {section.id === 'files' && (
+                    <>
+                      <SettingsCard
+                        title="Uploads, quota and trash"
+                        description="Limits applied to new uploads and to everything already stored."
+                      >
+                        {fields([
+                          'server.maxUploadMb',
+                          'storage.quotaMb',
+                          'storage.trashDays',
+                        ])}
+                      </SettingsCard>
+                      <SettingsCard title="Current usage">
+                        <StorageCard />
+                      </SettingsCard>
+                    </>
+                  )}
+
+                  {section.id === 'jobs' && (
+                    <SettingsCard title="Indexing queue">
+                      <JobsCard />
+                    </SettingsCard>
+                  )}
+
+                  {section.id === 'access' && (
+                    <>
+                      {canEditInstance && (
+                        <SettingsCard
+                          title="Collaboration"
+                          description="Off by default, so Nexus stays a single-person workspace until you decide otherwise. Turning it off again closes every one of these at once."
+                        >
+                          {fields(['features.sharing'])}
+                        </SettingsCard>
                       )}
-                    </p>
-                  </>
-                )}
-
-                {section.id === 'retrieval' && (
-                  <SettingsCard
-                    title="Retrieval evaluation"
-                    description="Golden questions with the documents a correct answer must cite. A run retrieves through the same pipeline chat uses and reports Recall@k, MRR and nDCG, so a chunking or ranking change is a comparison rather than an opinion."
-                  >
-                    <EvaluationCard />
-                  </SettingsCard>
-                )}
-
-                {section.id === 'retrieval' && (
-                  <>
-                    <SettingsCard
-                      title="How documents are split"
-                      description="Chunking decides what a citation can point at. Re-index after changing it."
-                    >
-                      {fields(['rag.chunkSize', 'rag.chunkOverlap'])}
-                    </SettingsCard>
-                    <SettingsCard
-                      title="What one answer retrieves"
-                      description="Candidates fetched, how often they are cleaned up, and the context budget handed to the model."
-                    >
-                      {fields([
-                        'rag.topK',
-                        'rag.profile',
-                        'rag.minScore',
-                        'rag.maxContextTokens',
-                      ])}
-                    </SettingsCard>
-                    <SettingsCard
-                      title="Hybrid ranking"
-                      description="Vector similarity and keyword matching are fused; these weights decide which side wins a tie."
-                    >
-                      {fields(['rag.similarityWeight', 'rag.keywordWeight'])}
-                    </SettingsCard>
-                    <SettingsCard
-                      title="Query refinement"
-                      description="Extra model calls that make follow-up questions and borderline candidates easier to match."
-                    >
-                      {fields([
-                        'rag.queryRewrite',
-                        'rag.rerank',
-                        'retrieval.language',
-                      ])}
-                    </SettingsCard>
-                  </>
-                )}
-
-                {section.id === 'tutor' && (
-                  <SettingsCard
-                    title="Prompt library"
-                    description="Saved instructions that appear as / commands in the composer. Use {{variable}} where the composer should ask you for a value."
-                  >
-                    <PromptLibraryCard />
-                  </SettingsCard>
-                )}
-
-                {section.id === 'tutor' && (
-                  <SettingsCard
-                    title="Persona and prompt"
-                    description="Applies to new conversations. The system prompt is prepended to every grounded answer."
-                  >
-                    {fields(['chat.persona', 'prompt.system'])}
-                  </SettingsCard>
-                )}
-
-                {section.id === 'vision' && (
-                  <>
-                    <SettingsCard
-                      title="Image understanding"
-                      description="Describes uploaded images so they become searchable passages."
-                    >
-                      {fields([
-                        'vision.enabled',
-                        'vision.model',
-                        'vision.baseUrl',
-                        'vision.apiKey',
-                      ])}
-                    </SettingsCard>
-                    <SettingsCard
-                      title="Scanned documents (OCR)"
-                      description="Text layer extraction for screenshots, scans and photos without selectable text."
-                    >
-                      {fields([
-                        'vision.ocrEnabled',
-                        'vision.ocrLanguages',
-                        'vision.maxImageMb',
-                      ])}
-                    </SettingsCard>
-                  </>
-                )}
-
-                {section.id === 'voice' && (
-                  <>
-                    <SettingsCard
-                      title="Dictation — speech to text"
-                      description="The microphone in chat, the voice tutor and language drills all use this engine."
-                    >
-                      {fields([
-                        'voice.sttMode',
-                        'voice.sttModel',
-                        'voice.sttBaseUrl',
-                        'voice.sttApiKey',
-                        'voice.sttLanguage',
-                        'voice.autoSend',
-                      ])}
-                    </SettingsCard>
-                    <SettingsCard
-                      title="Read aloud — text to speech"
-                      description="Used by the read-aloud player and the voice tutor's replies."
-                    >
-                      {fields([
-                        'voice.ttsProvider',
-                        'voice.ttsModel',
-                        'voice.ttsVoice',
-                        'voice.ttsSpeed',
-                        'voice.ttsBaseUrl',
-                        'voice.ttsApiKey',
-                      ])}
-                    </SettingsCard>
-                    <SettingsCard
-                      title="Corrections and audio retention"
-                      description="How the tutor corrects spoken answers, and how long recordings stay on disk."
-                    >
-                      {fields([
-                        'voice.correctionPolicy',
-                        'voice.retentionDays',
-                        'voice.maxStorageMb',
-                      ])}
-                    </SettingsCard>
-                  </>
-                )}
-
-                {section.id === 'language' && (
-                  <SettingsCard
-                    title="What you are learning"
-                    description="Drives vocabulary translation, dictation and the CEFR estimate."
-                  >
-                    {fields([
-                      'language.target',
-                      'language.native',
-                      'language.level',
-                    ])}
-                  </SettingsCard>
-                )}
-
-                {section.id === 'files' && (
-                  <>
-                    <SettingsCard
-                      title="Uploads, quota and trash"
-                      description="Limits applied to new uploads and to everything already stored."
-                    >
-                      {fields([
-                        'server.maxUploadMb',
-                        'storage.quotaMb',
-                        'storage.trashDays',
-                      ])}
-                    </SettingsCard>
-                    <SettingsCard title="Current usage">
-                      <StorageCard />
-                    </SettingsCard>
-                  </>
-                )}
-
-                {section.id === 'jobs' && (
-                  <SettingsCard title="Indexing queue">
-                    <JobsCard />
-                  </SettingsCard>
-                )}
-
-                {section.id === 'access' && (
-                  <>
-                    {canEditInstance && (
                       <SettingsCard
-                        title="Collaboration"
-                        description="Off by default, so Nexus stays a single-person workspace until you decide otherwise. Turning it off again closes every one of these at once."
+                        title="Your sessions"
+                        description="Where this account is signed in. Ending a session takes effect on its next request; the token itself is never shown."
                       >
-                        {fields(['features.sharing'])}
+                        <SessionsCard />
                       </SettingsCard>
-                    )}
-                    <SettingsCard
-                      title="Your sessions"
-                      description="Where this account is signed in. Ending a session takes effect on its next request; the token itself is never shown."
-                    >
-                      <SessionsCard />
-                    </SettingsCard>
 
-                    {canEditInstance && (
+                      {canEditInstance && (
+                        <SettingsCard
+                          title="Accounts"
+                          description="People with an account on this instance and how many sessions each has. Signing out everywhere does not disable the account."
+                        >
+                          <AccountsCard />
+                        </SettingsCard>
+                      )}
+
+                      <SettingsCard title="API keys">
+                        <ApiKeysCard />
+                      </SettingsCard>
                       <SettingsCard
-                        title="Accounts"
-                        description="People with an account on this instance and how many sessions each has. Signing out everywhere does not disable the account."
+                        title="Session lifetime (instance)"
+                        description="How long a newly signed-in browser stays signed in. Changing it does not shorten sessions that already exist."
                       >
-                        <AccountsCard />
+                        {fields(['auth.sessionTtlDays'])}
                       </SettingsCard>
-                    )}
+                      <SettingsCard
+                        title="Webhooks"
+                        description="Outbound notifications when indexing finishes."
+                      >
+                        <WebhooksCard />
+                      </SettingsCard>
+                      <SettingsCard
+                        title="Automations"
+                        description="Rules that run inside a topic: append to a note or POST a signed body when something happens."
+                      >
+                        <AutomationsCard />
+                      </SettingsCard>
+                    </>
+                  )}
 
-                    <SettingsCard
-                      title="Notification digests"
-                      description="A periodic email listing what is still unread. Off by default; nothing is sent when there is nothing new."
-                    >
-                      <DigestCard />
-                    </SettingsCard>
-                    <SettingsCard title="API keys">
-                      <ApiKeysCard />
-                    </SettingsCard>
-                    <SettingsCard
-                      title="Session lifetime (instance)"
-                      description="How long a newly signed-in browser stays signed in. Changing it does not shorten sessions that already exist."
-                    >
-                      {fields(['auth.sessionTtlDays'])}
-                    </SettingsCard>
-                    <SettingsCard
-                      title="Webhooks"
-                      description="Outbound notifications when indexing finishes."
-                    >
-                      <WebhooksCard />
-                    </SettingsCard>
-                    <SettingsCard
-                      title="Automations"
-                      description="Rules that run inside a topic: append to a note or POST a signed body when something happens."
-                    >
-                      <AutomationsCard />
-                    </SettingsCard>
-                  </>
-                )}
+                  {section.id === 'notifications' && (
+                    <>
+                      <SettingsCard
+                        title="In-app notifications"
+                        description="What lands in the bell in the sidebar: comments on your topics, sources that fail to index, and membership changes."
+                      >
+                        <div className="space-y-2 px-5 py-4 text-[12px] leading-relaxed text-zinc-500">
+                          <p>
+                            Notifications are kept per account. Opening the bell
+                            lists them without marking anything read — open an
+                            item or choose “Mark all read”. Nothing is sent
+                            outside this instance unless a digest is enabled
+                            below.
+                          </p>
+                          <p>
+                            A source that fails to index also shows up in{' '}
+                            <button
+                              type="button"
+                              onClick={() => selectSection('jobs')}
+                              className="text-nexus-300 underline underline-offset-2 hover:text-nexus-200"
+                            >
+                              Background jobs
+                            </button>
+                            , where it can be retried or dropped.
+                          </p>
+                        </div>
+                      </SettingsCard>
+                      <SettingsCard
+                        title="Email digests"
+                        description="A periodic email listing what is still unread. Off by default; nothing is sent when there is nothing new."
+                      >
+                        <DigestCard />
+                      </SettingsCard>
+                    </>
+                  )}
 
-                {section.id === 'usage' && (
-                  <>
-                    <SettingsCard>
-                      <UsageCard />
-                    </SettingsCard>
-                    <SettingsCard
-                      title={t('settings.usagePrices.title')}
-                      description={t('settings.usagePrices.hint')}
-                    >
-                      {fields([
-                        'usage.pricePromptPer1k',
-                        'usage.priceCompletionPer1k',
-                      ])}
-                    </SettingsCard>
-                  </>
-                )}
+                  {section.id === 'usage' && (
+                    <>
+                      <SettingsCard>
+                        <UsageCard />
+                      </SettingsCard>
+                      <SettingsCard
+                        title={t('settings.usagePrices.title')}
+                        description={t('settings.usagePrices.hint')}
+                      >
+                        {fields([
+                          'usage.pricePromptPer1k',
+                          'usage.priceCompletionPer1k',
+                        ])}
+                      </SettingsCard>
+                    </>
+                  )}
 
-                {section.id === 'branding' && (
-                  <SettingsCard>{fields(['ui.appName'])}</SettingsCard>
-                )}
+                  {section.id === 'branding' && (
+                    <SettingsCard>{fields(['ui.appName'])}</SettingsCard>
+                  )}
 
-                {section.id === 'appearance' && (
-                  <>
-                    <SettingsCard
-                      title={t('settings.theme.title')}
-                      description={t('settings.theme.hint')}
-                    >
-                      <div className="flex flex-wrap items-center gap-2 px-5 py-4">
-                        {(['dark', 'light', 'system'] as ThemePreference[]).map(
-                          (option) => (
+                  {section.id === 'appearance' && (
+                    <>
+                      <SettingsCard
+                        title="Preview"
+                        description="Theme, accent and reading comfort applied to a sample answer in this browser."
+                      >
+                        <div className="p-5">
+                          <div className="chat-reading rounded-xl border border-line bg-surface p-4">
+                            <div className="chat-message flex items-start gap-2.5">
+                              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-nexus-600/15 text-[10px] font-semibold text-nexus-300">
+                                N
+                              </span>
+                              <div className="min-w-0">
+                                <p className="text-[12px] font-medium text-zinc-200">
+                                  Hybrid retrieval combines two signals.
+                                </p>
+                                <p className="markdown-body mt-1 text-[12px] leading-relaxed text-zinc-500">
+                                  Vector similarity finds meaning; keyword
+                                  search catches exact terms. The fused ranking
+                                  keeps every citation traceable.
+                                </p>
+                                <span className="mt-2 inline-flex items-center gap-1 rounded-full border border-nexus-600/40 bg-nexus-600/10 px-2 py-0.5 text-[10px] text-nexus-300">
+                                  Source 1 · 92%
+                                </span>
+                              </div>
+                            </div>
+                            <div className="mt-3 flex items-center gap-2 border-t border-line pt-3">
+                              <span className="rounded-lg bg-nexus-600 px-2.5 py-1 text-[11px] font-medium text-white">
+                                Primary action
+                              </span>
+                              <span className="rounded-lg border border-line px-2.5 py-1 text-[11px] text-zinc-400">
+                                Secondary
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </SettingsCard>
+
+                      <SettingsCard
+                        title={t('settings.theme.title')}
+                        description={t('settings.theme.hint')}
+                      >
+                        <div className="flex flex-wrap items-center gap-2 px-5 py-4">
+                          {(
+                            ['dark', 'light', 'system'] as ThemePreference[]
+                          ).map((option) => (
                             <button
                               key={option}
                               onClick={() => setTheme(option)}
@@ -950,152 +990,196 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                             >
                               {t(`settings.theme.${option}`)}
                             </button>
-                          ),
-                        )}
-                      </div>
-                    </SettingsCard>
-
-                    <SettingsCard
-                      title="Reading comfort"
-                      description="Applies to this device. Text size, reading width and message spacing are independent, so a phone and a wide monitor can each be comfortable."
-                    >
-                      <div className="divide-y divide-line">
-                        {(
-                          [
-                            {
-                              key: 'font' as const,
-                              label: 'Text size',
-                              options: [
-                                ['small', 'Small'],
-                                ['default', 'Default'],
-                                ['large', 'Large'],
-                              ],
-                            },
-                            {
-                              key: 'width' as const,
-                              label: 'Reading width',
-                              options: [
-                                ['narrow', 'Narrow'],
-                                ['comfortable', 'Comfortable'],
-                                ['wide', 'Wide'],
-                              ],
-                            },
-                            {
-                              key: 'density' as const,
-                              label: 'Message spacing',
-                              options: [
-                                ['compact', 'Compact'],
-                                ['comfortable', 'Comfortable'],
-                              ],
-                            },
-                          ] as const
-                        ).map((row) => (
-                          <div
-                            key={row.key}
-                            className="flex flex-wrap items-center justify-between gap-2 px-5 py-3"
-                          >
-                            <span className="text-[12px] text-zinc-300">
-                              {row.label}
-                            </span>
-                            <div
-                              role="group"
-                              aria-label={row.label}
-                              className="flex items-center gap-0.5 rounded-lg border border-line p-0.5"
-                            >
-                              {row.options.map(([value, label]) => (
-                                <button
-                                  key={value}
-                                  type="button"
-                                  aria-pressed={
-                                    appearance[row.key] ===
-                                    (value as Appearance[typeof row.key])
-                                  }
-                                  onClick={() =>
-                                    setAppearanceState(
-                                      setAppearance({
-                                        [row.key]:
-                                          value as Appearance[typeof row.key],
-                                      }),
-                                    )
-                                  }
-                                  className={`rounded-md px-2.5 py-1 text-[11px] transition-colors ${
-                                    appearance[row.key] ===
-                                    (value as Appearance[typeof row.key])
-                                      ? 'bg-surface-hover text-zinc-100'
-                                      : 'text-zinc-500 hover:text-zinc-300'
-                                  }`}
-                                >
-                                  {label}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        ))}
-                        <div className="flex justify-end px-5 py-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setAppearanceState(
-                                setAppearance(DEFAULT_APPEARANCE),
-                              )
-                            }
-                            className="text-[11px] text-zinc-500 underline underline-offset-2 hover:text-zinc-300"
-                          >
-                            Reset reading comfort
-                          </button>
-                        </div>
-                      </div>
-                    </SettingsCard>
-
-                    <SettingsCard
-                      title={t('settings.shortcuts.title')}
-                      description={t('settings.shortcuts.hint')}
-                    >
-                      <ul className="divide-y divide-line">
-                        {SHORTCUTS.map((shortcut) => (
-                          <li
-                            key={shortcut.id}
-                            className="flex items-center justify-between gap-3 px-5 py-2.5"
-                          >
-                            <span className="text-[12px] text-zinc-300">
-                              {t(shortcut.labelKey)}
-                            </span>
-                            <span className="flex items-center gap-1">
-                              {shortcut.keys.map((key) => (
-                                <kbd
-                                  key={key}
-                                  className="rounded border border-line bg-surface-hover px-1.5 py-0.5 font-mono text-[10px] text-zinc-300"
-                                >
-                                  {key === 'mod' ? modifierLabel() : key}
-                                </kbd>
-                              ))}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </SettingsCard>
-
-                    {packs.length > 0 && (
-                      <SettingsCard
-                        title={t('settings.languageCard')}
-                        description={t('settings.languageCardHint')}
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-                          <p className="text-[11px] leading-relaxed text-zinc-500">
-                            {packs.map((pack) => pack.name).join(' · ')}
-                          </p>
-                          <LocaleToggle />
+                          ))}
                         </div>
                       </SettingsCard>
-                    )}
-                  </>
-                )}
 
-                {section.id === 'other' && (
-                  <SettingsCard>{fields(rows.map((s) => s.key))}</SettingsCard>
-                )}
-              </SettingsSection>
-            ))}
+                      <SettingsCard
+                        title="Accent colour"
+                        description="The primary colour for actions, links and the active state. Applies to this device."
+                      >
+                        <div className="flex flex-wrap items-center gap-2 px-5 py-4">
+                          {ACCENT_OPTIONS.map((option) => (
+                            <button
+                              key={option.id}
+                              type="button"
+                              onClick={() =>
+                                setAppearanceState(
+                                  setAppearance({ accent: option.id }),
+                                )
+                              }
+                              aria-pressed={appearance.accent === option.id}
+                              className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[12px] transition-colors ${
+                                appearance.accent === option.id
+                                  ? 'border-nexus-600/60 bg-nexus-600/15 text-nexus-200'
+                                  : 'border-line text-zinc-400 hover:bg-surface-hover'
+                              }`}
+                            >
+                              <span
+                                aria-hidden
+                                className="h-3.5 w-3.5 rounded-full ring-1 ring-inset ring-black/10"
+                                style={{ backgroundColor: option.swatch }}
+                              />
+                              {option.label}
+                            </button>
+                          ))}
+                        </div>
+                      </SettingsCard>
+
+                      <SettingsCard
+                        title="Reading comfort"
+                        description="Applies to this device. Text size, reading width, message spacing and motion are independent, so a phone and a wide monitor can each be comfortable."
+                      >
+                        <div className="divide-y divide-line">
+                          {(
+                            [
+                              {
+                                key: 'font' as const,
+                                label: 'Text size',
+                                options: [
+                                  ['small', 'Small'],
+                                  ['default', 'Default'],
+                                  ['large', 'Large'],
+                                ],
+                              },
+                              {
+                                key: 'width' as const,
+                                label: 'Reading width',
+                                options: [
+                                  ['narrow', 'Narrow'],
+                                  ['comfortable', 'Comfortable'],
+                                  ['wide', 'Wide'],
+                                ],
+                              },
+                              {
+                                key: 'density' as const,
+                                label: 'Message spacing',
+                                options: [
+                                  ['compact', 'Compact'],
+                                  ['comfortable', 'Comfortable'],
+                                ],
+                              },
+                              {
+                                key: 'motion' as const,
+                                label: 'Motion',
+                                options: [
+                                  ['full', 'Full'],
+                                  ['reduced', 'Reduced'],
+                                ],
+                              },
+                            ] as const
+                          ).map((row) => (
+                            <div
+                              key={row.key}
+                              className="flex flex-wrap items-center justify-between gap-2 px-5 py-3"
+                            >
+                              <span className="text-[12px] text-zinc-300">
+                                {row.label}
+                              </span>
+                              <div
+                                role="group"
+                                aria-label={row.label}
+                                className="flex items-center gap-0.5 rounded-lg border border-line p-0.5"
+                              >
+                                {row.options.map(([value, label]) => (
+                                  <button
+                                    key={value}
+                                    type="button"
+                                    aria-pressed={
+                                      appearance[row.key] ===
+                                      (value as Appearance[typeof row.key])
+                                    }
+                                    onClick={() =>
+                                      setAppearanceState(
+                                        setAppearance({
+                                          [row.key]:
+                                            value as Appearance[typeof row.key],
+                                        }),
+                                      )
+                                    }
+                                    className={`rounded-md px-2.5 py-1 text-[11px] transition-colors ${
+                                      appearance[row.key] ===
+                                      (value as Appearance[typeof row.key])
+                                        ? 'bg-surface-hover text-zinc-100'
+                                        : 'text-zinc-500 hover:text-zinc-300'
+                                    }`}
+                                  >
+                                    {label}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          ))}
+                          <div className="flex justify-end px-5 py-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setAppearanceState(
+                                  setAppearance(DEFAULT_APPEARANCE),
+                                )
+                              }
+                              className="text-[11px] text-zinc-500 underline underline-offset-2 hover:text-zinc-300"
+                            >
+                              Reset appearance
+                            </button>
+                          </div>
+                        </div>
+                      </SettingsCard>
+
+                      <SettingsCard
+                        title={t('settings.shortcuts.title')}
+                        description={t('settings.shortcuts.hint')}
+                      >
+                        <ul className="divide-y divide-line">
+                          {SHORTCUTS.map((shortcut) => (
+                            <li
+                              key={shortcut.id}
+                              className="flex items-center justify-between gap-3 px-5 py-2.5"
+                            >
+                              <span className="text-[12px] text-zinc-300">
+                                {t(shortcut.labelKey)}
+                              </span>
+                              <span
+                                className="flex items-center gap-1"
+                                dir="ltr"
+                              >
+                                {shortcut.keys.map((key) => (
+                                  <kbd
+                                    key={key}
+                                    className="rounded border border-line bg-surface-hover px-1.5 py-0.5 font-mono text-[10px] text-zinc-300"
+                                  >
+                                    {key === 'mod' ? modifierLabel() : key}
+                                  </kbd>
+                                ))}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </SettingsCard>
+
+                      {packs.length > 0 && (
+                        <SettingsCard
+                          title={t('settings.languageCard')}
+                          description={t('settings.languageCardHint')}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                            <p className="text-[11px] leading-relaxed text-zinc-500">
+                              {packs.map((pack) => pack.name).join(' · ')}
+                            </p>
+                            <LocaleToggle />
+                          </div>
+                        </SettingsCard>
+                      )}
+                    </>
+                  )}
+
+                  {section.id === 'other' && (
+                    <SettingsCard>
+                      {fields(rows.map((s) => s.key))}
+                    </SettingsCard>
+                  )}
+                </SettingsSection>
+              ))}
           </div>
         </div>
       </div>

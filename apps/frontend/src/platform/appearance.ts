@@ -10,22 +10,45 @@
 export type ChatFont = 'small' | 'default' | 'large';
 export type ChatWidth = 'narrow' | 'comfortable' | 'wide';
 export type ChatDensity = 'compact' | 'comfortable';
+export type ChatAccent = 'violet' | 'blue' | 'teal' | 'amber' | 'rose';
+export type ChatMotion = 'full' | 'reduced';
 
 export interface Appearance {
   font: ChatFont;
   width: ChatWidth;
   density: ChatDensity;
+  accent: ChatAccent;
+  motion: ChatMotion;
 }
 
 export const DEFAULT_APPEARANCE: Appearance = {
   font: 'default',
   width: 'comfortable',
   density: 'comfortable',
+  accent: 'violet',
+  motion: 'full',
 };
+
+/** The accent choices offered in Settings, with the swatch shown on the button. */
+export const ACCENT_OPTIONS: ReadonlyArray<{
+  id: ChatAccent;
+  label: string;
+  swatch: string;
+}> = [
+  { id: 'violet', label: 'Violet', swatch: '#6366f1' },
+  { id: 'blue', label: 'Blue', swatch: '#3b82f6' },
+  { id: 'teal', label: 'Teal', swatch: '#14b8a6' },
+  { id: 'amber', label: 'Amber', swatch: '#f59e0b' },
+  { id: 'rose', label: 'Rose', swatch: '#f43f5e' },
+];
 
 const FONTS: readonly ChatFont[] = ['small', 'default', 'large'];
 const WIDTHS: readonly ChatWidth[] = ['narrow', 'comfortable', 'wide'];
 const DENSITIES: readonly ChatDensity[] = ['compact', 'comfortable'];
+const ACCENTS: readonly ChatAccent[] = ACCENT_OPTIONS.map(
+  (option) => option.id,
+);
+const MOTIONS: readonly ChatMotion[] = ['full', 'reduced'];
 
 export const APPEARANCE_STORAGE_KEY = 'nexus.appearance';
 
@@ -50,6 +73,12 @@ export function parseAppearance(raw: string | null): Appearance {
       density: DENSITIES.includes(parsed.density as ChatDensity)
         ? (parsed.density as ChatDensity)
         : DEFAULT_APPEARANCE.density,
+      accent: ACCENTS.includes(parsed.accent as ChatAccent)
+        ? (parsed.accent as ChatAccent)
+        : DEFAULT_APPEARANCE.accent,
+      motion: MOTIONS.includes(parsed.motion as ChatMotion)
+        ? (parsed.motion as ChatMotion)
+        : DEFAULT_APPEARANCE.motion,
     };
   } catch {
     return { ...DEFAULT_APPEARANCE };
@@ -59,22 +88,30 @@ export function parseAppearance(raw: string | null): Appearance {
 /** The data attributes `applyAppearance` writes, exposed for testing. */
 export function appearanceDataset(
   appearance: Appearance,
-): Record<'chatFont' | 'chatWidth' | 'chatDensity', string> {
+): Record<
+  'chatFont' | 'chatWidth' | 'chatDensity' | 'accent' | 'motion',
+  string
+> {
   return {
     chatFont: appearance.font,
     chatWidth: appearance.width,
     chatDensity: appearance.density,
+    accent: appearance.accent,
+    motion: appearance.motion,
   };
 }
 
 /** Write the appearance onto the document (no-op outside a browser). */
 export function applyAppearance(appearance: Appearance): void {
   if (typeof document === 'undefined') return;
-  const { chatFont, chatWidth, chatDensity } = appearanceDataset(appearance);
+  const { chatFont, chatWidth, chatDensity, accent, motion } =
+    appearanceDataset(appearance);
   const root = document.documentElement;
   root.dataset.chatFont = chatFont;
   root.dataset.chatWidth = chatWidth;
   root.dataset.chatDensity = chatDensity;
+  root.dataset.accent = accent;
+  root.dataset.motion = motion;
 }
 
 /** The appearance stored for this device. */

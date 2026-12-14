@@ -78,7 +78,7 @@ export function LanguagePanel({ workspaceId, config }: Props) {
 // ---------------------------------------------------------------------------
 
 const STATE_CLASS: Record<VocabularyState, string> = {
-  known: 'bg-emerald-950/60 text-emerald-300',
+  known: 'bg-emerald-500/15 text-emerald-300',
   learning: 'bg-nexus-600/20 text-nexus-200',
   ignored: 'bg-zinc-800 text-zinc-500',
 };
@@ -195,19 +195,36 @@ function VocabularyPanel({
                       compact
                     />
                     {(['learning', 'known', 'ignored'] as const).map(
-                      (state) => (
-                        <button
-                          key={state}
-                          type="button"
-                          onClick={() =>
-                            update.mutate({ vocabularyId: item.id, state })
-                          }
-                          className="rounded px-1.5 py-0.5 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-300"
-                          title={`Mark ${state}`}
-                        >
-                          {state[0]?.toUpperCase()}
-                        </button>
-                      ),
+                      (state) => {
+                        const active = item.state === state;
+                        return (
+                          <button
+                            key={state}
+                            type="button"
+                            onClick={() =>
+                              update.mutate({ vocabularyId: item.id, state })
+                            }
+                            aria-pressed={active}
+                            aria-label={
+                              state === 'ignored'
+                                ? 'Ignore term'
+                                : `Mark as ${state}`
+                            }
+                            title={
+                              state === 'ignored'
+                                ? 'Ignore this term'
+                                : `Mark as ${state}`
+                            }
+                            className={`rounded px-1.5 py-0.5 text-[10px] capitalize transition-colors ${
+                              active
+                                ? 'bg-nexus-600/20 text-nexus-200'
+                                : 'text-zinc-500 hover:bg-zinc-800 hover:text-zinc-300'
+                            }`}
+                          >
+                            {state === 'ignored' ? 'Ignore' : state}
+                          </button>
+                        );
+                      },
                     )}
                     <button
                       type="button"

@@ -246,24 +246,24 @@ test('a citation can open the source document itself', async ({ page }) => {
   const dock = page.getByRole('dialog', { name: 'Evidence', exact: true });
   await dock.getByRole('button', { name: 'Open source' }).first().click();
 
-  // The document opens beside the chat, with its text and page markers.
-  const viewer = page.getByRole('dialog', { name: new RegExp(documentName) });
+  // The document opens beside the chat (a region, not a modal), with its text
+  // and page markers. A phone would get the overlay instead — see
+  // source-pane.spec.ts, which covers both presentations.
+  const viewer = page.getByRole('region', { name: 'Source', exact: true });
   await expect(viewer).toBeVisible({ timeout: 30_000 });
+  await expect(
+    viewer.getByRole('heading', { level: 2, name: documentName }),
+  ).toBeVisible();
   await expect(viewer.getByText(/Page 1/)).toBeVisible();
   await expect(
     viewer.getByText(/Hybrid retrieval fuses vector similarity/).first(),
   ).toBeVisible();
-  // A text source is served inline, so "Open original" is a real link.
+  // A text source is served inline, so "Open original" is a real link to the
+  // authenticated file route.
   await expect(
     viewer.getByRole('link', { name: 'Open original' }),
-  ).toHaveAttribute(
-    'href',
-    `/api/documents/${await viewer
-      .getByRole('link', { name: 'Open original' })
-      .getAttribute('href')
-      .then((href) => (href ?? '').split('/').at(-2))}/file`,
-  );
+  ).toHaveAttribute('href', /^\/api\/documents\/[0-9a-f-]{36}\/file$/);
 
   await viewer.getByRole('button', { name: 'Close source' }).click();
-  await expect(viewer).toBeHidden();
+  await expect(viewer).toHaveCount(0);
 });

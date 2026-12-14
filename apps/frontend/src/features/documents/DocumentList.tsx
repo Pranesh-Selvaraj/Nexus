@@ -103,7 +103,7 @@ export function DocumentList({ workspaceId, readOnly = false }: Props) {
     onSuccess: (data) => {
       toast.push({
         kind: 'success',
-        message: `Created ${data.created.length} flashcard${data.created.length === 1 ? '' : 's'} — open Study to review.`,
+        message: `Created ${data.created.length} flashcard${data.created.length === 1 ? '' : 's'} — open Practice to review.`,
       });
       void utils.study.progress.invalidate({ workspaceId });
       void utils.study.decks.list.invalidate({ workspaceId });
@@ -262,7 +262,7 @@ function DocumentRow({
   return (
     <li className="rounded-lg border border-zinc-800 bg-zinc-900/60 p-3">
       <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-start gap-2">
+        <div className="flex min-w-0 flex-1 items-start gap-2">
           {image && status !== 'failed' ? (
             <img
               src={documentImageUrl(doc.id)}
@@ -274,13 +274,24 @@ function DocumentRow({
             <FileIcon className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500" />
           )}
           <div className="min-w-0">
-            <p
-              dir="auto"
-              className="truncate text-sm font-medium text-zinc-200"
-              title={doc.title}
-            >
-              {doc.title}
-            </p>
+            <div className="flex min-w-0 items-center gap-1.5">
+              <p
+                dir="auto"
+                className="min-w-0 flex-1 truncate text-sm font-medium text-zinc-200"
+                title={doc.title}
+              >
+                {doc.title}
+              </p>
+              {doc.needsReindex && (
+                <span
+                  title="Indexed with a different embedding setup - re-index to use the current model"
+                  className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-400"
+                >
+                  reindex
+                </span>
+              )}
+              <StatusBadge status={status} />
+            </div>
             {(formatLabel(doc.fileType) || summary.length > 0) &&
               status !== 'failed' && (
                 <p
@@ -320,7 +331,7 @@ function DocumentRow({
                     title={chip.title}
                     className={`rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide ${
                       chip.tone === 'warn'
-                        ? 'bg-amber-950/50 text-amber-400'
+                        ? 'bg-amber-500/15 text-amber-400'
                         : 'bg-nexus-600/20 text-nexus-300'
                     }`}
                   >
@@ -372,16 +383,23 @@ function DocumentRow({
             )}
           </div>
         </div>
-        <div className="flex items-center gap-1">
-          {doc.needsReindex && (
-            <span
-              title="Indexed with a different embedding setup - re-index to use the current model"
-              className="rounded-full bg-amber-950/50 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-400"
-            >
-              reindex
-            </span>
-          )}
-          <StatusBadge status={status} />
+        <div className="flex shrink-0 items-center gap-0.5">
+          {/* Read the source itself, beside the conversation that cites it. The
+              topic view owns the panel, so the row only asks for it. */}
+          <button
+            title="Read this source beside the chat"
+            aria-label={`Read ${doc.title}`}
+            onClick={() =>
+              window.dispatchEvent(
+                new CustomEvent('nexus:view-source', {
+                  detail: { documentId: doc.id },
+                }),
+              )
+            }
+            className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-nexus-300"
+          >
+            <ReadIcon className="h-3.5 w-3.5" />
+          </button>
           {canAnalyse && (
             <button
               title="Analyse this image with the vision model"
@@ -432,9 +450,9 @@ function DocumentRow({
 
 function StatusBadge({ status }: { status: DocumentDTO['status'] }) {
   const styles: Record<DocumentDTO['status'], string> = {
-    processing: 'bg-amber-950/50 text-amber-400 animate-pulse',
-    ready: 'bg-emerald-950/50 text-emerald-400',
-    failed: 'bg-red-950/50 text-red-400',
+    processing: 'bg-amber-500/15 text-amber-400 animate-pulse',
+    ready: 'bg-emerald-500/15 text-emerald-400',
+    failed: 'bg-red-500/15 text-red-400',
     deleted: 'bg-zinc-800 text-zinc-400',
   };
   return (
@@ -460,6 +478,25 @@ function FileIcon({ className }: { className?: string }) {
         strokeLinejoin="round"
       />
       <path d="M14 2v6h6M9 13h6M9 17h6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** An open book: read this source. */
+function ReadIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H10a2 2 0 0 1 2 2v13a1.5 1.5 0 0 0-1.5-1.5H5.5A1.5 1.5 0 0 1 4 16z" />
+      <path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H14a2 2 0 0 0-2 2v13a1.5 1.5 0 0 1 1.5-1.5h5A1.5 1.5 0 0 0 20 16z" />
     </svg>
   );
 }

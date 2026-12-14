@@ -45,9 +45,7 @@ test('voice & language: read-aloud, mining, drills, CEFR and voice chat', async 
   ).toBeVisible();
 
   // --- ask a question so there is an answer to read aloud ----------------
-  await page
-    .getByPlaceholder(/Ask about the documents in/)
-    .fill('What is Nexus?');
+  await page.getByPlaceholder(/Ask about the documents/).fill('What is Nexus?');
   await page.keyboard.press('Enter');
   const answer = page
     .locator('p')

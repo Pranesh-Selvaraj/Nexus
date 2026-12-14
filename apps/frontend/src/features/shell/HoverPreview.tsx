@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 /**
  * A hover preview for a rail row.
@@ -7,6 +8,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
  * title alone; opening it to find out costs a navigation. The card appears after
  * a short delay (so sweeping the mouse does not flash cards), also on keyboard
  * focus, and closes on leave, blur, scroll or Escape.
+ *
+ * The card is portalled to `document.body` and positioned from the row's
+ * rectangle: the rail lists scroll (`overflow-y-auto`), so an absolutely
+ * positioned child would be clipped to the 248px rail and never seen.
  */
 export function HoverPreview({
   children,
@@ -21,12 +26,45 @@ export function HoverPreview({
   label: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState<{
+    top: number;
+    left: number;
+  } | null>(null);
   const timer = useRef<number | null>(null);
   const wrapper = useRef<HTMLDivElement>(null);
 
   function schedule(next: boolean): void {
     if (timer.current !== null) window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setOpen(next), next ? 350 : 0);
+    if (!next) {
+      setOpen(false);
+      return;
+    }
+    timer.current = window.setTimeout(() => {
+      const rect = wrapper.current?.getBoundingClientRect();
+      if (!rect) return;
+      const width = 288; // w-72
+      const gap = 8;
+      const margin = 8;
+      // Open towards the centre of the viewport: the rail is on the left in
+      // LTR and on the right in RTL, and the rows can also sit in the mobile
+      // drawer.
+      const towardsRight =
+        rect.right + gap + width <= window.innerWidth - margin;
+      const left = Math.min(
+        Math.max(
+          margin,
+          towardsRight ? rect.right + gap : rect.left - width - gap,
+        ),
+        window.innerWidth - width - margin,
+      );
+      const estimatedHeight = 180;
+      const top = Math.min(
+        Math.max(margin, rect.top),
+        window.innerHeight - estimatedHeight - margin,
+      );
+      setPosition({ top, left });
+      setOpen(true);
+    }, 350);
   }
 
   useEffect(
@@ -46,11 +84,16 @@ export function HoverPreview({
     function onScroll() {
       setOpen(false);
     }
+    function onResize() {
+      setOpen(false);
+    }
     document.addEventListener('keydown', onKeyDown);
     document.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', onResize);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', onResize);
     };
   }, [open]);
 
@@ -64,15 +107,19 @@ export function HoverPreview({
       onBlur={() => schedule(false)}
     >
       {children}
-      {open && (
-        <div
-          role="dialog"
-          aria-label={label}
-          className="pointer-events-none absolute start-full top-0 z-50 ms-2 w-72 rounded-xl border border-line bg-popover p-3 shadow-2xl"
-        >
-          {content()}
-        </div>
-      )}
+      {open &&
+        position &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-label={label}
+            style={{ top: position.top, left: position.left }}
+            className="pointer-events-none fixed z-50 w-72 rounded-xl border border-line bg-popover p-3 shadow-2xl"
+          >
+            {content()}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

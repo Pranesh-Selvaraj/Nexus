@@ -5,6 +5,7 @@ import {
   capabilityFromRawModel,
   capabilitySource,
   discoverModelOptions,
+  isChatModel,
   reasoningEffortFor,
   resetModelCache,
 } from './models.service.js';
@@ -117,6 +118,36 @@ describe('discoverModelOptions', () => {
       'zzz-model',
     ]);
     expect(options.source).toBe('provider');
+  });
+
+  it('keeps only models that can answer chat requests', async () => {
+    // A real catalog lists embeddings and speech models next to chat models;
+    // offering them in the selector fails at the first message.
+    respond({
+      data: [
+        { id: 'gpt-4o-mini' },
+        { id: 'gpt-4o-attestation' },
+        { id: 'text-embedding-3-small' },
+        { id: 'stub-embedding-model' },
+        { id: 'whisper-1' },
+        { id: 'tts-1' },
+        { id: 'dall-e-3' },
+        { id: 'omni-moderation-latest' },
+        { id: 'gpt-4o-mini-tts-preview' },
+      ],
+    });
+    const options = await discoverModelOptions();
+    expect(options.models.map((model) => model.id)).toEqual([
+      'gpt-4o-attestation',
+      'gpt-4o-mini',
+    ]);
+  });
+
+  it('does not hide a chat model whose name merely contains a prefix', () => {
+    expect(isChatModel('llama-3-embedding-chat')).toBe(false);
+    expect(isChatModel('my-tts-chat')).toBe(false);
+    expect(isChatModel('gpt-4o-attestation')).toBe(true);
+    expect(isChatModel('mistral-large')).toBe(true);
   });
 
   it('degrades to an empty list when the provider cannot be reached', async () => {

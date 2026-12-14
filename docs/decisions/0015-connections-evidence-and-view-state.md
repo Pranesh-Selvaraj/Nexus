@@ -147,6 +147,10 @@ sources selected the default is unchanged: the whole topic.
 
 ### 8. Editing a question forks the conversation
 
+> **Superseded by ADR 0019.** Editing rewrites the question in place and removes
+> the turns after it: a correction is not a branch, and the fork left an
+> `(edited)` twin in every chat list.
+
 Saving an edited question copies every message _before_ that turn into a new
 conversation in the same topic (`chat.fork`), titles it `… (edited)`, and sends
 the edited question there through the ordinary streaming path. The original
@@ -734,6 +738,26 @@ tab cannot act on a feature that was switched off. The audit log is deliberately
 _not_ gated — it records automations as well as membership, and a log is not a
 collaboration feature. `features.` is owned by the Access section in the settings
 catalogue, or the switch would render twice (once there, once in "Other").
+
+### 41. A source is read in the sources column, not in a modal over the chat
+
+Reading a document opens it in a pane that takes the sources column's place (440 px
+at `xl`), not a modal over the conversation. The pane is the same `SourceContent` the
+overlay uses, so there is one body and two presentations; **Overlay**/**Dock**
+switches between them, and the choice is stored per device (`nexus.source-pane`,
+default docked). Below `xl` the docked pane is hidden by CSS and the overlay renders
+instead, so the phone gets the sheet without a second code path.
+
+**Why:** three columns (history, chat, sources) at 1440 px leave the chat ~350 px
+when a fourth is added; the user's request was to read the source _beside_ the chat,
+and the sources list is exactly the space available. Replacing it keeps the chat
+width and removes a modal that covered the answer being read.
+
+**Consequences:** while a source is open the document list is hidden (it is the same
+slot, reused), so the rail's Read buttons are one close away; `nexus:view-source` is
+the single entry point (rail button, evidence dock), which keeps the pane's owner in
+the topic view instead of both components owning a viewer. The evidence dock closes
+itself when it hands a document over — its backdrop would otherwise cover the pane.
 
 ## Alternatives considered
 

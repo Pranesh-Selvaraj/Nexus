@@ -13,9 +13,9 @@ interface Props {
 }
 
 const STATUS_CLASS: Record<string, string> = {
-  good: 'bg-emerald-950/60 text-emerald-300',
-  close: 'bg-amber-950/60 text-amber-300',
-  off: 'bg-red-950/60 text-red-300',
+  good: 'bg-emerald-500/15 text-emerald-300',
+  close: 'bg-amber-500/15 text-amber-300',
+  off: 'bg-red-500/15 text-red-300',
   missing: 'bg-zinc-800 text-zinc-400 line-through',
 };
 

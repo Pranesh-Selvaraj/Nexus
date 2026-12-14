@@ -65,9 +65,10 @@ export function DigestCard() {
       </p>
 
       {!mailEnabled && (
-        <p className="rounded-lg border border-amber-900/50 bg-amber-950/30 px-2.5 py-1.5 text-[11px] leading-relaxed text-amber-300">
-          This instance has no mail server configured (`SMTP_URL`), so digests
-          cannot be delivered. The setting is kept for when mail is enabled.
+        <p className="rounded-lg border border-amber-500/30 bg-amber-500/15 px-2.5 py-1.5 text-[11px] leading-relaxed text-amber-300">
+          This instance has no mail server configured (<code>SMTP_URL</code>),
+          so digests cannot be delivered. The setting is kept for when mail is
+          enabled.
         </p>
       )}
 
