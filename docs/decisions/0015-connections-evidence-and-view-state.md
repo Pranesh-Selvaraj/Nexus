@@ -873,6 +873,24 @@ chart never reflows when a quiet day is missing. No chart library is added for
 fourteen bars; the trade-off is that a future multi-series chart would need a
 real one.
 
+### 48. "Quiz me" sends the answer text through the existing generator
+
+An assistant message's action row gains **Quiz me** when the answer is at least 20
+characters: the client calls `quiz.generate({workspaceId, text: answer.slice(0,
+8000), count: 5, kinds: ['mcq','truefalse']})` — the same endpoint the Practice
+tab uses — and opens the result through `nexus:open-quiz`, which switches the topic
+to Practice and hands the quiz id to `StudyPanel` (`initialQuizId`, remounted by
+key so an already-mounted runner picks the new quiz).
+
+**Why:** a quiz about the answer you just read is the shortest path from
+explanation to recall, and the answer already carries its citations — no new
+generation path, no new storage, no new DTO. The quiz is a normal quiz, so its
+attempts, weak spots and mistake cards work unchanged.
+
+**Consequences:** a reader without editor rights gets the server's refusal as a
+toast (the button is not hidden by role — the chat panel does not know the role).
+The text is truncated at 8 000 characters, which is the generator's own limit.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

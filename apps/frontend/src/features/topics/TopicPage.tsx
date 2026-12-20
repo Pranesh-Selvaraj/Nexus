@@ -108,6 +108,19 @@ export function TopicPage({
   const publicConfig = trpc.config.public.useQuery(undefined);
   const sharingEnabled = publicConfig.data?.features.sharing ?? false;
   const [membersOpen, setMembersOpen] = useState(false);
+  // A quiz generated from a chat answer ("Quiz me") opens straight in the runner.
+  const [quizToOpen, setQuizToOpen] = useState<string | null>(null);
+  useEffect(() => {
+    const onOpenQuiz = (event: Event) => {
+      const detail = (event as CustomEvent<{ quizId: string }>).detail;
+      if (detail?.quizId) {
+        setQuizToOpen(detail.quizId);
+        onTabChange('practice', 'quizzes');
+      }
+    };
+    window.addEventListener('nexus:open-quiz', onOpenQuiz);
+    return () => window.removeEventListener('nexus:open-quiz', onOpenQuiz);
+  }, [onTabChange]);
   // Reading a source beside the chat: the pane takes the sources column's place,
   // because three columns (history, chat, sources) leave the chat too narrow at
   // the widths people actually use. Closing it gives the column back.
@@ -523,7 +536,12 @@ export function TopicPage({
 
       {tab === 'practice' && (
         <div className="min-h-0 flex-1 overflow-hidden">
-          <StudyPanel workspaceId={workspaceId} initialTab={studyTab} />
+          <StudyPanel
+            key={quizToOpen ?? 'practice'}
+            workspaceId={workspaceId}
+            initialTab={studyTab}
+            initialQuizId={quizToOpen}
+          />
         </div>
       )}
       {tab === 'voice' && (

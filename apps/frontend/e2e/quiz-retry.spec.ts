@@ -125,3 +125,28 @@ test('a quiz result offers to practise only the missed questions', async ({
     'true',
   );
 });
+
+test('a chat answer can become a quiz in one click', async ({ page }) => {
+  const api = `http://127.0.0.1:${process.env.E2E_API_PORT ?? '3000'}`;
+  const created = await page.request.post(`${api}/trpc/workspace.create`, {
+    data: { name: `Quiz from answer ${Date.now()}` },
+  });
+  const topicId = (await created.json()).result.data.id;
+
+  await page.goto(`/topics/${topicId}`, { waitUntil: 'networkidle' });
+  const composer = page.getByRole('textbox', { name: 'Message' });
+  await composer.fill('What does Nexus combine for retrieval?');
+  await composer.press('Enter');
+  await expect(
+    page
+      .locator('p')
+      .filter({ hasText: 'Stub answer: Nexus is a retrieval-augmented' })
+      .first(),
+  ).toBeVisible({ timeout: 30_000 });
+
+  // The answer becomes the quiz's source text and opens in the Practice runner.
+  await page.getByRole('button', { name: 'Quiz me' }).first().click();
+  await expect(
+    page.getByText('1. What does Nexus combine for retrieval?'),
+  ).toBeVisible({ timeout: 30_000 });
+});

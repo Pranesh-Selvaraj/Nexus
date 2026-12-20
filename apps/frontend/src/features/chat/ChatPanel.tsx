@@ -361,6 +361,23 @@ export function ChatPanel({
       }
     },
   });
+  // "Quiz me on this answer": the reply becomes the quiz's source text, so a
+  // question you just read about can be practised immediately.
+  const quizFromAnswer = trpc.quiz.generate.useMutation({
+    onSuccess: (quiz) => {
+      toast.push({
+        kind: 'success',
+        message: `Quiz ready with ${quiz.questionCount} question${quiz.questionCount === 1 ? '' : 's'}.`,
+      });
+      void utils.quiz.list.invalidate();
+      window.dispatchEvent(
+        new CustomEvent('nexus:open-quiz', { detail: { quizId: quiz.id } }),
+      );
+    },
+    onError: (error) =>
+      toast.push({ kind: 'error', message: `Quiz failed: ${error.message}` }),
+  });
+
   const compareAnswers = trpc.chat.compareAnswers.useMutation({
     onError: (error) => toast.push({ kind: 'error', message: error.message }),
   });
@@ -1647,6 +1664,30 @@ export function ChatPanel({
                                         Why?
                                       </button>
                                     )}
+                                    {!message.error &&
+                                      message.content.length >= 20 && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            quizFromAnswer.mutate({
+                                              workspaceId,
+                                              text: message.content.slice(
+                                                0,
+                                                8000,
+                                              ),
+                                              count: 5,
+                                              kinds: ['mcq', 'truefalse'],
+                                            })
+                                          }
+                                          disabled={quizFromAnswer.isPending}
+                                          title="Generate a quiz from this answer"
+                                          className="hover:text-zinc-300 disabled:opacity-40"
+                                        >
+                                          {quizFromAnswer.isPending
+                                            ? 'Quizzing…'
+                                            : 'Quiz me'}
+                                        </button>
+                                      )}
                                     {!message.error &&
                                       activeConversationId !== null && (
                                         <span className="ml-auto flex items-center gap-2">

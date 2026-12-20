@@ -14,6 +14,8 @@ import { ReviewSession } from './ReviewSession';
 interface Props {
   workspaceId: string;
   initialTab?: Tab;
+  /** Deep link from a chat answer's "Quiz me": open this quiz in the runner. */
+  initialQuizId?: string | null;
 }
 
 type Tab = 'dashboard' | 'review' | 'decks' | 'quizzes' | 'artifacts' | 'notes';
@@ -28,10 +30,12 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 /** Study loop: dashboard, flashcard review (FSRS), decks and notes. */
-export function StudyPanel({ workspaceId, initialTab }: Props) {
+export function StudyPanel({ workspaceId, initialTab, initialQuizId }: Props) {
   const [tab, setTab] = useState<Tab>(initialTab ?? 'dashboard');
   const [reviewDeckId, setReviewDeckId] = useState<string | null>(null);
-  const [activeQuizId, setActiveQuizId] = useState<string | null>(null);
+  const [activeQuizId, setActiveQuizId] = useState<string | null>(
+    initialQuizId ?? null,
+  );
   // After a "Study now" quiz, go straight into the due cards.
   const [afterQuizReview, setAfterQuizReview] = useState(false);
   const utils = trpc.useUtils();

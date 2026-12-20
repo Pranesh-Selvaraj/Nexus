@@ -549,6 +549,10 @@ Nexus is a single-person workspace out of the box. **Members and roles, invitati
 
 While it is off, the app does not advertise it: a topic header has no _Members_ or _Share_ button, a topic's menu has no _Members & sharing_, and the sources rail has no _From other topics_ section. The server refuses the calls too — a hidden button is not a permission — with a message naming the setting. Turning it off again closes everything at once: live share links stop resolving, and members keep their data but lose access.
 
+### Quiz me on this answer
+
+Every finished answer has a **Quiz me** action: it sends the answer's text to the same generator the Practice tab uses (five questions, multiple choice and true/false) and opens the new quiz in the Practice runner, so a reply you just read can be practised immediately. It is a real quiz in the list — attempts, best score and weak spots work on it like any other. Very short answers (under 20 characters) do not offer it, because there is nothing to quiz on.
+
 ### Conversation actions
 
 Every conversation listed in the rail's **Chats** or a topic's **History** has a `⋯` menu — and a right-click on the row opens the same menu: **Rename…**, **Archive** (or **Restore from archive**, also offered on the Archived section's rows) and **Delete…**, which confirms with the conversation's title. Rename opens a small dialog; archive is the reversible alternative and keeps the conversation in the Archived section; delete removes the messages and their citations for good.
