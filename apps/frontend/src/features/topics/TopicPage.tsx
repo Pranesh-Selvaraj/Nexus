@@ -12,7 +12,12 @@ import {
   writeSourceMode,
   type SourceMode,
 } from '../chat/source-pane';
-import { MEMBERS_EVENT, takeMembersIntent } from './members-intent';
+import {
+  MEMBERS_EVENT,
+  clearMembersIntent,
+  hasMembersIntent,
+} from './members-intent';
+import { clearStudyIntent, hasStudyIntent } from '../study/study-intent';
 import { DocumentList } from '../documents/DocumentList';
 import { UploadDropzone } from '../documents/UploadDropzone';
 import { VoiceChatPanel } from '../voice/VoiceChatPanel';
@@ -110,6 +115,11 @@ export function TopicPage({
   const [membersOpen, setMembersOpen] = useState(false);
   // A quiz generated from a chat answer ("Quiz me") opens straight in the runner.
   const [quizToOpen, setQuizToOpen] = useState<string | null>(null);
+  // "Study now" from Home: the session starts as soon as Practice mounts.
+  const [autoStudy] = useState(() => hasStudyIntent(workspaceId));
+  useEffect(() => {
+    if (autoStudy) clearStudyIntent(workspaceId);
+  }, [autoStudy, workspaceId]);
   useEffect(() => {
     const onOpenQuiz = (event: Event) => {
       const detail = (event as CustomEvent<{ quizId: string }>).detail;
@@ -157,7 +167,10 @@ export function TopicPage({
   // Reading it during render (and consuming it) avoids a state write in an
   // effect; it waits for the public config so an instance without collaboration
   // never opens a dialog the server will refuse.
-  const [membersIntent] = useState(() => takeMembersIntent(workspaceId));
+  const [membersIntent] = useState(() => hasMembersIntent(workspaceId));
+  useEffect(() => {
+    if (membersIntent) clearMembersIntent(workspaceId);
+  }, [membersIntent, workspaceId]);
   const showMembers = membersOpen || (membersIntent && sharingEnabled);
   // Already mounted when the rail asks (the menu can be used from this topic).
   useEffect(() => {
@@ -544,6 +557,7 @@ export function TopicPage({
             workspaceId={workspaceId}
             initialTab={studyTab}
             initialQuizId={quizToOpen}
+            autoStart={autoStudy}
           />
         </div>
       )}

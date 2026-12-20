@@ -581,6 +581,8 @@ When a topic has both due cards and weak spots, **Study now** runs them **interl
 
 ### Study now
 
+Home's **Study now: <thread>** and the **Study** button on any thread row that has work start the session directly — the topic opens on Practice and the mixed review (or weak-spot quiz, or card review) begins without stopping at the dashboard first. The dashboard's own **Study now** does the same thing from inside the topic.
+
 Practice → Dashboard has a **Study now** button when there is anything to do: it runs your **weak-spot questions first** (a practice quiz built from the prompts you keep missing) and then hands over to the **Review** tab for the due cards. With no weak spots it is just the review. The dashboard shows the weak-spot count next to the card stats, and **Review cards (N)** stays as the cards-only path.
 
 ### Weak spots

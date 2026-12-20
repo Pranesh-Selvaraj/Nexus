@@ -17,9 +17,16 @@ export function requestMembers(topicId: string): void {
   window.dispatchEvent(new CustomEvent(MEMBERS_EVENT, { detail: { topicId } }));
 }
 
-/** Take the parked request, if it was for this topic. */
-export function takeMembersIntent(topicId: string): boolean {
-  if (pending !== topicId) return false;
-  pending = null;
-  return true;
+/**
+ * Peek at the parked request without clearing it. Clearing happens in an effect
+ * after mount: a `useState` initializer runs twice under React StrictMode, and
+ * consuming the request in the first run made the second return false — so the
+ * members dialog never opened from the rail in development.
+ */
+export function hasMembersIntent(topicId: string): boolean {
+  return pending === topicId;
+}
+
+export function clearMembersIntent(topicId: string): void {
+  if (pending === topicId) pending = null;
 }

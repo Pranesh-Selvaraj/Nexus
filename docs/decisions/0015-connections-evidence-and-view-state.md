@@ -936,6 +936,24 @@ uses, so there is one reading pane and one way to open it.
 new ones from the evidence dock do. `documentTitle`/`page` are optional in the
 DTO so nothing that builds a highlight without a source breaks.
 
+### 51. Home starts the session itself; the intent is peeked, not consumed
+
+`onStudyTopic` parks the topic id (`study-intent`) and navigates to Practice;
+`TopicPage` peeks it in a `useState` initializer and clears it in an effect, and
+`StudyPanel` runs `studyNow()` once on mount when `autoStart` is set. Thread rows
+with work gained a **Study** button that uses the same path, so any thread can
+start directly, not only the suggested one.
+
+**Why:** "Study now" that lands on a dashboard and asks you to press "Study now"
+again is two clicks for one intention.
+
+**Consequences:** the peek/clear split is not decoration — React StrictMode runs
+`useState` initializers twice, so a `take` that cleared the flag in the initializer
+consumed the request on the first run and returned false on the second: the
+session never started in development (the browser test caught it). `members-intent`
+had the same shape and the same latent bug ("Members & sharing" from the rail did
+not open the dialog in dev); it now peeks and clears in an effect too.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

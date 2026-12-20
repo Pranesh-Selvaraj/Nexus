@@ -16,6 +16,7 @@ import { onUnauthorized } from '../platform/session';
 import { trpc } from '../platform/trpc';
 import { Sidebar, type PortalPage } from '../features/shell/Sidebar';
 import { useSidebarCollapsed } from '../features/shell/useSidebarCollapsed';
+import { requestStudy } from '../features/study/study-intent';
 import { portalPageFor } from './routes';
 import { GlobalPalette } from '../features/shell/GlobalPalette';
 import { TagManager } from '../features/shell/TagManager';
@@ -351,14 +352,15 @@ export default function App() {
               onOpenTopic={(id) =>
                 navigate({ name: 'topic', id, tab: 'learn' })
               }
-              onStudyTopic={(id) =>
+              onStudyTopic={(id) => {
+                requestStudy(id);
                 navigate({
                   name: 'topic',
                   id,
                   tab: 'practice',
                   studyTab: 'dashboard',
-                })
-              }
+                });
+              }}
               onOpenTopics={() => {
                 setTopicsAutoCreate(false);
                 navigate({ name: 'topics' });

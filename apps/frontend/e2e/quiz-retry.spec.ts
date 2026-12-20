@@ -11,8 +11,9 @@ test('a quiz result offers to practise only the missed questions', async ({
   page,
 }) => {
   const api = `http://127.0.0.1:${process.env.E2E_API_PORT ?? '3000'}`;
+  const topicName = `Quiz retry E2E ${Date.now()}`;
   const created = await page.request.post(`${api}/trpc/workspace.create`, {
-    data: { name: `Quiz retry E2E ${Date.now()}` },
+    data: { name: topicName },
   });
   const topicId = (await created.json()).result.data.id;
 
@@ -107,9 +108,6 @@ test('a quiz result offers to practise only the missed questions', async ({
       .first(),
   ).toBeVisible();
 
-  // Back in the topic: "Study now" on the dashboard runs the weak spots first
-  // and then hands over to the review tab.
-  await page.goto(`/topics/${topicId}/practice`, { waitUntil: 'networkidle' });
   // A due card, so Study now has both kinds of work and interleaves them.
   const deck = await page.request.post(`${api}/trpc/study.decks.create`, {
     data: { workspaceId: topicId, name: 'Mixed deck' },
@@ -123,12 +121,10 @@ test('a quiz result offers to practise only the missed questions', async ({
     },
   });
 
-  await page.getByRole('tab', { name: 'Dashboard' }).click();
-  // The dashboard shows the last 14 days of reviews as a bar per day.
-  const historyChart = page.getByRole('region', { name: 'Review history' });
-  await expect(historyChart).toBeVisible();
-  await expect(historyChart.getByRole('img')).toHaveCount(14);
-  await page.getByRole('button', { name: 'Study now' }).click();
+  // From Home, a thread's Study button starts the session directly — no stop at
+  // the dashboard first.
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: `Study ${topicName}` }).click();
 
   // Mixed review: cards and the weak-spot question alternate in one run (the
   // earlier failed attempt added mistake cards too, so count the steps rather

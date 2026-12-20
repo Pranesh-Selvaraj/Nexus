@@ -313,10 +313,13 @@ export function HomePage({
               {(data?.topics ?? []).slice(0, 8).map((topic) => {
                 const active = topic.dueCount > 0 || topic.weakSpots > 0;
                 return (
-                  <li key={topic.id} className="relative ps-7">
+                  <li
+                    key={topic.id}
+                    className="group relative flex items-center gap-2 ps-7"
+                  >
                     <button
                       onClick={() => onOpenTopic(topic.id)}
-                      className="group flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-start transition-colors hover:bg-surface-hover"
+                      className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-2.5 text-start transition-colors hover:bg-surface-hover"
                     >
                       <span
                         aria-hidden
@@ -367,6 +370,16 @@ export function HomePage({
                         →
                       </span>
                     </button>
+                    {active && (
+                      <button
+                        type="button"
+                        onClick={() => onStudyTopic(topic.id)}
+                        aria-label={`Study ${topic.name}`}
+                        className="shrink-0 rounded-lg border border-line px-2 py-1 text-[11px] text-zinc-400 transition-colors hover:bg-surface-hover hover:text-zinc-100"
+                      >
+                        Study
+                      </button>
+                    )}
                   </li>
                 );
               })}

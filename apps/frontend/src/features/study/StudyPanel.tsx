@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useToast } from '../../components/Toast';
 import { trpc } from '../../platform/trpc';
@@ -17,6 +17,8 @@ interface Props {
   initialTab?: Tab;
   /** Deep link from a chat answer's "Quiz me": open this quiz in the runner. */
   initialQuizId?: string | null;
+  /** "Study now" from Home: begin the session on mount, once. */
+  autoStart?: boolean;
 }
 
 type Tab = 'dashboard' | 'review' | 'decks' | 'quizzes' | 'artifacts' | 'notes';
@@ -31,7 +33,12 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 /** Study loop: dashboard, flashcard review (FSRS), decks and notes. */
-export function StudyPanel({ workspaceId, initialTab, initialQuizId }: Props) {
+export function StudyPanel({
+  workspaceId,
+  initialTab,
+  initialQuizId,
+  autoStart = false,
+}: Props) {
   const [tab, setTab] = useState<Tab>(initialTab ?? 'dashboard');
   const [reviewDeckId, setReviewDeckId] = useState<string | null>(null);
   const [activeQuizId, setActiveQuizId] = useState<string | null>(
@@ -54,6 +61,15 @@ export function StudyPanel({ workspaceId, initialTab, initialQuizId }: Props) {
    * are the ones this topic keeps getting wrong), then the due cards. When there
    * are no weak spots it is just the review.
    */
+  // Auto-start once per mount: the Home button already said "study now".
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!autoStart || autoStarted.current) return;
+    autoStarted.current = true;
+    void studyNow();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart]);
+
   async function studyNow(): Promise<void> {
     try {
       const [spots, progress] = await Promise.all([
