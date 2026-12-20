@@ -109,9 +109,11 @@ test('the evidence dock and the source pane have no accessibility violations', a
       .first(),
   ).toBeVisible({ timeout: 30_000 });
 
-  await page.getByRole('button', { name: 'Open source 1' }).first().click();
+  const citation = page.getByRole('button', { name: 'Open source 1' }).first();
+  await expect(citation).toBeVisible({ timeout: 15_000 });
+  await citation.click();
   const dock = page.getByRole('dialog', { name: 'Evidence', exact: true });
-  await expect(dock).toBeVisible();
+  await expect(dock).toBeVisible({ timeout: 15_000 });
   expect(
     (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
     'violations in the evidence dock',
@@ -129,5 +131,70 @@ test('the evidence dock and the source pane have no accessibility violations', a
   expect(
     (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
     'violations in the source pane',
+  ).toEqual([]);
+});
+
+test('the phone layout has no accessibility violations', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const api = `http://127.0.0.1:${process.env.E2E_API_PORT ?? '3000'}`;
+  const created = await page.request.post(`${api}/trpc/workspace.create`, {
+    data: { name: `A11y phone E2E ${Date.now()}` },
+  });
+  const topicId = (await created.json()).result.data.id;
+
+  for (const path of [
+    '/',
+    '/topics',
+    '/settings',
+    `/topics/${topicId}`,
+    `/topics/${topicId}/practice`,
+  ]) {
+    await page.goto(path, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(700);
+    expect(
+      (await new AxeBuilder({ page }).analyze()).violations.map(
+        (v) => `${v.id} (${v.nodes.length})`,
+      ),
+      `violations on ${path} at 390px`,
+    ).toEqual([]);
+  }
+
+  // The phone drawer: the sidebar opens over the page.
+  await page.goto(`/topics/${topicId}`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: /open menu/i }).click();
+  await page.waitForTimeout(400);
+  expect(
+    (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
+    'violations in the phone sidebar',
+  ).toEqual([]);
+  await page.keyboard.press('Escape');
+
+  // The evidence dock becomes a sheet on a phone.
+  await page.locator('input[type="file"][accept*=".txt"]').setInputFiles({
+    name: `a11y-phone-${Date.now()}.txt`,
+    mimeType: 'text/plain',
+    buffer: Buffer.from('Hybrid retrieval fuses two signals. '.repeat(20)),
+  });
+  await page
+    .locator('li', { hasText: 'a11y-phone-' })
+    .last()
+    .getByText(/chunks? indexed/)
+    .waitFor({ timeout: 30_000 });
+  const composer = page.getByRole('textbox', { name: 'Message' });
+  await composer.fill('What does hybrid retrieval fuse?');
+  await composer.press('Enter');
+  await expect(
+    page
+      .locator('p')
+      .filter({ hasText: 'Stub answer: Nexus is a retrieval-augmented' })
+      .first(),
+  ).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Open source 1' }).first().click();
+  await expect(
+    page.getByRole('dialog', { name: 'Evidence', exact: true }),
+  ).toBeVisible();
+  expect(
+    (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
+    'violations in the phone evidence sheet',
   ).toEqual([]);
 });

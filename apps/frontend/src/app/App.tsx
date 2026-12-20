@@ -136,6 +136,16 @@ export default function App() {
     return () => window.removeEventListener('nexus:tags', open);
   }, []);
 
+  // The phone drawer closes on Escape, like every other overlay.
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSidebarOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sidebarOpen]);
+
   useEffect(() => {
     let cancelled = false;
     void fetchMe().then((user) => {

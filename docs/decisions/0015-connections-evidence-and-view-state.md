@@ -1110,8 +1110,9 @@ beside the disclosure), `<aside role="dialog">` in the dock and source pane
 (`<div>` — dialog is not an allowed role for `aside`), `<form role="dialog">` in
 the rename dialogs (a wrapping `<div>`), `text-white/60` on the indigo Edit
 button (3.29:1 → white/85), and portalled menus landing at the end of `<body>`
-outside every landmark (portal target is `#main-content` when present). Other
-viewports are not asserted yet.
+outside every landmark (portal target is `#main-content` when present). The phone layout (390 × 844) is asserted as well: the five pages, the sidebar
+drawer and the evidence sheet; that pass made the drawer close on Escape like the
+other overlays. Larger screens are not asserted beyond the default viewport.
 
 The light-theme pass found its own contrast failures, fixed in the same tokens:
 `amber-300/400` (#b45309/#d97706) were 4.1–4.2 on the amber tint, `emerald-400`
