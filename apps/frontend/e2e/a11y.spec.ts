@@ -51,6 +51,19 @@ test('the command palette has no accessibility violations', async ({
   );
 });
 
+test('the shortcut list has no accessibility violations', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.keyboard.press('?');
+  await expect(
+    page.getByRole('dialog', { name: 'Keyboard shortcuts' }),
+  ).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(
+    (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
+    'violations in the shortcut list',
+  ).toEqual([]);
+});
+
 test('a topic and its practice dashboard have no accessibility violations', async ({
   page,
 }) => {

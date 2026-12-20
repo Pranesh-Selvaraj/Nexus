@@ -405,3 +405,24 @@ test('mod+K finds a phrase inside a source and opens the reading pane', async ({
     page.getByRole('region', { name: 'Source', exact: true }),
   ).toContainText('Chloroplasts', { timeout: 10_000 });
 });
+
+test('? opens the shortcut list and the palette offers New topic', async ({
+  page,
+}) => {
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.keyboard.press('?');
+  const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('Show this list');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+
+  await page.keyboard.press('Control+k');
+  await page.getByRole('textbox', { name: 'Search Nexus' }).fill('new topic');
+  await page
+    .getByRole('option', { name: /New topic/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/topics$/);
+  await expect(page.getByPlaceholder(/Linear algebra/)).toBeVisible();
+});

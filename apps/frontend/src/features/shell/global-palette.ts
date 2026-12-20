@@ -32,7 +32,13 @@ export interface PaletteItem {
   /** Where selecting it goes, for page/topic items. */
   path?: string;
   /** Action id for items the shell resolves itself. */
-  action?: 'new-topic' | 'focus-composer' | 'connections' | 'tags';
+  action?:
+    | 'new-topic'
+    | 'focus-composer'
+    | 'connections'
+    | 'tags'
+    | 'study-now'
+    | 'shortcuts';
   /** A source hit opens the topic's reading pane at this document. */
   source?: { workspaceId: string; documentId: string; page: number | null };
 }
@@ -73,6 +79,27 @@ export const PALETTE_PAGES: readonly PaletteItem[] = [
     label: 'Settings',
     hint: 'Connections, retrieval, voice, appearance',
     path: '/settings',
+  },
+  {
+    id: 'action-new-topic',
+    kind: 'action',
+    label: 'New topic',
+    hint: 'Open the topics gallery with the create form ready',
+    action: 'new-topic',
+  },
+  {
+    id: 'action-study-now',
+    kind: 'action',
+    label: 'Study now',
+    hint: 'Start the next review session',
+    action: 'study-now',
+  },
+  {
+    id: 'action-shortcuts',
+    kind: 'action',
+    label: 'Keyboard shortcuts',
+    hint: 'Every shortcut in one place',
+    action: 'shortcuts',
   },
   {
     id: 'action-tags',

@@ -19,9 +19,14 @@ test('calendar: month grid, day selection and empty-day explanation', async ({
   expect(cellCount).toBeGreaterThanOrEqual(28);
 
   // Selecting a day explains it, including the honest empty state.
+  // The day cell's accessible name is the locale date plus its counts, so the
+  // visible day number is part of the name (label in name).
   const today = new Date();
-  const iso = `${today.getFullYear()}-${`${today.getMonth() + 1}`.padStart(2, '0')}-${`${today.getDate()}`.padStart(2, '0')}`;
-  await page.getByRole('button', { name: new RegExp(`^${iso}:`) }).click();
+  await page
+    .getByRole('button', {
+      name: new RegExp(`${today.getDate()}, ${today.getFullYear()}:`),
+    })
+    .click();
   await expect(
     page.getByRole('heading', { level: 2, name: /\d/ }),
   ).toBeVisible();

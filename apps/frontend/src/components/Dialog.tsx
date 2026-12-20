@@ -15,11 +15,14 @@ export function Dialog({
   label,
   onClose,
   children,
+  widthClassName = 'max-w-sm',
 }: {
   /** Accessible name of the dialog. */
   label: string;
   onClose: () => void;
   children: ReactNode;
+  /** Panel width; rename/confirm use the default, the shortcuts list is wider. */
+  widthClassName?: string;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const restoreRef = useRef<HTMLElement | null>(null);
@@ -98,7 +101,7 @@ export function Dialog({
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className="relative w-full max-w-sm rounded-2xl border border-line bg-popover p-4 shadow-2xl"
+        className={`relative w-full ${widthClassName} rounded-2xl border border-line bg-popover p-4 shadow-2xl`}
       >
         {children}
       </div>

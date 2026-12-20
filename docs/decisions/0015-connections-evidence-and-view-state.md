@@ -1259,6 +1259,25 @@ daily and its cells are the densest small-text grid in the app.
 practice, evidence/source, phone, wide). Layouts beyond the default 1280 px
 are now part of the bar.
 
+### 64. `?` opens the shortcut list; the palette gains the actions it already knew
+
+The shortcuts table already drove the handler and the Settings card, but the
+list was only reachable by navigating to Settings. `?` now opens the same list
+in a dialog from any page (ignored inside inputs, textareas, selects and
+contenteditable), and the palette's Do group gained **New topic** (gallery with
+the create form ready — it previously navigated without opening the form),
+**Study now** and **Keyboard shortcuts**. The palette's `new-topic` handler was
+already in `App` but nothing in the palette produced that action.
+
+**Why:** a shortcut nobody can discover is a shortcut nobody uses; the table
+exists precisely so help cannot rot. And a palette action that is handled but
+unreachable is dead code waiting to drift.
+
+**Consequences:** `ShortcutActions` gained `openShortcuts`; `Dialog` takes an
+optional width so the list can be `max-w-md`. The a11y spec checks the dialog
+too (seven tests now), and a browser test asserts `?` opens the list and the
+palette's New topic lands on the gallery with the form open.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

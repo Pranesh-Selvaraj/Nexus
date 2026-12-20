@@ -239,6 +239,9 @@ export const en = {
       toggleSidebar: 'Collapse or expand the sidebar',
       openPalette: 'Search topics, pages and actions',
       studyNow: 'Study now — start the next session',
+      openShortcuts: 'Show this list',
+      dialogHint:
+        'In the command palette: ↑ ↓ to move, Enter to open, Esc to close.',
     },
     languageCard: 'Language and direction',
     languageCardHint:

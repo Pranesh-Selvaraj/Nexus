@@ -20,6 +20,7 @@ import { requestStudy } from '../features/study/study-intent';
 import { portalPageFor } from './routes';
 import { GlobalPalette } from '../features/shell/GlobalPalette';
 import { TagManager } from '../features/shell/TagManager';
+import { ShortcutsDialog } from '../features/shell/ShortcutsDialog';
 import { parsePath } from './routes';
 import { useRoute } from './use-route';
 import { handleShortcut } from '../platform/shortcuts';
@@ -84,6 +85,7 @@ export default function App() {
   const { route, navigate } = useRoute();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [tagsOpen, setTagsOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [, toggleSidebar] = useSidebarCollapsed();
   const { t, i18n } = useTranslation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -120,6 +122,7 @@ export default function App() {
         // session with the work it knows about.
         studyNow: () =>
           window.dispatchEvent(new CustomEvent('nexus:study-now')),
+        openShortcuts: () => setShortcutsOpen(true),
       });
     };
     window.addEventListener('keydown', onKeyDown);
@@ -344,7 +347,16 @@ export default function App() {
             return;
           }
           if (action === 'new-topic') {
+            setTopicsAutoCreate(true);
             navigate({ name: 'topics' });
+            return;
+          }
+          if (action === 'study-now') {
+            window.dispatchEvent(new CustomEvent('nexus:study-now'));
+            return;
+          }
+          if (action === 'shortcuts') {
+            setShortcutsOpen(true);
             return;
           }
           // The topic view owns the composer; it listens for this event.
@@ -353,6 +365,9 @@ export default function App() {
       />
 
       {tagsOpen && <TagManager onClose={() => setTagsOpen(false)} />}
+      {shortcutsOpen && (
+        <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />
+      )}
 
       <a href="#main-content" className="skip-to-content">
         Skip to content

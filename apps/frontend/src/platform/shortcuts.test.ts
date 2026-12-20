@@ -8,6 +8,7 @@ function actions() {
     toggleSidebar: vi.fn(),
     openPalette: vi.fn(),
     studyNow: vi.fn(),
+    openShortcuts: vi.fn(),
   };
 }
 
@@ -44,6 +45,23 @@ describe('keyboard shortcuts', () => {
     // mod+S is the browser's save: leave it alone.
     expect(handleShortcut(keydown({ key: 's', ctrlKey: true }), a)).toBe(false);
     expect(a.studyNow).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the shortcut list on ? outside a text field', () => {
+    const a = actions();
+    expect(handleShortcut(keydown({ key: '?' }), a)).toBe(true);
+    expect(a.openShortcuts).toHaveBeenCalledTimes(1);
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    const inField = new KeyboardEvent('keydown', {
+      key: '?',
+      bubbles: true,
+      cancelable: true,
+    });
+    input.dispatchEvent(inField);
+    expect(handleShortcut(inField, a)).toBe(false);
+    expect(a.openShortcuts).toHaveBeenCalledTimes(1);
+    input.remove();
   });
 
   it('ignores the same keys without a modifier', () => {

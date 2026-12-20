@@ -29,6 +29,13 @@ describe('paletteItems', () => {
     ).toBe(true);
   });
 
+  it('offers new topic, study now and the shortcut list as actions', () => {
+    const actions = paletteItems([], '').map((item) => item.action);
+    expect(actions).toContain('new-topic');
+    expect(actions).toContain('study-now');
+    expect(actions).toContain('shortcuts');
+  });
+
   it('matches topics by name, case-insensitively', () => {
     const items = paletteItems(topics, 'GERMAN');
     expect(items.map((item) => item.label)).toEqual(['German B1']);

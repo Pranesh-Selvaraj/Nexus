@@ -21,6 +21,8 @@ export interface ShortcutActions {
   openPalette: () => void;
   /** Start studying: Home opens the suggested thread, Practice starts a session. */
   studyNow: () => void;
+  /** Show the shortcut list without leaving the current page. */
+  openShortcuts: () => void;
 }
 
 const isMod = (event: KeyboardEvent): boolean => event.ctrlKey || event.metaKey;
@@ -77,6 +79,28 @@ export const SHORTCUTS: readonly Shortcut[] = [
       }
       event.preventDefault();
       actions.studyNow();
+      return true;
+    },
+  },
+  {
+    id: 'shortcuts',
+    keys: ['?'],
+    labelKey: 'settings.shortcuts.openShortcuts',
+    run: (event, actions) => {
+      if (isMod(event) || event.key !== '?') return false;
+      // '?' is a character people type: never steal it from a field.
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return false;
+      }
+      event.preventDefault();
+      actions.openShortcuts();
       return true;
     },
   },
