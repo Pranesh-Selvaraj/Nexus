@@ -40,15 +40,25 @@ test('collaboration can be switched off and on from Settings', async ({
     });
     const topicId = (await created.json()).result.data.id;
 
-    // 1. Off: the topic offers no collaboration controls.
+    // 1. Off: the topic offers no collaboration controls. The header's
+    //    actions menu hides Members and Share link.
     await setSharing(page, port, 'false');
     await page.goto(`/topics/${topicId}`, { waitUntil: 'networkidle' });
+    const headerMenu = async () => {
+      await page
+        .locator('#main-content')
+        .getByRole('button', { name: `Actions for ${topicName}` })
+        .click();
+      return page.getByRole('menu', { name: `Actions for ${topicName}` });
+    };
+    const offMenu = await headerMenu();
     await expect(
-      page.getByRole('button', { name: 'Members', exact: true }),
+      offMenu.getByRole('menuitem', { name: 'Members & sharing' }),
     ).toHaveCount(0);
     await expect(
-      page.locator('header').getByRole('button', { name: 'Share' }),
+      offMenu.getByRole('menuitem', { name: 'Share link…' }),
     ).toHaveCount(0);
+    await page.keyboard.press('Escape');
     await expect(
       page.getByRole('region', { name: 'Shared sources' }),
     ).toHaveCount(0);
@@ -61,6 +71,7 @@ test('collaboration can be switched off and on from Settings', async ({
       .first();
     await railRow.hover();
     await page
+      .locator('aside')
       .getByRole('button', { name: `Actions for ${topicName}`, exact: true })
       .click();
     const menu = page.getByRole('menu', { name: `Actions for ${topicName}` });
@@ -99,18 +110,19 @@ test('collaboration can be switched off and on from Settings', async ({
       timeout: 15_000,
     });
 
-    // 3. On: the controls come back.
+    // 3. On: the menu entries and the rail section come back.
     await page.goto(`/topics/${topicId}`, { waitUntil: 'networkidle' });
     await expect(
-      page.getByRole('button', { name: 'Members', exact: true }),
-    ).toBeVisible({ timeout: 15_000 });
-    // Scoped to the header: the shared-sources rail has its own Share button.
-    await expect(
-      page.locator('header').getByRole('button', { name: 'Share' }),
-    ).toBeVisible();
-    await expect(
       page.getByRole('region', { name: 'Shared sources' }),
+    ).toBeVisible({ timeout: 15_000 });
+    const onMenu = await headerMenu();
+    await expect(
+      onMenu.getByRole('menuitem', { name: 'Members & sharing' }),
     ).toBeVisible();
+    await expect(
+      onMenu.getByRole('menuitem', { name: 'Share link…' }),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
 
     // 4. Off again: a live share link stops resolving.
     const link = await page.request.post(`${api}/trpc/share.create`, {

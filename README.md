@@ -567,7 +567,7 @@ Every finished answer has a **Quiz me** action: it sends the answer's text to th
 
 ### The navigation rail
 
-The rail is one column with one brand, one primary action and two lists. Top: the braid mark and the app name (one click home) and the collapse toggle. Under it a full-width **New topic** button — the action people take most often from the rail — then Home, Topics, Notes and Calendar. The **Your topics** and **Chats** sections share one header style, each row carries its own `⋯` menu (and right-click), and the footer is a single band with the account menu and the notification bell side by side. The wordmark no longer appears twice, and the rail keeps its 248 px width (56 px collapsed) — a styling regression from the accessibility pass had dropped the width and border classes, which also pushed the footer below the fold.
+The rail is one column with one brand, one primary action and two lists. Top: the braid mark and the app name (one click home) and the collapse toggle. Under it a full-width **New topic** button, styled as a quiet outlined button rather than a second accent call-to-action — the page's own primary action stays the loudest thing on screen, and on Home the only accent button is **Study now**. Then Home, Topics, Notes and Calendar. The **Your topics** and **Chats** sections share one header style and one interaction rule: a row's `⋯` menu appears on hover, focus or while open (right-click works too), so a ten-topic list is not a column of dots. The **Your topics** header no longer carries a second `+`: the nav's **Topics** item already opens the gallery. The footer is a single band with the account menu and the notification bell side by side. The rail keeps its 248 px width (56 px collapsed) — a styling regression from the accessibility pass had dropped the width and border classes, which also pushed the footer below the fold.
 
 ### Conversation actions
 
@@ -575,7 +575,9 @@ Every conversation listed in the rail's **Chats** or a topic's **History** has a
 
 ### Topic actions
 
-Every topic has a menu — the `⋯` button on a rail row or on a topics-gallery card, **or a right-click anywhere on either** — with the actions that belong to the topic itself: **Rename…**, **Members & sharing**, **Export as archive** and **Delete topic…** (owners only; the confirmation names the topic and how many sources go with it). Deleting the topic you are currently reading takes you back to the topics list instead of leaving you on a 404 for something you just removed on purpose.
+Every topic has a menu — the `⋯` button on a rail row, on a topics-gallery card, or in the topic page's own header, **or a right-click on a rail row or card** — with the actions that belong to the topic itself: **Rename…**, **Members & sharing**, **Share link…** (when collaboration is on), **Export as archive** and **Delete topic…** (owners only; the confirmation names the topic and how many sources go with it). Deleting the topic you are currently reading takes you back to the topics list instead of leaving you on a 404 for something you just removed on purpose.
+
+On the topic page the same menu replaces the four buttons the header used to carry (Members, Share, Export, Delete): the header keeps the topic's facts (sources, role, kind), **Search** and one `⋯`, so a destructive action is no longer a red button sitting next to the title. Its trigger is always visible there; on rail rows and cards it reveals on hover.
 
 The menu is portalled and positioned against the viewport, so a rail row near the top and the account menu at the bottom both open where they should instead of being clipped by a scroll container.
 

@@ -19,6 +19,7 @@ import {
 } from './members-intent';
 import { clearStudyIntent, hasStudyIntent } from '../study/study-intent';
 import { TopicSearchDialog } from './TopicSearchDialog';
+import { TopicActionsMenu } from '../shell/TopicActionsMenu';
 import { DocumentList } from '../documents/DocumentList';
 import { UploadDropzone } from '../documents/UploadDropzone';
 import { VoiceChatPanel } from '../voice/VoiceChatPanel';
@@ -119,6 +120,7 @@ export function TopicPage({
   // "Study now" from Home: the session starts as soon as Practice mounts.
   const [autoStudy] = useState(() => hasStudyIntent(workspaceId));
   const [searchOpen, setSearchOpen] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
   useEffect(() => {
     if (autoStudy) clearStudyIntent(workspaceId);
   }, [autoStudy, workspaceId]);
@@ -217,56 +219,6 @@ export function TopicPage({
     },
     onError: (error) => toast.push({ kind: 'error', message: error.message }),
   });
-  const deleteTopic = trpc.workspace.delete.useMutation({
-    onSuccess: async () => {
-      await utils.workspace.list.invalidate();
-      await utils.dashboard.overview.invalidate();
-      toast.push({ kind: 'info', message: 'Topic deleted' });
-      onDeleted();
-    },
-    onError: (err) =>
-      toast.push({ kind: 'error', message: `Delete failed: ${err.message}` }),
-  });
-
-  async function handleExport() {
-    try {
-      const res = await fetch(`/api/workspaces/${workspaceId}/export.zip`, {
-        credentials: 'same-origin',
-      });
-      if (!res.ok) {
-        const body = (await res.json().catch(() => null)) as {
-          error?: string;
-        } | null;
-        throw new Error(body?.error ?? `HTTP ${res.status}`);
-      }
-      const blob = await res.blob();
-      const disposition = res.headers.get('content-disposition') ?? '';
-      const fileName =
-        /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'nexus-workspace.zip';
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = fileName;
-      link.click();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      toast.push({
-        kind: 'error',
-        message: `Export failed: ${err instanceof Error ? err.message : String(err)}`,
-      });
-    }
-  }
-
-  function handleDelete() {
-    if (
-      !window.confirm(
-        `Delete "${workspace?.name ?? 'this topic'}" and all its documents and conversations? This cannot be undone.`,
-      )
-    ) {
-      return;
-    }
-    deleteTopic.mutate({ workspaceId });
-  }
 
   if (!workspace) {
     return (
@@ -372,41 +324,26 @@ export function TopicPage({
             >
               Search
             </button>
-            {/* Collaboration is opt-in: the server refuses these anyway, so
-                offering the buttons on an instance without it would be a lie. */}
-            {sharingEnabled && (
-              <button
-                onClick={() => setMembersOpen(true)}
-                className="rounded-lg border border-zinc-700 px-2.5 py-1 text-[11px] text-zinc-300 hover:bg-zinc-800"
-              >
-                {t('topic.members')}
-              </button>
-            )}
-            {sharingEnabled && isOwner && (
-              <button
-                onClick={() => setShareOpen(true)}
-                className="rounded-lg border border-zinc-700 px-2.5 py-1 text-[11px] text-zinc-300 hover:bg-zinc-800"
-              >
-                {t('topic.share')}
-              </button>
-            )}
-            {canEdit && (
-              <button
-                onClick={() => void handleExport()}
-                className="rounded-lg border border-zinc-700 px-2.5 py-1 text-[11px] text-zinc-300 hover:bg-zinc-800"
-              >
-                {t('topic.export')}
-              </button>
-            )}
-            {isOwner && (
-              <button
-                onClick={handleDelete}
-                disabled={deleteTopic.isPending}
-                className="rounded-lg border border-red-900/50 px-2.5 py-1 text-[11px] text-red-400 hover:bg-red-950/40 disabled:opacity-40"
-              >
-                {t('topic.delete')}
-              </button>
-            )}
+            {/* One menu for the topic's own actions (rename, members, share
+                link, export, delete) instead of four buttons in the header —
+                the same menu the rail rows carry. */}
+            <TopicActionsMenu
+              topic={{
+                id: workspaceId,
+                name: workspace.name,
+                documentCount: workspace.documentCount,
+                role: workspace.role,
+              }}
+              open={actionsOpen}
+              onOpenChange={setActionsOpen}
+              onRenamed={() => void utils.workspace.list.invalidate()}
+              onDeleted={onDeleted}
+              onOpenMembers={() => setMembersOpen(true)}
+              alwaysVisible
+              onShareLink={
+                sharingEnabled && isOwner ? () => setShareOpen(true) : undefined
+              }
+            />
           </div>
         </div>
 

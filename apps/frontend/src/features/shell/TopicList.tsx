@@ -1,6 +1,5 @@
 import { useState } from 'react';
 
-import { IconPlus } from '../../components/Icons';
 import { trpc } from '../../platform/trpc';
 import { HoverPreview, previewTime } from './HoverPreview';
 import { TopicActionsMenu } from './TopicActionsMenu';
@@ -19,13 +18,11 @@ export function TopicList({
   page,
   topicId,
   onOpenTopic,
-  onBrowse,
   onDeleted,
 }: {
   page: 'home' | 'topics' | 'notes' | 'calendar' | 'topic' | 'settings';
   topicId: string | null;
   onOpenTopic: (id: string) => void;
-  onBrowse: () => void;
   /** The open topic was deleted, so the page has to leave it. */
   onDeleted: (id: string) => void;
 }) {
@@ -42,21 +39,10 @@ export function TopicList({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center justify-between px-3">
+      <div className="flex items-center px-3">
         <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
           Your topics
         </span>
-        {/* Not "New topic": the gallery's primary action owns that name, and
-            two controls with one accessible name is a coin flip for a test —
-            and for a screen reader. This one opens the gallery. */}
-        <button
-          onClick={onBrowse}
-          aria-label="Browse topics"
-          title="Browse topics"
-          className="rounded p-1 text-zinc-500 transition-colors hover:bg-surface-hover hover:text-zinc-200"
-        >
-          <IconPlus className="h-3.5 w-3.5" />
-        </button>
       </div>
 
       <div className="mt-1.5 min-h-0 flex-1 space-y-px overflow-y-auto px-2 pb-2">

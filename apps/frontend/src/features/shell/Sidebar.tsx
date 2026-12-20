@@ -201,8 +201,8 @@ export function Sidebar({
           title={collapsed ? t('home.newTopic') : undefined}
           className={
             collapsed
-              ? 'flex w-full items-center justify-center rounded-lg bg-nexus-600 py-2 text-white transition-colors hover:bg-nexus-500'
-              : 'flex w-full items-center justify-center gap-1.5 rounded-lg bg-nexus-600 px-2.5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-nexus-500'
+              ? 'flex w-full items-center justify-center rounded-lg border border-line bg-surface py-2 text-zinc-300 transition-colors hover:bg-surface-hover hover:text-zinc-100'
+              : 'flex w-full items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-2 text-[13px] font-medium text-zinc-200 transition-colors hover:bg-surface-hover hover:text-zinc-100'
           }
         >
           <IconPlus className="h-3.5 w-3.5" />
@@ -276,7 +276,6 @@ export function Sidebar({
             page={page}
             topicId={topicId}
             onOpenTopic={onOpenTopic}
-            onBrowse={() => onNavigate('topics')}
             onDeleted={onTopicDeleted}
           />
           <RecentChats

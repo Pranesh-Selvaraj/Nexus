@@ -1147,6 +1147,38 @@ name; the five browser specs that clicked it now scope to `<main>`. Collapsed,
 the rail shows the mark-only header, the plus button, icons, the avatar and the
 bell.
 
+### 61. The rail is quiet: outline action, hover-only menus, one topic menu
+
+Follow-up to §60 after a second pass over the rail and the topic header.
+
+- The rail's **New topic** button became an outlined secondary button. As an
+  accent fill it sat on screen beside the page's own accent **+ New topic**
+  (Home, Topics, Notes) — two indigo buttons with the same name. The page's
+  contextual primary action now owns the accent; on Home the header's
+  **New topic** is outlined too, so **Study now** is the single accent there.
+- Topic rows revealed their `⋯` permanently, one dot per row (ten dots in the
+  demo). They now follow the chat rows' rule: visible on hover, focus or while
+  the menu is open.
+- The `+` in the **Your topics** header opened the topics gallery — the same
+  destination as the **Topics** nav item right above it, next to a **New topic**
+  button. It was removed; the nav owns browsing, the button owns creating.
+- The topic page header carried four buttons (Members, Share, Export, Delete)
+  next to Search. They are now the same `TopicActionsMenu` the rail uses
+  (Rename…, Members & sharing, Share link…, Export as archive, Delete topic…),
+  with the trigger kept visible (`alwaysVisible`) because a header menu must not
+  hide until hover. `Share link…` was added to the menu as an optional entry.
+
+**Why:** chrome that repeats itself makes the one action that matters harder to
+find, and a destructive button belongs in a menu with the other topic actions,
+not beside the title. One interaction rule per row (reveal on hover/focus) is
+easier to learn than two.
+
+**Consequences:** `TopicList` lost its `onBrowse` prop; the topic page lost its
+`handleExport`/`handleDelete` copies (the menu owns both). The collaboration
+spec opens the header menu to assert Members & sharing / Share link… appear only
+when the feature is on, and scopes the rail trigger to `<aside>` because two
+`⋯` buttons now share the `Actions for <topic>` name.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

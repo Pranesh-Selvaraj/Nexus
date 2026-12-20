@@ -27,6 +27,8 @@ export function TopicActionsMenu({
   onRenamed,
   onDeleted,
   onOpenMembers,
+  onShareLink,
+  alwaysVisible = false,
 }: {
   /** Only what the actions need, so the rail and the gallery can both pass it. */
   topic: {
@@ -41,6 +43,10 @@ export function TopicActionsMenu({
   onDeleted: () => void;
   /** Open the topic and ask it to show its members dialog. */
   onOpenMembers: () => void;
+  /** Open the read-only share-link dialog (owner, collaboration enabled). */
+  onShareLink?: () => void;
+  /** Keep the trigger visible (headers); rail rows reveal it on hover. */
+  alwaysVisible?: boolean;
 }) {
   const toast = useToast();
   const utils = trpc.useUtils();
@@ -118,6 +124,15 @@ export function TopicActionsMenu({
           },
         ]
       : []),
+    ...(sharingEnabled && isOwner && onShareLink
+      ? [
+          {
+            id: 'share-link',
+            label: 'Share link…',
+            onSelect: onShareLink,
+          },
+        ]
+      : []),
     {
       id: 'export',
       label: 'Export as archive',
@@ -167,10 +182,12 @@ export function TopicActionsMenu({
               event.stopPropagation();
               toggle();
             }}
-            className={`shrink-0 rounded px-1 text-[13px] leading-none transition-colors ${
+            className={`shrink-0 rounded px-1 text-[13px] leading-none transition-[color,opacity] ${
               isOpen
-                ? 'text-zinc-200'
-                : 'text-zinc-500 hover:text-zinc-200 group-hover:text-zinc-300'
+                ? 'text-zinc-200 opacity-100'
+                : alwaysVisible
+                  ? 'text-zinc-400 hover:text-zinc-200'
+                  : 'text-zinc-500 opacity-0 hover:text-zinc-200 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100'
             }`}
           >
             <span aria-hidden>⋯</span>

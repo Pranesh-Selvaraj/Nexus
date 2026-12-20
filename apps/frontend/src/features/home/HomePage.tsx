@@ -132,7 +132,7 @@ export function HomePage({
           </div>
           <button
             onClick={onCreateTopic}
-            className="rounded-xl bg-nexus-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-nexus-500"
+            className="rounded-xl border border-line px-4 py-2 text-sm text-zinc-300 transition-colors hover:bg-surface-hover hover:text-zinc-100"
           >
             + {t('home.newTopic')}
           </button>
@@ -291,12 +291,6 @@ export function HomePage({
               className="rounded-xl border border-line px-4 py-2 text-sm text-zinc-300 transition-colors hover:bg-surface-hover"
             >
               {t('calendar.title')}
-            </button>
-            <button
-              onClick={onOpenTopics}
-              className="rounded-xl px-3 py-2 text-sm text-zinc-500 transition-colors hover:text-zinc-200"
-            >
-              {t('home.allThreads')} →
             </button>
           </div>
         </section>
