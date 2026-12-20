@@ -854,6 +854,25 @@ bounded by the user's attempts and returns a count, not rows. The e2e spec that
 asserted the button names its own topic had to be relaxed — in a full suite other
 topics compete for the lead, so it asserts the action and the chip on the row.
 
+### 47. The study history is 14 day-buckets, computed in SQL, drawn without a chart library
+
+`study.progress` gains `history: [{date, reviews, recalled}]` for the last 14 UTC
+days, produced by `generate_series` left-joined to a per-day aggregate of
+`card_reviews` (recalled = rating ≥ 3, the same rule as retention). The dashboard
+draws it as a stacked bar per day with `role="img"` and an `aria-label` per bar,
+and a one-line summary of the total and recall share.
+
+**Why:** a retention percentage with no shape hides whether you studied at all
+last week. Fourteen days is the window that fits without scrolling and matches
+the two-week rhythm of spaced repetition; day buckets in SQL keep the browser from
+doing date arithmetic in the user's timezone that would disagree with the
+retention figure.
+
+**Consequences:** the query is one aggregate per request, zeros included, so the
+chart never reflows when a quiet day is missing. No chart library is added for
+fourteen bars; the trade-off is that a future multi-series chart would need a
+real one.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

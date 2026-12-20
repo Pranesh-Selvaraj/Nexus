@@ -120,6 +120,47 @@ export const studyRouter = t.router({
         daysResult as unknown as { rows: Array<{ day: string }> }
       ).rows.map((row) => row.day);
 
+      const historyResult = await db.execute(
+        sql`
+          WITH days AS (
+            SELECT generate_series(
+              (now() AT TIME ZONE 'UTC')::date - 13,
+              (now() AT TIME ZONE 'UTC')::date,
+              interval '1 day'
+            )::date AS day
+          ),
+          rev AS (
+            SELECT
+              (r.reviewed_at AT TIME ZONE 'UTC')::date AS day,
+              COUNT(*)::int AS reviews,
+              COUNT(*) FILTER (WHERE r.rating >= 3)::int AS recalled
+            FROM card_reviews r
+            JOIN flashcards c ON c.id = r.card_id
+            JOIN decks dk ON dk.id = c.deck_id
+            WHERE dk.workspace_id = ${input.workspaceId}
+              AND r.user_id = ${userId}
+              AND r.reviewed_at >= now() - interval '14 days'
+            GROUP BY 1
+          )
+          SELECT
+            to_char(days.day, 'YYYY-MM-DD') AS date,
+            COALESCE(rev.reviews, 0)::int AS reviews,
+            COALESCE(rev.recalled, 0)::int AS recalled
+          FROM days
+          LEFT JOIN rev ON rev.day = days.day
+          ORDER BY days.day
+        `,
+      );
+      const history = (
+        historyResult as unknown as {
+          rows: Array<{ date: string; reviews: number; recalled: number }>;
+        }
+      ).rows.map((row) => ({
+        date: row.date,
+        reviews: Number(row.reviews),
+        recalled: Number(row.recalled),
+      }));
+
       const retention =
         reviewRow?.retention == null ? null : Number(reviewRow.retention);
 
@@ -134,6 +175,7 @@ export const studyRouter = t.router({
             ? null
             : Math.min(1, Math.max(0, retention)),
         cardsAdded7d: Number(cardRow?.cards_added_7d ?? 0),
+        history,
       };
     }),
 

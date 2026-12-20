@@ -1070,6 +1070,19 @@ try {
     progress.body?.result?.data,
   );
 
+  const history = progress.body?.result?.data?.history ?? [];
+  const historyToday = history.find(
+    (day: { date: string }) =>
+      day.date === new Date().toISOString().slice(0, 10),
+  );
+  print(
+    'study.progress returns 14 days of history with today counted',
+    history.length === 14 &&
+      historyToday?.reviews === 1 &&
+      historyToday?.recalled === 1,
+    { days: history.length, today: historyToday },
+  );
+
   // Calendar read model (issue #138): three cards are scheduled and one review
   // was recorded, so the month view must report both, bucketed by local day.
   const todayIso = new Date().toISOString().slice(0, 10);

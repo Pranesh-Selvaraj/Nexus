@@ -18,6 +18,10 @@ export function Dashboard({
   const data = progress.data;
   const weak = weakSpots.data ?? [];
   const dueNow = data?.dueNow ?? 0;
+  const history = data?.history ?? [];
+  const historyMax = Math.max(1, ...history.map((day) => day.reviews));
+  const historyTotal = history.reduce((sum, day) => sum + day.reviews, 0);
+  const historyRecalled = history.reduce((sum, day) => sum + day.recalled, 0);
 
   const stats: { label: string; value: string }[] = [
     { label: 'Due now', value: String(dueNow) },
@@ -58,6 +62,69 @@ export function Dashboard({
           </div>
         ))}
       </div>
+
+      {history.length > 0 && (
+        <section
+          aria-label="Review history"
+          className="mt-5 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 py-3"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+              Last 14 days
+            </h3>
+            <p className="text-[11px] text-zinc-500">
+              {historyTotal === 0
+                ? 'No reviews yet'
+                : `${historyTotal} review${historyTotal === 1 ? '' : 's'} · ${Math.round(
+                    (historyRecalled / historyTotal) * 100,
+                  )}% recalled`}
+            </p>
+          </div>
+          <div className="mt-3 flex h-16 items-end gap-1">
+            {history.map((day) => {
+              const height =
+                day.reviews === 0
+                  ? 0
+                  : Math.max(4, Math.round((day.reviews / historyMax) * 64));
+              const recalledHeight =
+                day.reviews === 0
+                  ? 0
+                  : Math.round((day.recalled / day.reviews) * height);
+              return (
+                <div
+                  key={day.date}
+                  role="img"
+                  aria-label={`${day.date}: ${day.reviews} review${day.reviews === 1 ? '' : 's'}, ${day.recalled} recalled`}
+                  title={`${day.date}: ${day.reviews} review${day.reviews === 1 ? '' : 's'}, ${day.recalled} recalled`}
+                  className="flex flex-1 flex-col justify-end"
+                >
+                  {day.reviews === 0 ? (
+                    <div className="h-0.5 w-full rounded bg-zinc-800" />
+                  ) : (
+                    <div
+                      className="flex w-full flex-col justify-end overflow-hidden rounded-sm"
+                      style={{ height }}
+                    >
+                      <div
+                        className="w-full bg-amber-500/60"
+                        style={{ height: height - recalledHeight }}
+                      />
+                      <div
+                        className="w-full bg-emerald-500/70"
+                        style={{ height: recalledHeight }}
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <div className="mt-1 flex justify-between text-[10px] text-zinc-600">
+            <span>{history[0]?.date.slice(5)}</span>
+            <span>{history[history.length - 1]?.date.slice(5)}</span>
+          </div>
+        </section>
+      )}
 
       {cefr.data && (
         <section className="mt-5 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 py-3">

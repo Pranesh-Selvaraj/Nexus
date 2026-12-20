@@ -94,6 +94,16 @@ export const dueCardsInputSchema = z.object({
   limit: z.number().int().min(1).max(50).default(20),
 });
 
+/** One day of review activity (last 14 days, oldest first). */
+export const studyHistoryDaySchema = z.object({
+  /** YYYY-MM-DD, UTC. */
+  date: z.string(),
+  reviews: z.number().int().nonnegative(),
+  /** Reviews rated Hard/Good/Easy — what the retention figure is built from. */
+  recalled: z.number().int().nonnegative(),
+});
+export type StudyHistoryDay = z.infer<typeof studyHistoryDaySchema>;
+
 export const studyProgressSchema = z.object({
   totalCards: z.number().int().nonnegative(),
   dueNow: z.number().int().nonnegative(),
@@ -103,6 +113,8 @@ export const studyProgressSchema = z.object({
   /** Share of reviews rated Hard/Good/Easy in the last 30 days (null when no data). */
   retention30d: z.number().min(0).max(1).nullable(),
   cardsAdded7d: z.number().int().nonnegative(),
+  /** The last 14 days, oldest first, zeros included. */
+  history: z.array(studyHistoryDaySchema),
 });
 export type StudyProgress = z.infer<typeof studyProgressSchema>;
 

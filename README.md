@@ -563,6 +563,10 @@ The menu is portalled and positioned against the viewport, so a rail row near th
 
 Home opens with one sentence across every topic: how many cards are due, how many weak-spot questions there are, and across how many threads (with a rough time when cards are waiting). The primary button names the thread with the most waiting — weak spots weigh double, because they are the material a topic keeps getting wrong — and opens that topic's Practice dashboard. Each thread row in the list carries a `N due` chip and a `N weak` chip, so the list itself says where the work is.
 
+### Review history
+
+Practice → Dashboard shows the **last 14 days** of reviews as one bar per day, split into recalled (green) and missed (amber) segments, with a line like `41 reviews · 87% recalled`. Each bar carries its date and counts for screen readers and on hover; a day with no reviews is a flat stub rather than an empty gap, so the axis stays readable.
+
 ### Study now
 
 Practice → Dashboard has a **Study now** button when there is anything to do: it runs your **weak-spot questions first** (a practice quiz built from the prompts you keep missing) and then hands over to the **Review** tab for the due cards. With no weak spots it is just the review. The dashboard shows the weak-spot count next to the card stats, and **Review cards (N)** stays as the cards-only path.

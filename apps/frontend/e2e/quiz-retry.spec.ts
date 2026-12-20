@@ -111,6 +111,10 @@ test('a quiz result offers to practise only the missed questions', async ({
   // and then hands over to the review tab.
   await page.goto(`/topics/${topicId}/practice`, { waitUntil: 'networkidle' });
   await page.getByRole('tab', { name: 'Dashboard' }).click();
+  // The dashboard shows the last 14 days of reviews as a bar per day.
+  const historyChart = page.getByRole('region', { name: 'Review history' });
+  await expect(historyChart).toBeVisible();
+  await expect(historyChart.getByRole('img')).toHaveCount(14);
   await page.getByRole('button', { name: 'Study now' }).click();
   await expect(
     page.getByText('1. What does Nexus combine for retrieval?'),
