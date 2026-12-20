@@ -571,6 +571,10 @@ Home opens with one sentence across every topic: how many cards are due, how man
 
 Practice → Dashboard shows the **last 14 days** of reviews as one bar per day, split into recalled (green) and missed (amber) segments, with a line like `41 reviews · 87% recalled`. Each bar carries its date and counts for screen readers and on hover; a day with no reviews is a flat stub rather than an empty gap, so the axis stays readable.
 
+### Mixed review
+
+When a topic has both due cards and weak spots, **Study now** runs them **interleaved** — card, weak-spot question, card, … — in one session: cards are rated through the normal FSRS review (offline queue included), and each weak-spot question is checked immediately with the correct answer and explanation. Short-answer weak spots are left out of a mixed run (grading them needs the model; that is what a full quiz submit is for), and the questions are **not** recorded as quiz attempts — the weak-spot list is built from real attempts, and a drill in passing should not rewrite quiz scores. The session ends with what you did: cards reviewed (and how many again) and questions right.
+
 ### Study now
 
 Practice → Dashboard has a **Study now** button when there is anything to do: it runs your **weak-spot questions first** (a practice quiz built from the prompts you keep missing) and then hands over to the **Review** tab for the due cards. With no weak spots it is just the review. The dashboard shows the weak-spot count next to the card stats, and **Review cards (N)** stays as the cards-only path.

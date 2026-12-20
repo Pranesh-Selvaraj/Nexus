@@ -60,6 +60,8 @@ export const weakSpotSchema = z.object({
   attempts: z.number().int().positive(),
   /** A current question row with this prompt, usable for a practice quiz. */
   questionId: z.string().uuid(),
+  /** Choices for an mcq; null for true/false and short answers. */
+  options: z.array(z.string()).nullable(),
   explanation: z.string().nullable(),
 });
 export type WeakSpot = z.infer<typeof weakSpotSchema>;
@@ -76,6 +78,27 @@ export const practiseQuestionsInputSchema = z.object({
 export type PractiseQuestionsInput = z.infer<
   typeof practiseQuestionsInputSchema
 >;
+
+/**
+ * Check one multiple-choice or true/false question on its own.
+ *
+ * Answers stay server-side in `quiz.get`; a mixed practice session (cards +
+ * weak-spot questions) still needs a verdict and the correct answer, so this is
+ * the narrow endpoint for it. Short answers are excluded: grading them needs the
+ * model, which is what submitting a whole quiz is for.
+ */
+export const checkQuestionInputSchema = z.object({
+  questionId: z.string().uuid(),
+  answer: z.string().trim().max(500),
+});
+export type CheckQuestionInput = z.infer<typeof checkQuestionInputSchema>;
+
+export const checkQuestionResultSchema = z.object({
+  correct: z.boolean(),
+  correctAnswer: z.string(),
+  explanation: z.string().nullable(),
+});
+export type CheckQuestionResult = z.infer<typeof checkQuestionResultSchema>;
 
 export const retryMissedInputSchema = z.object({
   quizId: z.string().uuid(),

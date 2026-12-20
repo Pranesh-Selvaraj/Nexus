@@ -291,9 +291,34 @@ export function ChatPanel({
   // (re)opened. Mid-stream refetches are ignored so they can't clobber
   // the streaming bubble.
   const streamingRef = useRef(false);
+  // The assistant message id the finished stream persisted. A history refetch
+  // that started mid-stream (when only the question was stored) can resolve
+  // after the answer arrives; applying it would wipe the bubble. So hydration
+  // waits until the fetched history actually contains that answer.
+  const awaitingMessage = useRef<{
+    conversationId: string;
+    messageId: string;
+  } | null>(null);
   useEffect(() => {
     if (!activeConversationId || !historyMessages.data || streamingRef.current)
       return;
+    const awaited = awaitingMessage.current;
+    if (awaited) {
+      // Only the conversation the answer belongs to waits; another
+      // conversation's history hydrates normally.
+      if (awaited.conversationId === activeConversationId) {
+        if (
+          !historyMessages.data.some(
+            (message) => message.id === awaited.messageId,
+          )
+        ) {
+          return;
+        }
+        awaitingMessage.current = null;
+      } else {
+        awaitingMessage.current = null;
+      }
+    }
     setMessages(historyMessages.data.map(toLocalMessage));
   }, [activeConversationId, historyMessages.data]);
   useEffect(() => {
@@ -660,6 +685,15 @@ export function ChatPanel({
           pendingRef.current = null;
           setPending(null);
           setStatus('Answer complete');
+          awaitingMessage.current =
+            event.messageId &&
+            (streamStartedFor.current ?? activeConversationId)
+              ? {
+                  conversationId:
+                    streamStartedFor.current ?? activeConversationId ?? '',
+                  messageId: event.messageId,
+                }
+              : null;
           if (id) {
             setMessages((prev) =>
               prev.map((m) =>
@@ -781,6 +815,7 @@ export function ChatPanel({
 
     const id = crypto.randomUUID();
     const imageDocumentIds = attachedImages.map((image) => image.id);
+    awaitingMessage.current = null;
     streamMessageId.current = id;
     streamText.current = '';
     streamSources.current = [];

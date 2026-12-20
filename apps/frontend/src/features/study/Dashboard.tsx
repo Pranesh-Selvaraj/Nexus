@@ -18,6 +18,7 @@ export function Dashboard({
   const data = progress.data;
   const weak = weakSpots.data ?? [];
   const dueNow = data?.dueNow ?? 0;
+  const checkableWeak = weak.filter((spot) => spot.kind !== 'short').length;
   const history = data?.history ?? [];
   const historyMax = Math.max(1, ...history.map((day) => day.reviews));
   const historyTotal = history.reduce((sum, day) => sum + day.reviews, 0);
@@ -188,14 +189,13 @@ export function Dashboard({
       </div>
       {(dueNow > 0 || weak.length > 0) && onStudyNow && (
         <p className="mt-2 text-[11px] text-zinc-500">
-          Study now runs{' '}
-          {weak.length > 0
-            ? `${weak.length} weak-spot question${weak.length === 1 ? '' : 's'}`
-            : 'no quiz questions'}
-          {dueNow > 0
-            ? `, then ${dueNow} due card${dueNow === 1 ? '' : 's'}`
-            : ''}
-          .
+          {checkableWeak > 0 && dueNow > 0
+            ? `Study now mixes ${checkableWeak} weak-spot question${checkableWeak === 1 ? '' : 's'} into ${dueNow} due card${dueNow === 1 ? '' : 's'}.`
+            : weak.length > 0 && dueNow > 0
+              ? `Study now runs your ${weak.length} weak-spot question${weak.length === 1 ? '' : 's'}, then ${dueNow} due card${dueNow === 1 ? '' : 's'}.`
+              : weak.length > 0
+                ? `Study now runs a quiz of your ${weak.length} weak-spot question${weak.length === 1 ? '' : 's'}.`
+                : `Study now reviews the ${dueNow} due card${dueNow === 1 ? '' : 's'}.`}
         </p>
       )}
     </div>

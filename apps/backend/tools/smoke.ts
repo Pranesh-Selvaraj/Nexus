@@ -1372,6 +1372,39 @@ try {
     },
   );
 
+  // A mixed practice session checks one question at a time; short answers are
+  // refused because grading them is the full submit's job.
+  const mcqQuestion = questions.find((q: any) => q.kind === 'mcq');
+  const checkedRight = await fetchJson('/trpc/quiz.check', {
+    method: 'POST',
+    body: JSON.stringify({
+      questionId: mcqQuestion?.id,
+      answer: 'vector similarity and keyword search',
+    }),
+  });
+  const checkedWrong = await fetchJson('/trpc/quiz.check', {
+    method: 'POST',
+    body: JSON.stringify({ questionId: mcqQuestion?.id, answer: 'Nope' }),
+  });
+  const shortQuestion = questions.find((q: any) => q.kind === 'short');
+  const checkedShort = await fetchJson('/trpc/quiz.check', {
+    method: 'POST',
+    body: JSON.stringify({ questionId: shortQuestion?.id, answer: 'x' }),
+  });
+  print(
+    'quiz.check grades one mcq/truefalse question and refuses a short answer',
+    checkedRight.body?.result?.data?.correct === true &&
+      checkedWrong.body?.result?.data?.correct === false &&
+      checkedWrong.body?.result?.data?.correctAnswer ===
+        'Vector similarity and keyword search' &&
+      checkedShort.body?.error?.data?.code === 'BAD_REQUEST',
+    {
+      right: checkedRight.body?.result?.data?.correct,
+      wrong: checkedWrong.body?.result?.data?.correct,
+      short: checkedShort.body?.error?.data?.code,
+    },
+  );
+
   const weak = await fetchJson(
     `/trpc/quiz.weakSpots?input=${encodeURIComponent(JSON.stringify({ workspaceId: lateWsId }))}`,
     { method: 'GET' },

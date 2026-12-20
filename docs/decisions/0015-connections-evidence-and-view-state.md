@@ -891,6 +891,33 @@ attempts, weak spots and mistake cards work unchanged.
 toast (the button is not hidden by role — the chat panel does not know the role).
 The text is truncated at 8 000 characters, which is the generator's own limit.
 
+### 49. Mixed review interleaves cards and weak spots, and checks questions one at a time
+
+`MixedSession` alternates due cards and weak-spot questions (card, question, …)
+built once from `study.cards.due` and `quiz.weakSpots`. Cards go through
+`study.cards.review` with the offline queue as before. Each question is checked by
+a new narrow `quiz.check({questionId, answer})` — answers stay server-side in
+`quiz.get` — which grades one mcq/truefalse question and refuses short answers
+(grading them needs the model, which is what submitting a whole quiz is for). A
+mixed session records no quiz attempts.
+
+**Why:** the two kinds of practice are different evidence about the same topic —
+what the schedule says you are about to forget and what you keep answering wrong
+— so they belong in one sitting rather than two phases. `Study now` picks the
+mixed session when both exist, a practice quiz when only weak spots exist (which
+also handles short answers), and the review tab when only cards are due.
+
+**Consequences:** `quiz.check` exposes the correct answer for a question the
+caller can already see; it does not store anything, so a mixed drill leaves the
+weak-spot list untouched by design. `WeakSpot` gains `options` so mcq questions
+can be presented without another round trip.
+
+Also fixed while verifying: a history refetch that started mid-stream (when only
+the question was stored) could resolve after the answer arrived and wipe the
+assistant bubble — the panel now waits for the fetched history to contain the
+streamed message id before hydrating. That race was what made the browser suite
+fail a different spec on each full run.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

@@ -9,6 +9,7 @@ import { Dashboard } from './Dashboard';
 import { Decks } from './Decks';
 import { Notes } from './Notes';
 import { Quizzes, QuizRunner } from './Quizzes';
+import { MixedSession } from './MixedSession';
 import { ReviewSession } from './ReviewSession';
 
 interface Props {
@@ -38,6 +39,8 @@ export function StudyPanel({ workspaceId, initialTab, initialQuizId }: Props) {
   );
   // After a "Study now" quiz, go straight into the due cards.
   const [afterQuizReview, setAfterQuizReview] = useState(false);
+  // Cards and weak-spot questions interleaved in one run.
+  const [mixed, setMixed] = useState(false);
   const utils = trpc.useUtils();
   const toast = useToast();
   const practise = trpc.quiz.practise.useMutation({
@@ -53,13 +56,22 @@ export function StudyPanel({ workspaceId, initialTab, initialQuizId }: Props) {
    */
   async function studyNow(): Promise<void> {
     try {
-      const spots = await utils.quiz.weakSpots.fetch({ workspaceId });
+      const [spots, progress] = await Promise.all([
+        utils.quiz.weakSpots.fetch({ workspaceId }),
+        utils.study.progress.fetch({ workspaceId }),
+      ]);
+      const checkable = spots.filter((spot) => spot.kind !== 'short');
+      // Both kinds of work: interleave them in one run.
+      if (checkable.length > 0 && progress.dueNow > 0) {
+        setMixed(true);
+        return;
+      }
       if (spots.length > 0) {
         const { quizId } = await practise.mutateAsync({
           workspaceId,
           questionIds: spots.map((spot) => spot.questionId),
         });
-        setAfterQuizReview(true);
+        setAfterQuizReview(progress.dueNow > 0);
         setActiveQuizId(quizId);
         setTab('quizzes');
         return;
@@ -68,6 +80,7 @@ export function StudyPanel({ workspaceId, initialTab, initialQuizId }: Props) {
       // Fall through to the cards: a failed quiz build must not block review.
     }
     setAfterQuizReview(false);
+    setMixed(false);
     setTab('review');
   }
 
@@ -110,54 +123,70 @@ export function StudyPanel({ workspaceId, initialTab, initialQuizId }: Props) {
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-4xl px-4 py-6 md:px-6">
-          {tab === 'dashboard' && (
-            <Dashboard
+          {mixed && (
+            <MixedSession
               workspaceId={workspaceId}
-              studyPending={practise.isPending}
-              onStudyNow={() => void studyNow()}
-              onReview={() => {
-                setReviewDeckId(null);
-                setTab('review');
+              onDone={() => {
+                setMixed(false);
+                setTab('dashboard');
               }}
             />
           )}
-          {tab === 'review' && (
-            <ReviewSession
-              workspaceId={workspaceId}
-              deckId={reviewDeckId}
-              online={online}
-              onDone={() => setTab('dashboard')}
-            />
-          )}
-          {tab === 'decks' && (
-            <Decks
-              workspaceId={workspaceId}
-              onReview={(deckId) => {
-                setReviewDeckId(deckId);
-                setTab('review');
-              }}
-            />
-          )}
-          {tab === 'quizzes' &&
-            (activeQuizId ? (
-              <QuizRunner
-                key={activeQuizId}
-                quizId={activeQuizId}
-                onExit={() => {
-                  setActiveQuizId(null);
-                  if (afterQuizReview) {
-                    setAfterQuizReview(false);
+          {!mixed && (
+            <>
+              {tab === 'dashboard' && (
+                <Dashboard
+                  workspaceId={workspaceId}
+                  studyPending={practise.isPending}
+                  onStudyNow={() => void studyNow()}
+                  onReview={() => {
                     setReviewDeckId(null);
                     setTab('review');
-                  }
-                }}
-                onStartQuiz={setActiveQuizId}
-              />
-            ) : (
-              <Quizzes workspaceId={workspaceId} onStart={setActiveQuizId} />
-            ))}
-          {tab === 'artifacts' && <Artifacts workspaceId={workspaceId} />}
-          {tab === 'notes' && <Notes workspaceId={workspaceId} />}
+                  }}
+                />
+              )}
+              {tab === 'review' && (
+                <ReviewSession
+                  workspaceId={workspaceId}
+                  deckId={reviewDeckId}
+                  online={online}
+                  onDone={() => setTab('dashboard')}
+                />
+              )}
+              {tab === 'decks' && (
+                <Decks
+                  workspaceId={workspaceId}
+                  onReview={(deckId) => {
+                    setReviewDeckId(deckId);
+                    setTab('review');
+                  }}
+                />
+              )}
+              {tab === 'quizzes' &&
+                (activeQuizId ? (
+                  <QuizRunner
+                    key={activeQuizId}
+                    quizId={activeQuizId}
+                    onExit={() => {
+                      setActiveQuizId(null);
+                      if (afterQuizReview) {
+                        setAfterQuizReview(false);
+                        setReviewDeckId(null);
+                        setTab('review');
+                      }
+                    }}
+                    onStartQuiz={setActiveQuizId}
+                  />
+                ) : (
+                  <Quizzes
+                    workspaceId={workspaceId}
+                    onStart={setActiveQuizId}
+                  />
+                ))}
+              {tab === 'artifacts' && <Artifacts workspaceId={workspaceId} />}
+              {tab === 'notes' && <Notes workspaceId={workspaceId} />}
+            </>
+          )}
         </div>
       </div>
     </div>

@@ -2,12 +2,14 @@ import { TRPCError } from '@trpc/server';
 import { and, asc, eq, sql } from 'drizzle-orm';
 
 import type {
+  CheckQuestionResult,
   QuizDTO,
   QuizDetail,
   QuizResult,
   WeakSpot,
 } from '@nexus/contracts';
 import {
+  checkQuestionInputSchema,
   generateQuizInputSchema,
   quizIdSchema,
   practiseQuestionsInputSchema,
@@ -362,6 +364,55 @@ export const quizRouter = t.router({
       };
     }),
 
+  /** Check one mcq/truefalse question without submitting a whole quiz. */
+  check: protectedProcedure
+    .input(checkQuestionInputSchema)
+    .mutation(async ({ ctx, input }): Promise<CheckQuestionResult> => {
+      const [row] = await db
+        .select({
+          kind: quizQuestions.kind,
+          answer: quizQuestions.answer,
+          explanation: quizQuestions.explanation,
+        })
+        .from(quizQuestions)
+        .innerJoin(quizzes, eq(quizzes.id, quizQuestions.quizId))
+        .innerJoin(workspaces, eq(workspaces.id, quizzes.workspaceId))
+        .where(
+          and(
+            eq(quizQuestions.id, input.questionId),
+            workspaceAccessPredicate(ctx.user.id),
+          ),
+        )
+        .limit(1);
+      if (!row) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'Question not found',
+        });
+      }
+      if (row.kind === 'short') {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Short answers are graded by submitting the quiz',
+        });
+      }
+      const correctAnswer =
+        row.kind === 'truefalse'
+          ? row.answer === true
+            ? 'true'
+            : 'false'
+          : typeof row.answer === 'string'
+            ? row.answer
+            : '';
+      const correct =
+        input.answer.trim().toLowerCase() === correctAnswer.toLowerCase();
+      return {
+        correct,
+        correctAnswer,
+        explanation: row.explanation,
+      };
+    }),
+
   /**
    * Practise the questions this attempt got wrong: the same copy-a-quiz path as
    * `practise`, restricted to one quiz.
@@ -414,6 +465,7 @@ export const quizRouter = t.router({
         attempts: number;
         question_id: string;
         explanation: string | null;
+        options: unknown;
       }>(sql`
         SELECT
           r->>'prompt' AS prompt,
@@ -421,7 +473,8 @@ export const quizRouter = t.router({
           COUNT(*) FILTER (WHERE (r->>'correct')::boolean = false)::int AS misses,
           COUNT(*)::int AS attempts,
           (array_agg(qq.id ORDER BY a.finished_at DESC))[1] AS question_id,
-          (array_agg(qq.explanation ORDER BY a.finished_at DESC))[1] AS explanation
+          (array_agg(qq.explanation ORDER BY a.finished_at DESC))[1] AS explanation,
+          (array_agg(qq.options ORDER BY a.finished_at DESC))[1] AS options
         FROM quiz_attempts a
         JOIN quizzes q ON q.id = a.quiz_id
         CROSS JOIN LATERAL jsonb_array_elements(a.results) AS r
@@ -443,6 +496,9 @@ export const quizRouter = t.router({
         misses: Number(row.misses),
         attempts: Number(row.attempts),
         questionId: String(row.question_id),
+        options: Array.isArray(row.options)
+          ? row.options.map((option) => String(option))
+          : null,
         explanation: row.explanation == null ? null : String(row.explanation),
       }));
     }),

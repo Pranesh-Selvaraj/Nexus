@@ -110,20 +110,63 @@ test('a quiz result offers to practise only the missed questions', async ({
   // Back in the topic: "Study now" on the dashboard runs the weak spots first
   // and then hands over to the review tab.
   await page.goto(`/topics/${topicId}/practice`, { waitUntil: 'networkidle' });
+  // A due card, so Study now has both kinds of work and interleaves them.
+  const deck = await page.request.post(`${api}/trpc/study.decks.create`, {
+    data: { workspaceId: topicId, name: 'Mixed deck' },
+  });
+  const deckId = (await deck.json()).result.data.id;
+  await page.request.post(`${api}/trpc/study.cards.create`, {
+    data: {
+      deckId,
+      front: 'What is spaced repetition?',
+      back: 'Reviewing at growing intervals.',
+    },
+  });
+
   await page.getByRole('tab', { name: 'Dashboard' }).click();
   // The dashboard shows the last 14 days of reviews as a bar per day.
   const historyChart = page.getByRole('region', { name: 'Review history' });
   await expect(historyChart).toBeVisible();
   await expect(historyChart.getByRole('img')).toHaveCount(14);
   await page.getByRole('button', { name: 'Study now' }).click();
-  await expect(
-    page.getByText('1. What does Nexus combine for retrieval?'),
-  ).toBeVisible({ timeout: 15_000 });
-  await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByRole('tab', { name: 'Review' })).toHaveAttribute(
-    'aria-selected',
-    'true',
+
+  // Mixed review: cards and the weak-spot question alternate in one run (the
+  // earlier failed attempt added mistake cards too, so count the steps rather
+  // than assuming two).
+  const firstStep = page.getByText(/Mixed review · 1 of (\d+) · flashcard/);
+  await expect(firstStep).toBeVisible({ timeout: 15_000 });
+  const total = Number(
+    (((await firstStep.textContent()) ?? '').match(/of (\d+)/) ?? [])[1] ?? 0,
   );
+  expect(total).toBeGreaterThanOrEqual(3);
+  await page.getByRole('button', { name: 'Show answer' }).click();
+  await page.getByRole('button', { name: /^Good/ }).click();
+
+  await expect(
+    page.getByText(/Mixed review · 2 of \d+ · weak spot/),
+  ).toBeVisible({ timeout: 15_000 });
+  await page
+    .getByRole('button', { name: 'Vector similarity and keyword search' })
+    .click();
+  // The toast region is also role=status; scope to the question's verdict.
+  await expect(page.getByText('Correct.', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(
+    page.getByText(/Mixed review · 3 of \d+ · flashcard/),
+  ).toBeVisible();
+
+  // Finish the remaining cards, then the session reports both kinds.
+  for (let step = 3; step <= total; step += 1) {
+    await page.getByRole('button', { name: 'Show answer' }).click();
+    await page.getByRole('button', { name: /^Good/ }).click();
+  }
+  await expect(
+    page.getByText(
+      /Session complete — .* card.* reviewed, 1 question \(1 right\)/,
+    ),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Back to dashboard' }).click();
+  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
 });
 
 test('a chat answer can become a quiz in one click', async ({ page }) => {
