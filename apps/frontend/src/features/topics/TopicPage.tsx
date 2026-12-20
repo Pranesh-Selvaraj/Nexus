@@ -18,6 +18,7 @@ import {
   hasMembersIntent,
 } from './members-intent';
 import { clearStudyIntent, hasStudyIntent } from '../study/study-intent';
+import { TopicSearchDialog } from './TopicSearchDialog';
 import { DocumentList } from '../documents/DocumentList';
 import { UploadDropzone } from '../documents/UploadDropzone';
 import { VoiceChatPanel } from '../voice/VoiceChatPanel';
@@ -117,6 +118,7 @@ export function TopicPage({
   const [quizToOpen, setQuizToOpen] = useState<string | null>(null);
   // "Study now" from Home: the session starts as soon as Practice mounts.
   const [autoStudy] = useState(() => hasStudyIntent(workspaceId));
+  const [searchOpen, setSearchOpen] = useState(false);
   useEffect(() => {
     if (autoStudy) clearStudyIntent(workspaceId);
   }, [autoStudy, workspaceId]);
@@ -363,6 +365,13 @@ export function TopicPage({
                 Re-indexing {reindexing}...
               </span>
             )}
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              className="rounded-lg border border-zinc-700 px-2.5 py-1 text-[11px] text-zinc-300 hover:bg-zinc-800"
+            >
+              Search
+            </button>
             {/* Collaboration is opt-in: the server refuses these anyway, so
                 offering the buttons on an instance without it would be a lie. */}
             {sharingEnabled && (
@@ -467,6 +476,22 @@ export function TopicPage({
             onModeChange={chooseSourceMode}
           />
         </div>
+      )}
+
+      {searchOpen && (
+        <TopicSearchDialog
+          workspaceId={workspaceId}
+          onClose={() => setSearchOpen(false)}
+          onOpenSource={(documentId, page) => {
+            setSearchOpen(false);
+            setReading({ documentId, page });
+            onTabChange('learn');
+          }}
+          onOpenConversation={(conversationId) => {
+            setSearchOpen(false);
+            onOpenConversation(conversationId);
+          }}
+        />
       )}
 
       {shareOpen && (

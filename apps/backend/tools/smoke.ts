@@ -1267,6 +1267,32 @@ try {
     sourceHighlightOk,
   );
 
+  // Topic search: a term in the sources and in the conversations of one topic.
+  const searchSeed = await seedConversation(studyWsId);
+  const topicSearch = await fetchJson(
+    `/trpc/workspace.search?input=${encodeURIComponent(JSON.stringify({ workspaceId: studyWsId, query: 'highlighting' }))}`,
+    { method: 'GET' },
+  );
+  const chatSearch = await fetchJson(
+    `/trpc/workspace.search?input=${encodeURIComponent(JSON.stringify({ workspaceId: studyWsId, query: 'hello nexus' }))}`,
+    { method: 'GET' },
+  );
+  print(
+    'workspace.search finds a term in sources and in chats',
+    (topicSearch.body?.result?.data?.sources ?? []).some(
+      (hit: { title?: string; snippet?: string }) =>
+        hit.title === 'highlight-source.txt' &&
+        /highlighting/i.test(hit.snippet ?? ''),
+    ) &&
+      (chatSearch.body?.result?.data?.chats ?? []).some(
+        (hit: { conversationId?: string }) => hit.conversationId === searchSeed,
+      ),
+    {
+      sources: (topicSearch.body?.result?.data?.sources ?? []).length,
+      chats: (chatSearch.body?.result?.data?.chats ?? []).length,
+    },
+  );
+
   const notesList = await fetchJson(
     `/trpc/notes.notes.list?input=${encodeURIComponent(JSON.stringify({ workspaceId: studyWsId }))}`,
     { method: 'GET' },

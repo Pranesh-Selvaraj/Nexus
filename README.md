@@ -579,6 +579,10 @@ The menu is portalled and positioned against the viewport, so a rail row near th
 
 Home opens with one sentence across every topic: how many cards are due, how many weak-spot questions there are, and across how many threads (with a rough time when cards are waiting). The primary button names the thread with the most waiting — weak spots weigh double, because they are the material a topic keeps getting wrong — and opens that topic's Practice dashboard. Each thread row in the list carries a `N due` chip and a `N weak` chip, so the list itself says where the work is.
 
+### Search inside a topic
+
+The **Search** button in a topic's header opens a dialog that finds a term in the topic's **sources** and its **chats** at once. A source hit shows the document, the page and the line the term appears on; clicking it opens the document in the reading pane at that page. A chat hit shows the conversation and the line; clicking it opens the conversation. Matching is a case-insensitive substring, so it works in any language and does not depend on a stemmer; two characters minimum. `usage.summary` also accepts an optional `workspaceId` to scope the usage breakdown to one topic.
+
 ### Keyboard and focus
 
 - **One focus ring everywhere.** Buttons, links, tabs, menu items and radios draw a 2 px accent-coloured ring on keyboard focus (`:focus-visible`), so the cursor never disappears. Components with their own stronger ring keep it.

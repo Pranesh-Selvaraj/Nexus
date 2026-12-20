@@ -232,6 +232,11 @@ export const usageRouter = t.router({
           sql`${endExclusive}::date`,
         ),
         workspaceAccessPredicate(ctx.user.id),
+        // The per-topic breakdown is top-N; a single-topic view must not be
+        // pushed out by other topics' usage.
+        ...(input.workspaceId
+          ? [eq(conversations.workspaceId, input.workspaceId)]
+          : []),
       );
 
       const [totals] = await db

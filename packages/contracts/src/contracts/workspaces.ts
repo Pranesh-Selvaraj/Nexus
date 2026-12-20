@@ -274,3 +274,36 @@ export const sharedSourceSchema = z.object({
   documentCount: z.number().int().nonnegative(),
 });
 export type SharedSourceDTO = z.infer<typeof sharedSourceSchema>;
+
+/**
+ * Search inside one topic: a term in its sources and its conversations.
+ *
+ * Substring matching (ILIKE), not full-text: chunks carry whichever language
+ * configuration their document was indexed with, so a single tsquery would miss
+ * half of a mixed-language topic. The corpus is one topic, which is small.
+ */
+export const topicSearchInputSchema = z.object({
+  workspaceId: z.string().uuid(),
+  query: z.string().trim().min(2).max(120),
+});
+export type TopicSearchInput = z.infer<typeof topicSearchInputSchema>;
+
+export const topicSearchResultSchema = z.object({
+  sources: z.array(
+    z.object({
+      documentId: z.string().uuid(),
+      chunkId: z.string().uuid(),
+      title: z.string(),
+      page: z.number().int().nullable(),
+      snippet: z.string(),
+    }),
+  ),
+  chats: z.array(
+    z.object({
+      conversationId: z.string().uuid(),
+      title: z.string(),
+      snippet: z.string(),
+    }),
+  ),
+});
+export type TopicSearchResult = z.infer<typeof topicSearchResultSchema>;

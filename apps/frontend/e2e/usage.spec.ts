@@ -34,7 +34,13 @@ test('usage: an answer is counted with its tokens', async ({ page }) => {
   const summary = (await (
     await page.request.get(
       `${api}/trpc/usage.summary?input=${encodeURIComponent(
-        JSON.stringify({ from: iso(today), to: iso(today) }),
+        JSON.stringify({
+          from: iso(today),
+          to: iso(today),
+          // The topic list is top-N by tokens; scope to this topic so a busy
+          // suite cannot push it out of the summary.
+          workspaceId,
+        }),
       )}`,
     )
   ).json()) as {

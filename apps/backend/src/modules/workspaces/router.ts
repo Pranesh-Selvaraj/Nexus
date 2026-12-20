@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import type {
   TopicKind,
+  TopicSearchResult,
   WorkspaceArchive,
   WorkspaceDTO,
   WorkspaceMetadata,
@@ -12,6 +13,7 @@ import {
   capabilitiesForKind,
   createWorkspaceInputSchema,
   setWorkspaceKindInputSchema,
+  topicSearchInputSchema,
   updateWorkspaceInputSchema,
   workspaceArchiveSchema,
   workspaceIdSchema,
@@ -188,6 +190,85 @@ export const workspaceRouter = t.router({
       });
     }),
 
+  /**
+   * Search this topic: a term in its sources and in its conversations.
+   *
+   * Substring match rather than full-text: chunk vectors are indexed per
+   * document language, so one tsquery misses part of a mixed-language topic,
+   * and a topic's corpus is small enough that ILIKE is honest and instant.
+   */
+  search: protectedProcedure
+    .input(topicSearchInputSchema)
+    .query(async ({ ctx, input }): Promise<TopicSearchResult> => {
+      await assertWorkspaceAccessTrpc(ctx.user.id, input.workspaceId, 'reader');
+      const pattern = `%${input.query.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+
+      const chunkRows = (
+        (await db.execute(sql`
+          SELECT c.id AS chunk_id, c.document_id, d.title,
+                 (c.metadata->>'page')::int AS page, c.content
+          FROM chunks c
+          JOIN documents d ON d.id = c.document_id
+          WHERE d.workspace_id = ${input.workspaceId}
+            AND d.status = 'ready'
+            AND (c.content ILIKE ${pattern} OR d.title ILIKE ${pattern})
+          ORDER BY d.updated_at DESC
+          LIMIT 8
+        `)) as unknown as {
+          rows: Array<{
+            chunk_id: string;
+            document_id: string;
+            title: string;
+            page: number | null;
+            content: string;
+          }>;
+        }
+      ).rows;
+
+      const messageRows = (
+        (await db.execute(sql`
+          SELECT m.conversation_id, c.title, m.content, m.created_at
+          FROM messages m
+          JOIN conversations c ON c.id = m.conversation_id
+          WHERE c.workspace_id = ${input.workspaceId}
+            AND c.archived_at IS NULL
+            AND (m.content ILIKE ${pattern} OR c.title ILIKE ${pattern})
+          ORDER BY m.created_at DESC
+          LIMIT 40
+        `)) as unknown as {
+          rows: Array<{
+            conversation_id: string;
+            title: string;
+            content: string;
+          }>;
+        }
+      ).rows;
+
+      const chats: TopicSearchResult['chats'] = [];
+      const seen = new Set<string>();
+      for (const row of messageRows) {
+        if (seen.has(row.conversation_id)) continue;
+        seen.add(row.conversation_id);
+        chats.push({
+          conversationId: row.conversation_id,
+          title: row.title,
+          snippet: snippetAround(row.content, input.query),
+        });
+        if (chats.length >= 8) break;
+      }
+
+      return {
+        sources: chunkRows.map((row) => ({
+          documentId: row.document_id,
+          chunkId: row.chunk_id,
+          title: row.title,
+          page: row.page == null ? null : Number(row.page),
+          snippet: snippetAround(row.content, input.query),
+        })),
+        chats,
+      };
+    }),
+
   delete: protectedProcedure
     .input(workspaceIdSchema)
     .mutation(async ({ ctx, input }): Promise<{ deleted: boolean }> => {
@@ -247,3 +328,16 @@ export const workspaceRouter = t.router({
       }
     }),
 });
+
+/**
+ * A short window of text around the first match, so a result reads as the line
+ * the term appears in rather than the start of a long chunk.
+ */
+function snippetAround(content: string, query: string): string {
+  const flat = content.replace(/\s+/g, ' ').trim();
+  const index = flat.toLowerCase().indexOf(query.toLowerCase());
+  if (index === -1) return flat.slice(0, 160);
+  const start = Math.max(0, index - 60);
+  const end = Math.min(flat.length, index + query.length + 100);
+  return `${start > 0 ? '…' : ''}${flat.slice(start, end)}${end < flat.length ? '…' : ''}`;
+}

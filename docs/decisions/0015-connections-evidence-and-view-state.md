@@ -1038,6 +1038,26 @@ shortcut requires Shift. The skip link has to be first in DOM order — placing 
 next to `<main>` made the sidebar's first button the first Tab stop, which the
 probe caught.
 
+### 57. Topic search is a substring match over chunks and messages, with jumps
+
+`workspace.search({ workspaceId, query })` returns up to 8 source hits (chunk +
+document title + page + a snippet around the first match) and up to 8 chat hits
+(best matching message per conversation, with a snippet). The dialog lives behind
+a **Search** button in the topic header; a source hit opens the reading pane at
+the page, a chat hit opens the conversation. Matching is `ILIKE` with escaped
+wildcards, not a tsquery.
+
+**Why:** chunks carry the language configuration their document was indexed with
+(and messages use `simple`), so a single tsquery would miss half of a
+mixed-language topic; a topic's corpus is small enough that substring matching is
+honest and instant. The two jumps reuse the existing `nexus:view-source` pane and
+the conversation route — no new navigation concept.
+
+**Consequences:** `usage.summary` gained an optional `workspaceId`: its per-topic
+breakdown is top-20 by tokens, and the usage browser spec's own topic was pushed
+out once the suite had more than twenty answered topics in a day — scoping the
+summary makes the assertion deterministic and the endpoint more useful.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

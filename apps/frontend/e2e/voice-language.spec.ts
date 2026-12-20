@@ -124,8 +124,10 @@ test('voice & language: read-aloud, mining, drills, CEFR and voice chat', async 
   await chatMic.click();
   await page.waitForTimeout(1500);
   await chatMic.click();
+  // The transcript and the History row (titled from the question) both carry
+  // the words; take the first.
   await expect(
-    page.getByText(/What does Nexus combine for retrieval/),
+    page.getByText(/What does Nexus combine for retrieval/).first(),
   ).toBeVisible({ timeout: 30_000 });
   await expect(
     page
