@@ -1235,6 +1235,30 @@ with topic search), contract `search.ts`, smoke check for cross-topic search
 comparing the trigger rect. E2E specs for topic/conversation deletion click the
 in-app confirm button instead of accepting a native dialog.
 
+### 63. Accessibility coverage reaches the calendar and the wide viewport
+
+The a11y spec covered the shell, a topic, the phone and the overlays, but not
+the calendar or a wide screen. Adding `/notes` and `/calendar` to the shell
+pass (both themes) and a 1920 × 1080 pass over the pages and a topic surfaced
+three calendar defects the 1280 px pass never saw:
+
+- Day cells carried `aria-label="2026-12-01: 0 due, 0 reviewed"` while showing
+  the day number and counts — label-in-name failures on every cell. The label
+  now names the date in the locale and repeats each visible figure and word.
+- Out-of-month cells dimmed the whole cell with `opacity-40`, dropping the day
+  number to 2.06:1. The dim is now a solid `text-zinc-500` on the number alone;
+  the cell's content stays legible.
+- The "studied" word was `emerald-400/60` (3.72:1 on its heat tint); it is
+  solid `emerald-300` now.
+
+**Why:** "zero violations" is only true for the surfaces the spec visits; an
+untested page is an untested claim. The calendar is a surface people open
+daily and its cells are the densest small-text grid in the app.
+
+**Consequences:** the spec has six tests (both themes, palette, topic +
+practice, evidence/source, phone, wide). Layouts beyond the default 1280 px
+are now part of the bar.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

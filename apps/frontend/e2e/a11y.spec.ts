@@ -9,7 +9,7 @@ import { expect, test } from '@playwright/test';
  * Practice dashboard. A new control that breaks contrast, loses its name or
  * nests a landmark fails here rather than in a screen reader.
  */
-const PAGES = ['/', '/topics', '/settings'] as const;
+const PAGES = ['/', '/topics', '/notes', '/calendar', '/settings'] as const;
 const THEMES = ['dark', 'light'] as const;
 
 test('the shell pages have no accessibility violations in either theme', async ({
@@ -197,4 +197,32 @@ test('the phone layout has no accessibility violations', async ({ page }) => {
     (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
     'violations in the phone evidence sheet',
   ).toEqual([]);
+});
+
+test('the wide layout has no accessibility violations', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const api = `http://127.0.0.1:${process.env.E2E_API_PORT ?? '3000'}`;
+  const created = await page.request.post(`${api}/trpc/workspace.create`, {
+    data: { name: `A11y wide E2E ${Date.now()}` },
+  });
+  const topicId = (await created.json()).result.data.id;
+
+  for (const path of [
+    '/',
+    '/topics',
+    '/notes',
+    '/calendar',
+    '/settings',
+    `/topics/${topicId}`,
+    `/topics/${topicId}/practice`,
+  ]) {
+    await page.goto(path, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(700);
+    expect(
+      (await new AxeBuilder({ page }).analyze()).violations.map(
+        (v) => `${v.id} (${v.nodes.length})`,
+      ),
+      `violations on ${path} at 1920px`,
+    ).toEqual([]);
+  }
 });

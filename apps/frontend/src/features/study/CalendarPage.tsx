@@ -80,6 +80,16 @@ export function CalendarPage({
     () => weekdayLabels(locale, firstDayOfWeek, 'short'),
     [locale, firstDayOfWeek],
   );
+  const dayName = useMemo(
+    () =>
+      new Intl.DateTimeFormat(locale, {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      }),
+    [locale],
+  );
 
   const from = grid[0]?.date ?? toIsoDate(cursor);
   const to = grid[grid.length - 1]?.date ?? from;
@@ -245,48 +255,64 @@ export function CalendarPage({
               const level = heatLevel(data?.reviewed ?? 0);
               const isToday = day.date === todayIso;
               const isSelected = day.date === selected;
+              const dueCount = data?.due ?? 0;
+              const reviewedCount = data?.reviewed ?? 0;
+              const againCount = data?.again ?? 0;
+              // The accessible name has to contain the visible text (label in
+              // name): the day number, "N studied", "N again" and "N due".
+              const label = [
+                `${dayName.format(fromIsoDate(day.date))}: ${dueCount} due, ${reviewedCount} reviewed`,
+                reviewedCount > 0 ? `${reviewedCount} studied` : null,
+                againCount > 0 ? `${againCount} again` : null,
+              ]
+                .filter(Boolean)
+                .join(', ');
               return (
                 <button
                   key={day.date}
                   onClick={() => setSelected(day.date)}
-                  aria-label={`${day.date}: ${data?.due ?? 0} due, ${data?.reviewed ?? 0} reviewed`}
+                  aria-label={label}
                   aria-pressed={isSelected}
                   className={`group relative flex min-h-[84px] flex-col justify-between rounded-lg border p-1.5 text-start transition-colors ${
                     isSelected
                       ? 'border-nexus-500/70'
                       : 'border-line hover:border-nexus-600/40'
-                  } ${HEAT[level]} ${day.inMonth ? '' : 'opacity-40'}`}
+                  } ${HEAT[level]}`}
                 >
                   <span
                     className={`text-[11px] tabular-nums ${
-                      isToday ? 'font-semibold text-nexus-200' : 'text-zinc-400'
+                      isToday
+                        ? 'font-semibold text-nexus-200'
+                        : day.inMonth
+                          ? 'text-zinc-400'
+                          : 'text-zinc-500'
                     }`}
                   >
                     {day.dayOfMonth}
                   </span>
 
                   <span className="flex flex-wrap items-end gap-1">
-                    {(data?.reviewed ?? 0) > 0 && (
-                      <span className="text-[10px] font-medium tabular-nums text-emerald-300/90">
-                        {data?.reviewed}
-                        <span className="ms-0.5 font-normal text-emerald-400/60">
+                    {reviewedCount > 0 && (
+                      <span className="text-[10px] font-medium tabular-nums text-emerald-300">
+                        {reviewedCount}
+                        <span className="ms-0.5 font-normal">
                           {t('calendar.cellStudied')}
                         </span>
                       </span>
                     )}
-                    {(data?.again ?? 0) > 0 && (
+                    {againCount > 0 && (
                       <span
                         className="rounded bg-red-500/20 px-1 text-[9px] tabular-nums text-red-300"
                         title={t('calendar.cellAgainHint')}
                       >
-                        {data?.again} again
+                        {againCount} again
                       </span>
                     )}
                   </span>
 
-                  {(data?.due ?? 0) > 0 && (
+                  {dueCount > 0 && (
                     <span className="absolute end-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500/20 px-1 text-[9px] font-semibold tabular-nums text-amber-300">
-                      {data?.due}
+                      {dueCount}
                     </span>
                   )}
                 </button>
