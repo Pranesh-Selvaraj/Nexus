@@ -555,6 +555,10 @@ Every topic has a menu — the `⋯` button on a rail row or on a topics-gallery
 
 The menu is portalled and positioned against the viewport, so a rail row near the top and the account menu at the bottom both open where they should instead of being clipped by a scroll container.
 
+### Weak spots
+
+Practice → Quizzes opens with **Weak spots** whenever attempts have missed questions: the prompts answered wrong, most-missed first, with `missed X of Y` (a retry quiz counts with the original because the list aggregates by prompt, not question id). **Practise these (N)** copies every listed question into a new quiz of its own, so you can drill exactly what you keep missing. The list is computed from the verdicts stored with each attempt — short answers were graded by a model once and that verdict is not re-derived.
+
 ### Practising what a quiz got wrong
 
 After a quiz is submitted, the result screen offers **Practise missed (N)** whenever the attempt got some right and some wrong: the missed questions are copied into a new quiz of their own, so a retry is a real quiz with its own attempts and score rather than a filter over the old one. When every question was wrong the button is hidden — the full quiz is the retry. Wrong answers still become flashcards in your deck as before, and **Retake** replays the original.

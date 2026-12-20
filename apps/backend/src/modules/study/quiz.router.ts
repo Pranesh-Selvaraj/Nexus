@@ -1,12 +1,19 @@
 import { TRPCError } from '@trpc/server';
 import { and, asc, eq, sql } from 'drizzle-orm';
 
-import type { QuizDTO, QuizDetail, QuizResult } from '@nexus/contracts';
+import type {
+  QuizDTO,
+  QuizDetail,
+  QuizResult,
+  WeakSpot,
+} from '@nexus/contracts';
 import {
   generateQuizInputSchema,
   quizIdSchema,
+  practiseQuestionsInputSchema,
   retryMissedInputSchema,
   submitQuizInputSchema,
+  weakSpotsInputSchema,
   workspaceIdSchema,
 } from '@nexus/contracts';
 
@@ -309,6 +316,14 @@ export const quizRouter = t.router({
         quizId: quiz.id,
         userId: ctx.user.id,
         answers: input.answers,
+        // The verdicts, not just the raw answers: weak-spot aggregation must not
+        // re-grade a short answer whose model verdict is not reproducible.
+        results: results.map((entry) => ({
+          questionId: entry.questionId,
+          prompt: entry.prompt,
+          kind: entry.kind,
+          correct: entry.correct,
+        })),
         score,
         finishedAt: new Date(),
       });
@@ -348,11 +363,8 @@ export const quizRouter = t.router({
     }),
 
   /**
-   * Practise the questions this attempt got wrong.
-   *
-   * Copies the selected questions — they must belong to the source quiz — into a
-   * new quiz, so a retry is a real quiz with its own attempts and score rather
-   * than a client-side filter over the old one.
+   * Practise the questions this attempt got wrong: the same copy-a-quiz path as
+   * `practise`, restricted to one quiz.
    */
   retryMissed: protectedProcedure
     .input(retryMissedInputSchema)
@@ -375,49 +387,81 @@ export const quizRouter = t.router({
       if (!quiz) {
         throw new TRPCError({ code: 'NOT_FOUND', message: 'Quiz not found' });
       }
-      await assertWorkspaceAccess(ctx.user.id, quiz.workspaceId, 'editor');
-
-      const wanted = new Set(input.questionIds);
-      const source = await db
-        .select()
-        .from(quizQuestions)
-        .where(eq(quizQuestions.quizId, quiz.id))
-        .orderBy(asc(quizQuestions.position));
-      const picked = source.filter((question) => wanted.has(question.id));
-      if (picked.length === 0) {
-        throw new TRPCError({
-          code: 'BAD_REQUEST',
-          message: 'None of those questions belong to this quiz',
-        });
-      }
-
-      const [created] = await db
-        .insert(quizzes)
-        .values({
-          workspaceId: quiz.workspaceId,
-          title: `${quiz.title} · missed (${picked.length})`.slice(0, 200),
-        })
-        .returning({ id: quizzes.id });
-      if (!created) {
-        throw new TRPCError({
-          code: 'INTERNAL_SERVER_ERROR',
-          message: 'Could not create the retry quiz',
-        });
-      }
-      await db.insert(quizQuestions).values(
-        picked.map((question, index) => ({
-          quizId: created.id,
-          position: index,
-          kind: question.kind,
-          prompt: question.prompt,
-          options: question.options,
-          answer: question.answer,
-          explanation: question.explanation,
-          sourceChunkId: question.sourceChunkId,
-        })),
-      );
-      return { quizId: created.id };
+      return copyQuestionsIntoQuiz({
+        userId: ctx.user.id,
+        workspaceId: quiz.workspaceId,
+        questionIds: input.questionIds,
+        title: `${quiz.title} · missed`,
+        onlyQuizId: quiz.id,
+      });
     }),
+
+  /**
+   * What this topic keeps getting wrong, most-missed first.
+   *
+   * Aggregated by prompt rather than question id: a retry quiz copies its
+   * questions, so the same prompt has several rows and a learner does not care
+   * which copy they failed.
+   */
+  weakSpots: protectedProcedure
+    .input(weakSpotsInputSchema)
+    .query(async ({ ctx, input }): Promise<WeakSpot[]> => {
+      await assertWorkspaceAccess(ctx.user.id, input.workspaceId, 'reader');
+      const result = await db.execute<{
+        prompt: string;
+        kind: string;
+        misses: number;
+        attempts: number;
+        question_id: string;
+        explanation: string | null;
+      }>(sql`
+        SELECT
+          r->>'prompt' AS prompt,
+          (array_agg(qq.kind ORDER BY a.finished_at DESC))[1] AS kind,
+          COUNT(*) FILTER (WHERE (r->>'correct')::boolean = false)::int AS misses,
+          COUNT(*)::int AS attempts,
+          (array_agg(qq.id ORDER BY a.finished_at DESC))[1] AS question_id,
+          (array_agg(qq.explanation ORDER BY a.finished_at DESC))[1] AS explanation
+        FROM quiz_attempts a
+        JOIN quizzes q ON q.id = a.quiz_id
+        CROSS JOIN LATERAL jsonb_array_elements(a.results) AS r
+        JOIN quiz_questions qq ON qq.id = (r->>'questionId')::uuid
+        WHERE q.workspace_id = ${input.workspaceId}
+          AND a.user_id = ${ctx.user.id}
+          AND a.results IS NOT NULL
+        GROUP BY r->>'prompt'
+        HAVING COUNT(*) FILTER (WHERE (r->>'correct')::boolean = false) > 0
+        ORDER BY misses DESC, attempts DESC, prompt ASC
+        LIMIT 10
+      `);
+      const rows = (
+        result as unknown as { rows: Array<Record<string, unknown>> }
+      ).rows;
+      return rows.map((row) => ({
+        prompt: String(row.prompt),
+        kind: row.kind as WeakSpot['kind'],
+        misses: Number(row.misses),
+        attempts: Number(row.attempts),
+        questionId: String(row.question_id),
+        explanation: row.explanation == null ? null : String(row.explanation),
+      }));
+    }),
+
+  /**
+   * Build a practice quiz from named questions anywhere in the topic. The ids
+   * must already exist in a quiz of this workspace — a client selects, it does
+   * not author.
+   */
+  practise: protectedProcedure
+    .input(practiseQuestionsInputSchema)
+    .mutation(async ({ ctx, input }): Promise<{ quizId: string }> =>
+      copyQuestionsIntoQuiz({
+        userId: ctx.user.id,
+        workspaceId: input.workspaceId,
+        questionIds: input.questionIds,
+        title: 'Weak spots',
+      }),
+    ),
 
   delete: protectedProcedure
     .input(quizIdSchema)
@@ -441,3 +485,78 @@ export const quizRouter = t.router({
       return { deleted: true };
     }),
 });
+
+/**
+ * Copy existing quiz questions into a fresh quiz.
+ *
+ * Shared by "practise missed" (one quiz's wrong answers) and "practise weak
+ * spots" (the same prompt across quizzes). The ids are validated to belong to
+ * the workspace — or to one quiz — so this endpoint cannot be used to author
+ * questions.
+ */
+async function copyQuestionsIntoQuiz(params: {
+  userId: string;
+  workspaceId: string;
+  questionIds: readonly string[];
+  title: string;
+  onlyQuizId?: string;
+}): Promise<{ quizId: string }> {
+  await assertWorkspaceAccess(params.userId, params.workspaceId, 'editor');
+  const wanted = new Set(params.questionIds);
+  const rows = await db
+    .select({
+      id: quizQuestions.id,
+      quizId: quizQuestions.quizId,
+      position: quizQuestions.position,
+      kind: quizQuestions.kind,
+      prompt: quizQuestions.prompt,
+      options: quizQuestions.options,
+      answer: quizQuestions.answer,
+      explanation: quizQuestions.explanation,
+      sourceChunkId: quizQuestions.sourceChunkId,
+    })
+    .from(quizQuestions)
+    .innerJoin(quizzes, eq(quizzes.id, quizQuestions.quizId))
+    .where(
+      and(
+        eq(quizzes.workspaceId, params.workspaceId),
+        params.onlyQuizId ? eq(quizzes.id, params.onlyQuizId) : sql`true`,
+      ),
+    )
+    .orderBy(asc(quizQuestions.quizId), asc(quizQuestions.position));
+
+  const picked = rows.filter((row) => wanted.has(row.id));
+  if (picked.length === 0) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: 'None of those questions belong to this quiz',
+    });
+  }
+
+  const [created] = await db
+    .insert(quizzes)
+    .values({
+      workspaceId: params.workspaceId,
+      title: `${params.title} (${picked.length})`.slice(0, 200),
+    })
+    .returning({ id: quizzes.id });
+  if (!created) {
+    throw new TRPCError({
+      code: 'INTERNAL_SERVER_ERROR',
+      message: 'Could not create the practice quiz',
+    });
+  }
+  await db.insert(quizQuestions).values(
+    picked.map((question, index) => ({
+      quizId: created.id,
+      position: index,
+      kind: question.kind,
+      prompt: question.prompt,
+      options: question.options,
+      answer: question.answer,
+      explanation: question.explanation,
+      sourceChunkId: question.sourceChunkId,
+    })),
+  );
+  return { quizId: created.id };
+}

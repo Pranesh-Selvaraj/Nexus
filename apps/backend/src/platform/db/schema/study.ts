@@ -229,6 +229,17 @@ export const quizAttempts = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     answers: jsonb('answers').$type<unknown>(),
+    /**
+     * What was right and what was wrong, per question. Stored so "what do I keep
+     * getting wrong?" can be answered without re-grading — short answers were
+     * graded by a model once and that verdict is not reproducible offline.
+     */
+    results: jsonb('results').$type<Array<{
+      questionId: string;
+      prompt: string;
+      kind: string;
+      correct: boolean;
+    }> | null>(),
     score: real('score').notNull(),
     startedAt: timestamp('started_at', { withTimezone: true })
       .notNull()

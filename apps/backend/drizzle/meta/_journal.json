@@ -288,6 +288,13 @@
       "when": 1796231827602,
       "tag": "0040_shared_sources",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797769311442,
+      "tag": "0041_shiny_gladiator",
+      "breakpoints": true
     }
   ]
 }

@@ -779,6 +779,26 @@ not touch the original. `QuizRunner` is keyed by quiz id in the study panel so
 switching to the retry resets answers and result state instead of reusing the
 finished attempt's.
 
+### 43. Weak spots come from stored verdicts, aggregated by prompt
+
+`quiz_attempts.results` stores `[{questionId, prompt, kind, correct}]` per attempt
+(migration 0041). `quiz.weakSpots` aggregates those rows by **prompt** across the
+user's attempts in a topic: misses, attempts, and the latest question row for
+that prompt. `quiz.practise({workspaceId, questionIds})` copies any questions that
+belong to the workspace into a new quiz; `quiz.retryMissed` delegates to the same
+helper restricted to one quiz.
+
+**Why store verdicts rather than re-grade:** short answers are graded by the model
+once and that verdict is not reproducible offline; re-grading on read would also
+make a past attempt's result change under the learner. Aggregating by prompt is
+what makes a retry quiz (which copies questions with new ids) count with the
+original, which is what "what do I keep getting wrong" means.
+
+**Consequences:** the practice quiz can only select existing questions — the ids
+are validated against the workspace, so the endpoint cannot author questions. The
+Quizzes list invalidates `weakSpots` when an attempt is submitted, otherwise the
+list would show the cache from before the attempt (caught by the browser spec).
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

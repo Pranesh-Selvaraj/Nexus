@@ -41,9 +41,69 @@ export function Quizzes({
   const remove = trpc.quiz.delete.useMutation({
     onSuccess: () => void utils.quiz.list.invalidate({ workspaceId }),
   });
+  // What this topic keeps getting wrong, aggregated across attempts.
+  const weakSpots = trpc.quiz.weakSpots.useQuery({ workspaceId });
+  const practise = trpc.quiz.practise.useMutation({
+    onSuccess: ({ quizId }) => {
+      void utils.quiz.list.invalidate({ workspaceId });
+      onStart(quizId);
+    },
+    onError: (err) =>
+      toast.push({ kind: 'error', message: `Could not start: ${err.message}` }),
+  });
+  const weak = weakSpots.data ?? [];
 
   return (
     <div className="space-y-6">
+      {weak.length > 0 && (
+        <section
+          aria-label="Weak spots"
+          className="rounded-xl border border-amber-900/50 bg-amber-950/15 p-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-amber-200">
+                Weak spots
+              </h3>
+              <p className="mt-0.5 text-xs text-zinc-500">
+                Questions you have answered wrong, most-missed first. A retry
+                quiz counts here with the original.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                practise.mutate({
+                  workspaceId,
+                  questionIds: weak.map((spot) => spot.questionId),
+                })
+              }
+              disabled={practise.isPending}
+              className="rounded-lg bg-nexus-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-nexus-500 disabled:opacity-50"
+            >
+              {practise.isPending
+                ? 'Building…'
+                : `Practise these (${weak.length})`}
+            </button>
+          </div>
+          <ul className="mt-3 space-y-1.5">
+            {weak.slice(0, 5).map((spot) => (
+              <li
+                key={spot.prompt}
+                className="flex items-baseline justify-between gap-3 text-xs"
+              >
+                <span className="min-w-0 flex-1 truncate text-zinc-300">
+                  {spot.prompt}
+                </span>
+                <span className="shrink-0 tabular-nums text-amber-300/80">
+                  missed {spot.misses} of {spot.attempts}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
         <h3 className="text-sm font-semibold">Generate a quiz</h3>
         <p className="mt-1 text-xs text-zinc-500">
@@ -178,7 +238,12 @@ export function QuizRunner({
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [result, setResult] = useState<QuizResult | null>(null);
   const submit = trpc.quiz.submit.useMutation({
-    onSuccess: (data) => setResult(data),
+    onSuccess: (data) => {
+      setResult(data);
+      // A fresh attempt changes what the weak-spot list should say; without
+      // this the list would show the result cached before the attempt.
+      void utils.quiz.weakSpots.invalidate();
+    },
     onError: (err) =>
       toast.push({ kind: 'error', message: `Submit failed: ${err.message}` }),
   });

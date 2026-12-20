@@ -46,6 +46,37 @@ export const quizIdSchema = z.object({ quizId: z.string().uuid() });
  * quiz — the server copies the questions into a new quiz rather than letting a
  * client author its own.
  */
+/**
+ * What a learner keeps getting wrong in a topic. Aggregated from stored attempt
+ * results by prompt, so a retry quiz's copy of a question counts with the
+ * original.
+ */
+export const weakSpotSchema = z.object({
+  prompt: z.string(),
+  kind: quizKindSchema,
+  /** Times answered wrong. */
+  misses: z.number().int().positive(),
+  /** Times answered at all (wrong or right). */
+  attempts: z.number().int().positive(),
+  /** A current question row with this prompt, usable for a practice quiz. */
+  questionId: z.string().uuid(),
+  explanation: z.string().nullable(),
+});
+export type WeakSpot = z.infer<typeof weakSpotSchema>;
+
+export const weakSpotsInputSchema = z.object({
+  workspaceId: z.string().uuid(),
+});
+
+/** Copy existing questions from anywhere in a topic into a practice quiz. */
+export const practiseQuestionsInputSchema = z.object({
+  workspaceId: z.string().uuid(),
+  questionIds: z.array(z.string().uuid()).min(1).max(20),
+});
+export type PractiseQuestionsInput = z.infer<
+  typeof practiseQuestionsInputSchema
+>;
+
 export const retryMissedInputSchema = z.object({
   quizId: z.string().uuid(),
   questionIds: z.array(z.string().uuid()).min(1).max(20),

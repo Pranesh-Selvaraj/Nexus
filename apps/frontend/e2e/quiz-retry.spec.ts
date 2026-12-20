@@ -72,4 +72,17 @@ test('a quiz result offers to practise only the missed questions', async ({
   await expect(
     page.locator('li').filter({ hasText: /missed \(1\)/ }),
   ).toHaveCount(1);
+
+  // Weak spots: the missed prompt is listed with its count, and one button
+  // builds a practice quiz from every weak spot at once.
+  const weak = page.getByRole('region', { name: 'Weak spots' });
+  await expect(weak).toBeVisible({ timeout: 15_000 });
+  await expect(
+    weak.getByText('What does Nexus combine for retrieval?'),
+  ).toBeVisible();
+  await expect(weak.getByText(/missed 1 of 1/)).toBeVisible();
+  await weak.getByRole('button', { name: /Practise these \(1\)/ }).click();
+  await expect(
+    page.getByText('1. What does Nexus combine for retrieval?'),
+  ).toBeVisible({ timeout: 15_000 });
 });

@@ -1342,6 +1342,59 @@ try {
     },
   );
 
+  // What keeps being missed, and practising it across quizzes.
+  const weak = await fetchJson(
+    `/trpc/quiz.weakSpots?input=${encodeURIComponent(JSON.stringify({ workspaceId: lateWsId }))}`,
+    { method: 'GET' },
+  );
+  const weakRows = weak.body?.result?.data ?? [];
+  print(
+    'quiz.weakSpots lists what was answered wrong, with counts',
+    weakRows.length === 2 &&
+      weakRows.every(
+        (spot: { misses: number; attempts: number }) =>
+          spot.misses >= 1 && spot.attempts >= spot.misses,
+      ),
+    weakRows.map((spot: { prompt: string; misses: number }) => ({
+      prompt: spot.prompt.slice(0, 24),
+      misses: spot.misses,
+    })),
+  );
+
+  const practised = await fetchJson('/trpc/quiz.practise', {
+    method: 'POST',
+    body: JSON.stringify({
+      workspaceId: lateWsId,
+      questionIds: weakRows.map(
+        (spot: { questionId: string }) => spot.questionId,
+      ),
+    }),
+  });
+  const practiseId = practised.body?.result?.data?.quizId;
+  const practiseDetail = await fetchJson(
+    `/trpc/quiz.get?input=${encodeURIComponent(JSON.stringify({ quizId: practiseId }))}`,
+    { method: 'GET' },
+  );
+  print(
+    'quiz.practise builds a quiz from the weak-spot questions',
+    Boolean(practiseId) &&
+      practiseDetail.body?.result?.data?.questions?.length === weakRows.length,
+    { questions: practiseDetail.body?.result?.data?.questions?.length },
+  );
+
+  const practiseForeign = await fetchJson('/trpc/quiz.practise', {
+    method: 'POST',
+    body: JSON.stringify({
+      workspaceId: lateWsId,
+      questionIds: ['00000000-0000-4000-8000-000000000000'],
+    }),
+  });
+  print(
+    'quiz.practise refuses questions from outside the topic',
+    practiseForeign.body?.error?.data?.code === 'BAD_REQUEST',
+    practiseForeign.body?.error?.data?.code,
+  );
+
   const retryForeign = await fetchJson('/trpc/quiz.retryMissed', {
     method: 'POST',
     body: JSON.stringify({
