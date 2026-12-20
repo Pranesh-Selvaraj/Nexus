@@ -559,6 +559,10 @@ Every topic has a menu — the `⋯` button on a rail row or on a topics-gallery
 
 The menu is portalled and positioned against the viewport, so a rail row near the top and the account menu at the bottom both open where they should instead of being clipped by a scroll container.
 
+### Study now
+
+Practice → Dashboard has a **Study now** button when there is anything to do: it runs your **weak-spot questions first** (a practice quiz built from the prompts you keep missing) and then hands over to the **Review** tab for the due cards. With no weak spots it is just the review. The dashboard shows the weak-spot count next to the card stats, and **Review cards (N)** stays as the cards-only path.
+
 ### Weak spots
 
 Practice → Quizzes opens with **Weak spots** whenever attempts have missed questions: the prompts answered wrong, most-missed first, with `missed X of Y` (a retry quiz counts with the original because the list aggregates by prompt, not question id). **Practise these (N)** copies every listed question into a new quiz of its own, so you can drill exactly what you keep missing. The list is computed from the verdicts stored with each attempt — short answers were graded by a model once and that verdict is not re-derived.

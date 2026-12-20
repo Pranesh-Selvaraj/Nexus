@@ -816,6 +816,24 @@ matched a chat titled "…in one sentence?" as well as the dictation input. The
 specs use exact matching; the menu's label pattern is unchanged for consistency
 with topics.
 
+### 45. "Study now" is one button that orders the two kinds of practice
+
+The dashboard's primary action is **Study now**: fetch weak spots; if there are
+any, build a practice quiz from them and open the runner, remembering to continue
+into the Review tab when that quiz is left; otherwise go straight to Review. The
+cards-only action is renamed **Review cards (N)** and kept as the secondary button.
+
+**Why:** a dashboard with six numbers and two disconnected practice surfaces
+leaves "what do I do now?" to the learner. Weak spots are the material the topic
+keeps getting wrong, so they come first, and the cards follow in the same sitting
+— one click, two phases.
+
+**Consequences:** the ordering is a product opinion, stated in the hint under the
+button ("Study now runs 4 weak-spot questions, then 6 due cards"). A failed quiz
+build falls through to Review rather than blocking practice. The existing
+happy-path spec looked for "Start review"; the cards button now says
+"Review cards (N)" and the spec follows.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

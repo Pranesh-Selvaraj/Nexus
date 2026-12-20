@@ -1,5 +1,7 @@
 import { useState } from 'react';
 
+import { useToast } from '../../components/Toast';
+import { trpc } from '../../platform/trpc';
 import { useReviewSync } from './hooks/useReviewSync';
 
 import { Artifacts } from './Artifacts';
@@ -30,7 +32,40 @@ export function StudyPanel({ workspaceId, initialTab }: Props) {
   const [tab, setTab] = useState<Tab>(initialTab ?? 'dashboard');
   const [reviewDeckId, setReviewDeckId] = useState<string | null>(null);
   const [activeQuizId, setActiveQuizId] = useState<string | null>(null);
+  // After a "Study now" quiz, go straight into the due cards.
+  const [afterQuizReview, setAfterQuizReview] = useState(false);
+  const utils = trpc.useUtils();
+  const toast = useToast();
+  const practise = trpc.quiz.practise.useMutation({
+    onError: (err) =>
+      toast.push({ kind: 'error', message: `Could not start: ${err.message}` }),
+  });
   const { online, pending } = useReviewSync(workspaceId);
+
+  /**
+   * "Study now": one button for what to do next. Weak-spot questions first (they
+   * are the ones this topic keeps getting wrong), then the due cards. When there
+   * are no weak spots it is just the review.
+   */
+  async function studyNow(): Promise<void> {
+    try {
+      const spots = await utils.quiz.weakSpots.fetch({ workspaceId });
+      if (spots.length > 0) {
+        const { quizId } = await practise.mutateAsync({
+          workspaceId,
+          questionIds: spots.map((spot) => spot.questionId),
+        });
+        setAfterQuizReview(true);
+        setActiveQuizId(quizId);
+        setTab('quizzes');
+        return;
+      }
+    } catch {
+      // Fall through to the cards: a failed quiz build must not block review.
+    }
+    setAfterQuizReview(false);
+    setTab('review');
+  }
 
   return (
     // Still-English panel (translated in 11d): dir="auto" keeps the copy LTR
@@ -74,6 +109,8 @@ export function StudyPanel({ workspaceId, initialTab }: Props) {
           {tab === 'dashboard' && (
             <Dashboard
               workspaceId={workspaceId}
+              studyPending={practise.isPending}
+              onStudyNow={() => void studyNow()}
               onReview={() => {
                 setReviewDeckId(null);
                 setTab('review');
@@ -102,7 +139,14 @@ export function StudyPanel({ workspaceId, initialTab }: Props) {
               <QuizRunner
                 key={activeQuizId}
                 quizId={activeQuizId}
-                onExit={() => setActiveQuizId(null)}
+                onExit={() => {
+                  setActiveQuizId(null);
+                  if (afterQuizReview) {
+                    setAfterQuizReview(false);
+                    setReviewDeckId(null);
+                    setTab('review');
+                  }
+                }}
                 onStartQuiz={setActiveQuizId}
               />
             ) : (

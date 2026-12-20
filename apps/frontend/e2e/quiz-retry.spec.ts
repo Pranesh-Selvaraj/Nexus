@@ -85,4 +85,17 @@ test('a quiz result offers to practise only the missed questions', async ({
   await expect(
     page.getByText('1. What does Nexus combine for retrieval?'),
   ).toBeVisible({ timeout: 15_000 });
+
+  // "Study now" on the dashboard runs the weak spots first and then hands over
+  // to the review tab.
+  await page.getByRole('tab', { name: 'Dashboard' }).click();
+  await page.getByRole('button', { name: 'Study now' }).click();
+  await expect(
+    page.getByText('1. What does Nexus combine for retrieval?'),
+  ).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('tab', { name: 'Review' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
 });

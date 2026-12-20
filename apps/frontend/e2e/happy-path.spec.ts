@@ -111,7 +111,7 @@ test('workspace -> upload -> index -> streamed chat answer', async ({
   });
 
   await page.getByRole('tab', { name: 'Dashboard' }).click();
-  await page.getByRole('button', { name: /Start review/ }).click();
+  await page.getByRole('button', { name: /Review cards/ }).click();
   await expect(
     page.getByText('What does Nexus combine for retrieval?'),
   ).toBeVisible();

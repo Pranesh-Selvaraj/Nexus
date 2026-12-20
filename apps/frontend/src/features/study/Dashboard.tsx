@@ -3,16 +3,24 @@ import { trpc } from '../../platform/trpc';
 export function Dashboard({
   workspaceId,
   onReview,
+  onStudyNow,
+  studyPending = false,
 }: {
   workspaceId: string;
   onReview: () => void;
+  /** Weak spots first, then due cards — one action for "what do I do now". */
+  onStudyNow?: () => void;
+  studyPending?: boolean;
 }) {
   const progress = trpc.study.progress.useQuery({ workspaceId });
   const cefr = trpc.language.cefr.get.useQuery({ workspaceId });
+  const weakSpots = trpc.quiz.weakSpots.useQuery({ workspaceId });
   const data = progress.data;
+  const weak = weakSpots.data ?? [];
+  const dueNow = data?.dueNow ?? 0;
 
   const stats: { label: string; value: string }[] = [
-    { label: 'Due now', value: String(data?.dueNow ?? 0) },
+    { label: 'Due now', value: String(dueNow) },
     { label: 'New cards', value: String(data?.newCards ?? 0) },
     { label: 'Reviews today', value: String(data?.reviewsToday ?? 0) },
     {
@@ -27,6 +35,7 @@ export function Dashboard({
           : `${Math.round(data.retention30d * 100)}%`,
     },
     { label: 'Cards added (7d)', value: String(data?.cardsAdded7d ?? 0) },
+    { label: 'Weak spots', value: String(weak.length) },
   ];
 
   return (
@@ -86,15 +95,42 @@ export function Dashboard({
         </section>
       )}
 
-      <button
-        onClick={onReview}
-        disabled={(data?.dueNow ?? 0) === 0}
-        className="mt-5 rounded-lg bg-nexus-600 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-nexus-500 disabled:opacity-40"
-      >
-        {(data?.dueNow ?? 0) === 0
-          ? 'Nothing due right now'
-          : `Start review (${data?.dueNow})`}
-      </button>
+      <div className="mt-5 flex flex-wrap items-center gap-2">
+        {onStudyNow && (
+          <button
+            type="button"
+            onClick={onStudyNow}
+            disabled={studyPending || (dueNow === 0 && weak.length === 0)}
+            className="rounded-lg bg-nexus-600 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-nexus-500 disabled:opacity-40"
+          >
+            {studyPending
+              ? 'Building your session…'
+              : dueNow === 0 && weak.length === 0
+                ? 'Nothing to study right now'
+                : 'Study now'}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onReview}
+          disabled={dueNow === 0}
+          className="rounded-lg border border-zinc-700 px-5 py-2 text-sm text-zinc-300 transition-colors hover:bg-zinc-800 disabled:opacity-40"
+        >
+          {dueNow === 0 ? 'Nothing due right now' : `Review cards (${dueNow})`}
+        </button>
+      </div>
+      {(dueNow > 0 || weak.length > 0) && onStudyNow && (
+        <p className="mt-2 text-[11px] text-zinc-500">
+          Study now runs{' '}
+          {weak.length > 0
+            ? `${weak.length} weak-spot question${weak.length === 1 ? '' : 's'}`
+            : 'no quiz questions'}
+          {dueNow > 0
+            ? `, then ${dueNow} due card${dueNow === 1 ? '' : 's'}`
+            : ''}
+          .
+        </p>
+      )}
     </div>
   );
 }
