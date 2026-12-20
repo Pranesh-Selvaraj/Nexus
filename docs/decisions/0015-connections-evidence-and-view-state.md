@@ -1004,6 +1004,21 @@ is what a habit is.
 Home counts were served from the 5-second cache after a review (caught by the
 browser spec, and by the offline sync which had never invalidated them at all).
 
+### 55. A passage can become a quiz from the evidence dock
+
+The evidence dock gains **Quiz me** per passage (`onQuiz`): ChatPanel closes the
+dock and calls `quiz.generate({ workspaceId, text: passage.content.slice(0, 8000),
+count: 3, kinds: ['mcq','truefalse'] })` — the same path as _Quiz me on this
+answer_ — and the runner opens through `nexus:open-quiz`. Passages under 20
+characters do not offer the button.
+
+**Why:** a passage you just checked is the material you most want to test, and
+the dock is where you are already looking at it. Reusing the answer-quiz path
+keeps one generator, one runner entry point and one place to reason about cost.
+
+**Consequences:** none in the schema; the quiz is a normal quiz in the list. The
+dock closes first so its backdrop does not sit over the Practice view.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

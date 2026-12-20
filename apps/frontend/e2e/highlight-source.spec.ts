@@ -67,3 +67,47 @@ test('a highlighted passage links back to its source', async ({ page }) => {
     documentName,
   );
 });
+
+test('a passage can become a quiz in one click', async ({ page }) => {
+  const api = `http://127.0.0.1:${process.env.E2E_API_PORT ?? '3000'}`;
+  const created = await page.request.post(`${api}/trpc/workspace.create`, {
+    data: { name: `Passage quiz E2E ${Date.now()}` },
+  });
+  const topicId = (await created.json()).result.data.id;
+
+  await page.goto(`/topics/${topicId}`, { waitUntil: 'networkidle' });
+  await page.locator('input[type="file"][accept*=".txt"]').setInputFiles({
+    name: `passage-quiz-${Date.now()}.txt`,
+    mimeType: 'text/plain',
+    buffer: Buffer.from(
+      'Hybrid retrieval fuses vector similarity with keyword search. '.repeat(
+        20,
+      ),
+    ),
+  });
+  await page
+    .locator('li', { hasText: 'passage-quiz-' })
+    .last()
+    .getByText(/chunks? indexed/)
+    .waitFor({ timeout: 30_000 });
+
+  const composer = page.getByRole('textbox', { name: 'Message' });
+  await composer.fill('What does hybrid retrieval fuse?');
+  await composer.press('Enter');
+  await expect(
+    page
+      .locator('p')
+      .filter({ hasText: 'Stub answer: Nexus is a retrieval-augmented' })
+      .first(),
+  ).toBeVisible({ timeout: 30_000 });
+
+  // Citation → evidence dock → Quiz me on the passage → Practice runner.
+  await page.getByRole('button', { name: 'Open source 1' }).first().click();
+  const dock = page.getByRole('dialog', { name: 'Evidence', exact: true });
+  await expect(dock).toBeVisible();
+  await dock.getByRole('button', { name: 'Quiz me' }).first().click();
+
+  await expect(
+    page.getByText('1. What does Nexus combine for retrieval?'),
+  ).toBeVisible({ timeout: 30_000 });
+});

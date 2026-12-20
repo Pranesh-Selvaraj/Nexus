@@ -2615,6 +2615,17 @@ export function ChatPanel({
                 quotedText: source.content.slice(0, 8000),
               });
             }}
+            onQuiz={(source) => {
+              // A passage becomes a short quiz through the same generator the
+              // Practice tab uses; the runner opens via nexus:open-quiz.
+              setEvidence(null);
+              quizFromAnswer.mutate({
+                workspaceId,
+                text: source.content.slice(0, 8000),
+                count: 3,
+                kinds: ['mcq', 'truefalse'],
+              });
+            }}
             onOpenSource={(documentId, page) => {
               // The topic view owns the reading pane, so the answer only asks.
               // The dock closes first: it is a full-screen overlay, and leaving

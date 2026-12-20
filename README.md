@@ -553,6 +553,10 @@ While it is off, the app does not advertise it: a topic header has no _Members_ 
 
 In Practice → **Notes**, every note (with at least 20 characters) and every highlight has a **Cards** action: the text goes to the same generator the Decks tab uses and the cards land in the topic's default deck, with a toast saying how many were created. A highlight adds its note text to the passage before generating, so the card carries your own remark.
 
+### Quiz me on this passage
+
+Every passage in the evidence dock has a **Quiz me** action beside _Highlight_ and _Ask about this passage_: the passage's text goes to the same generator as _Quiz me on this answer_ (three multiple-choice / true-false questions) and the quiz opens in the Practice runner. Passages shorter than 20 characters don't offer it.
+
 ### Highlights remember their source
 
 In the evidence dock every passage has a **Highlight** action beside _Ask about this passage_: it saves the passage to Notes together with the document it came from (and its page, when the chunk knows it). In Practice → Notes each highlight shows `source title · p. N →`; clicking it brings the Learn tab back and opens that document beside the chat at the page, so a note line can always be traced to the passage it was taken from.

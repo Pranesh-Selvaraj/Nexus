@@ -22,6 +22,8 @@ interface Props {
   onOpenSource?: (documentId: string, page: number | null) => void;
   /** Save a passage to Notes, linked to the source it came from. */
   onHighlight?: (source: Source) => void;
+  /** Turn a passage into a short quiz. */
+  onQuiz?: (source: Source) => void;
 }
 
 const BAND_LABEL: Record<RelevanceBand, string> = {
@@ -59,6 +61,7 @@ function EvidenceBody({
   onAsk,
   onOpenSource,
   onHighlight,
+  onQuiz,
   onCloseFocus,
 }: Props & { onCloseFocus?: () => void }) {
   const groups = useMemo(() => groupSources(sources), [sources]);
@@ -212,6 +215,15 @@ function EvidenceBody({
                             className="inline-flex min-h-8 items-center rounded-lg border border-line px-2 py-1 text-[11px] text-amber-300 transition-colors hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
                           >
                             Highlight
+                          </button>
+                        )}
+                        {onQuiz && passage.content.trim().length >= 20 && (
+                          <button
+                            type="button"
+                            onClick={() => onQuiz(passage)}
+                            className="inline-flex min-h-8 items-center rounded-lg border border-line px-2 py-1 text-[11px] text-zinc-300 transition-colors hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexus-400"
+                          >
+                            Quiz me
                           </button>
                         )}
                       </div>
