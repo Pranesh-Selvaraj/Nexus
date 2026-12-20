@@ -1019,6 +1019,25 @@ keeps one generator, one runner entry point and one place to reason about cost.
 **Consequences:** none in the schema; the quiz is a normal quiz in the list. The
 dock closes first so its backdrop does not sit over the Practice view.
 
+### 56. A floor for focus rings, a skip link, and a shortcut that starts studying
+
+`:where(button, a[href], summary, [role=…]):focus-visible` draws a 2 px
+accent-coloured outline with 2 px offset. The specificity is zero, so a component
+that draws its own ring still wins. A **Skip to content** link is the first child
+of the app shell (first Tab stop) and focuses `#main-content`. `⌘/Ctrl+Shift+S`
+dispatches `nexus:study-now`: Home starts the suggested thread, Practice starts
+its session; it is registered in `SHORTCUTS` so the Settings table lists it.
+
+**Why:** focus was previously only visible where someone had remembered a
+`focus-visible:` class — keyboard users lost the cursor on plain buttons. The skip
+link is the cheapest way past a rail with dozens of rows. The shortcut matches the
+product's one primary action and reuses the existing intent events.
+
+**Consequences:** `mod+S` is deliberately left to the browser (save); the
+shortcut requires Shift. The skip link has to be first in DOM order — placing it
+next to `<main>` made the sidebar's first button the first Tab stop, which the
+probe caught.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

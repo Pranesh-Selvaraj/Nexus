@@ -579,6 +579,13 @@ The menu is portalled and positioned against the viewport, so a rail row near th
 
 Home opens with one sentence across every topic: how many cards are due, how many weak-spot questions there are, and across how many threads (with a rough time when cards are waiting). The primary button names the thread with the most waiting — weak spots weigh double, because they are the material a topic keeps getting wrong — and opens that topic's Practice dashboard. Each thread row in the list carries a `N due` chip and a `N weak` chip, so the list itself says where the work is.
 
+### Keyboard and focus
+
+- **One focus ring everywhere.** Buttons, links, tabs, menu items and radios draw a 2 px accent-coloured ring on keyboard focus (`:focus-visible`), so the cursor never disappears. Components with their own stronger ring keep it.
+- **Skip to content** is the first Tab stop on every page and jumps to the main region.
+- **`⌘/Ctrl+Shift+S` starts studying** — on Home it opens the suggested thread's session, in Practice it starts the session for the topic you are in. `⌘,` settings, `⌘K` palette and `⌘B` sidebar are listed with it in Settings → Appearance → Keyboard shortcuts, generated from the same table the handler uses.
+- **Reduced motion** is honoured from the OS even when the app toggle is "full"; every animation and transition collapses to 0.01 ms.
+
 ### Daily goal and streak
 
 **Settings → Tutor & prompts → Daily review goal** (default 20, `STUDY_DAILY_GOAL`) sets what counts as a full study day. **Home** shows a progress bar and `X of 20 reviews today` next to a `N-day streak` chip (across every topic — the streak is a habit, not a per-topic figure); the Practice dashboard shows the same bar for the topic and says _"Review one card today to keep your N-day streak"_ when the streak is alive from yesterday but today has no review yet.

@@ -237,6 +237,7 @@ export const en = {
       openSettings: 'Open settings',
       toggleSidebar: 'Collapse or expand the sidebar',
       openPalette: 'Search topics, pages and actions',
+      studyNow: 'Study now — start the next session',
     },
     languageCard: 'Language and direction',
     languageCardHint:

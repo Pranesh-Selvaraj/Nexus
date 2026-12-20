@@ -116,6 +116,10 @@ export default function App() {
         openSettings: () => navigate({ name: 'settings' }),
         toggleSidebar,
         openPalette: () => setPaletteOpen(true),
+        // Home and the Practice panel listen: whichever is mounted starts the
+        // session with the work it knows about.
+        studyNow: () =>
+          window.dispatchEvent(new CustomEvent('nexus:study-now')),
       });
     };
     window.addEventListener('keydown', onKeyDown);
@@ -279,6 +283,10 @@ export default function App() {
 
   return (
     <div className="flex h-full bg-zinc-950 text-zinc-100">
+      {/* First in DOM order so one Tab reaches it, before the sidebar. */}
+      <a href="#main-content" className="skip-to-content">
+        Skip to content
+      </a>
       <div className="hidden md:flex">
         <Sidebar {...navProps} />
       </div>
@@ -324,7 +332,15 @@ export default function App() {
 
       {tagsOpen && <TagManager onClose={() => setTagsOpen(false)} />}
 
-      <main className="flex min-w-0 flex-1 flex-col">
+      <a href="#main-content" className="skip-to-content">
+        Skip to content
+      </a>
+
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex min-w-0 flex-1 flex-col outline-none"
+      >
         <div className="flex items-center gap-2 border-b border-line bg-rail px-3 py-2 md:hidden">
           <button
             onClick={() => setSidebarOpen(true)}

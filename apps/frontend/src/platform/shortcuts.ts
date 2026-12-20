@@ -19,6 +19,8 @@ export interface ShortcutActions {
   openSettings: () => void;
   toggleSidebar: () => void;
   openPalette: () => void;
+  /** Start studying: Home opens the suggested thread, Practice starts a session. */
+  studyNow: () => void;
 }
 
 const isMod = (event: KeyboardEvent): boolean => event.ctrlKey || event.metaKey;
@@ -62,6 +64,19 @@ export const SHORTCUTS: readonly Shortcut[] = [
       if (!isMod(event) || event.key.toLowerCase() !== 'b') return false;
       event.preventDefault();
       actions.toggleSidebar();
+      return true;
+    },
+  },
+  {
+    id: 'study-now',
+    keys: ['mod', 'shift', 'S'],
+    labelKey: 'settings.shortcuts.studyNow',
+    run: (event, actions) => {
+      if (!isMod(event) || !event.shiftKey || event.key.toLowerCase() !== 's') {
+        return false;
+      }
+      event.preventDefault();
+      actions.studyNow();
       return true;
     },
   },

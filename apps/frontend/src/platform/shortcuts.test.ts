@@ -7,6 +7,7 @@ function actions() {
     openSettings: vi.fn(),
     toggleSidebar: vi.fn(),
     openPalette: vi.fn(),
+    studyNow: vi.fn(),
   };
 }
 
@@ -32,6 +33,17 @@ describe('keyboard shortcuts', () => {
     expect(a.openSettings).toHaveBeenCalledTimes(1);
     expect(a.toggleSidebar).toHaveBeenCalledTimes(1);
     expect(a.openPalette).not.toHaveBeenCalled();
+  });
+
+  it('starts studying on mod+shift+S, and not on mod+S alone', () => {
+    const a = actions();
+    expect(
+      handleShortcut(keydown({ key: 'S', ctrlKey: true, shiftKey: true }), a),
+    ).toBe(true);
+    expect(a.studyNow).toHaveBeenCalledTimes(1);
+    // mod+S is the browser's save: leave it alone.
+    expect(handleShortcut(keydown({ key: 's', ctrlKey: true }), a)).toBe(false);
+    expect(a.studyNow).toHaveBeenCalledTimes(1);
   });
 
   it('ignores the same keys without a modifier', () => {

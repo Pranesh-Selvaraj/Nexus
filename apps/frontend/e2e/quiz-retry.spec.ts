@@ -189,3 +189,41 @@ test('a chat answer can become a quiz in one click', async ({ page }) => {
     page.getByText('1. What does Nexus combine for retrieval?'),
   ).toBeVisible({ timeout: 30_000 });
 });
+
+test('mod+shift+S starts studying from Home', async ({ page }) => {
+  const api = `http://127.0.0.1:${process.env.E2E_API_PORT ?? '3000'}`;
+  const created = await page.request.post(`${api}/trpc/workspace.create`, {
+    data: { name: `Shortcut study ${Date.now()}` },
+  });
+  const topicId = (await created.json()).result.data.id;
+  const deck = await page.request.post(`${api}/trpc/study.decks.create`, {
+    data: { workspaceId: topicId, name: 'Shortcut deck' },
+  });
+  const deckId = (await deck.json()).result.data.id;
+  await page.request.post(`${api}/trpc/study.cards.create`, {
+    data: {
+      deckId,
+      front: 'What is the shortcut for?',
+      back: 'Starting the next study session.',
+    },
+  });
+
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await expect(page.getByRole('button', { name: /^Study now: / })).toBeVisible({
+    timeout: 15_000,
+  });
+  await page.keyboard.press('Control+Shift+S');
+
+  // Home picks the suggested thread and the session starts there.
+  await expect(page).toHaveURL(/\/topics\/[0-9a-f-]{36}/, { timeout: 15_000 });
+  await expect(page.getByRole('tab', { name: 'Dashboard' })).toBeVisible({
+    timeout: 15_000,
+  });
+  // Whichever the suggested thread needs: a mixed session, a card review, or
+  // (if it only had weak spots) a quiz. All three are "studying started".
+  await expect(
+    page.getByText(
+      /Mixed review · \d+ of|Show answer|No cards are due|Submit quiz/,
+    ),
+  ).toBeVisible({ timeout: 15_000 });
+});

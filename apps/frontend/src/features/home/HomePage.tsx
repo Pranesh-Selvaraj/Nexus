@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { useTranslation } from '../../i18n';
 import { ProviderSetup } from '../onboarding/ProviderSetup';
@@ -102,6 +102,17 @@ export function HomePage({
   // The topic the learner touched most recently, used as the "continue" action
   // when nothing is due (creating a new topic is not the next step then).
   const recentTopic = data?.topics[0];
+
+  // ⌘⇧S from anywhere on Home: start the suggested thread, or continue the most
+  // recent one when nothing is waiting.
+  useEffect(() => {
+    const onStudyNow = () => {
+      if (nextThread) onStudyTopic(nextThread.id);
+      else if (recentTopic) onOpenTopic(recentTopic.id);
+    };
+    window.addEventListener('nexus:study-now', onStudyNow);
+    return () => window.removeEventListener('nexus:study-now', onStudyNow);
+  }, [nextThread, recentTopic, onStudyTopic, onOpenTopic]);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">

@@ -61,6 +61,16 @@ export function StudyPanel({
    * are the ones this topic keeps getting wrong), then the due cards. When there
    * are no weak spots it is just the review.
    */
+  // ⌘⇧S while Practice is open: same as the dashboard's Study now button.
+  useEffect(() => {
+    const onStudyNow = () => {
+      if (!mixed) void studyNow();
+    };
+    window.addEventListener('nexus:study-now', onStudyNow);
+    return () => window.removeEventListener('nexus:study-now', onStudyNow);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mixed]);
+
   // Auto-start once per mount: the Home button already said "study now".
   const autoStarted = useRef(false);
   useEffect(() => {

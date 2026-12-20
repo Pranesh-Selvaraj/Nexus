@@ -255,6 +255,42 @@ button.bg-nexus-700:disabled {
   }
 }
 
+/* One focus ring for every control that can take focus. Components may draw a
+   stronger one (inputs with a nexus border); this is the floor, so a keyboard
+   user never loses the cursor on a button, link, tab or menu item. `:where`
+   keeps the specificity at zero so a component's own ring still wins. */
+:where(
+  button,
+  a[href],
+  summary,
+  [role='button'],
+  [role='tab'],
+  [role='option'],
+  [role='menuitem'],
+  [role='radio'],
+  [role='switch']
+):focus-visible {
+  outline: 2px solid var(--color-nexus-400);
+  outline-offset: 2px;
+}
+
+/* Skip link: invisible until focused, then a real button at the top-left. */
+.skip-to-content {
+  position: fixed;
+  left: -9999px;
+  top: 0.75rem;
+  z-index: 60;
+}
+.skip-to-content:focus {
+  left: 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--color-nexus-600);
+  color: #fff;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
 /* Markdown rendering inside chat bubbles */
 .markdown-body > *:first-child {
   margin-top: 0;
