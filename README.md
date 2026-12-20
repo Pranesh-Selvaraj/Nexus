@@ -571,6 +571,10 @@ The menu is portalled and positioned against the viewport, so a rail row near th
 
 Home opens with one sentence across every topic: how many cards are due, how many weak-spot questions there are, and across how many threads (with a rough time when cards are waiting). The primary button names the thread with the most waiting — weak spots weigh double, because they are the material a topic keeps getting wrong — and opens that topic's Practice dashboard. Each thread row in the list carries a `N due` chip and a `N weak` chip, so the list itself says where the work is.
 
+### Decks show how they are doing
+
+Practice → **Decks** lists each deck with a **retention chip** for the last 30 days (`87% retained` — green from 85%, amber from 70%, red below), a **due bar** showing what share of the deck is waiting, and when it was last reviewed. A deck with nothing due says **Caught up** instead of a dead Review button.
+
 ### Review history
 
 Practice → Dashboard shows the **last 14 days** of reviews as one bar per day, split into recalled (green) and missed (amber) segments, with a line like `41 reviews · 87% recalled`. Each bar carries its date and counts for screen readers and on hover; a day with no reviews is a flat stub rather than an empty gap, so the axis stays readable.

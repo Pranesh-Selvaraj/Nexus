@@ -954,6 +954,22 @@ session never started in development (the browser test caught it). `members-inte
 had the same shape and the same latent bug ("Members & sharing" from the rail did
 not open the dialog in dev); it now peeks and clears in an effect too.
 
+### 52. Deck rows carry their own retention and last review
+
+`study.decks.list` gains `retention30d` (AVG of Hard/Good/Easy over the caller's
+reviews in the deck in the last 30 days) and `lastReviewedAt`, both correlated
+subqueries per deck. The Decks tab renders a retention chip with bands (≥ 85 %
+green, ≥ 70 % amber, below red), a thin due-share bar with an `aria-label`, the
+last-review time, and a "Caught up" label instead of a disabled Review button.
+
+**Why:** the 14-day chart answers "did I study"; a deck list should answer "which
+deck is going badly". Per-deck retention is the same rule as the topic figure
+(rating ≥ 3) applied to a smaller scope, so the two numbers cannot disagree.
+
+**Consequences:** two more subqueries per deck — bounded by deck count and
+indexed by card_reviews' card id. A deck never reviewed shows "not reviewed"
+rather than a misleading 0 %.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

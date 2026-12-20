@@ -1058,6 +1058,21 @@ try {
     reviewed.body?.result?.data,
   );
 
+  const deckAfterReview = await fetchJson(
+    `/trpc/study.decks.list?input=${encodeURIComponent(JSON.stringify({ workspaceId: studyWsId }))}`,
+    { method: 'GET' },
+  );
+  const reviewedDeck = (deckAfterReview.body?.result?.data ?? [])[0];
+  print(
+    'study.decks.list reports retention and last review per deck',
+    reviewedDeck?.retention30d === 1 &&
+      typeof reviewedDeck?.lastReviewedAt === 'string',
+    {
+      retention: reviewedDeck?.retention30d,
+      last: reviewedDeck?.lastReviewedAt,
+    },
+  );
+
   const progress = await fetchJson(
     `/trpc/study.progress?input=${encodeURIComponent(JSON.stringify({ workspaceId: studyWsId }))}`,
     { method: 'GET' },

@@ -193,7 +193,21 @@ export const studyRouter = t.router({
               )::int AS due_count,
               COUNT(c.id) FILTER (
                 WHERE NOT c.suspended AND COALESCE(s.state, 0) = 0
-              )::int AS new_count
+              )::int AS new_count,
+              (
+                SELECT AVG(CASE WHEN r.rating >= 3 THEN 1.0 ELSE 0.0 END)
+                FROM card_reviews r
+                JOIN flashcards rc ON rc.id = r.card_id
+                WHERE rc.deck_id = d.id
+                  AND r.user_id = ${ctx.user.id}
+                  AND r.reviewed_at >= now() - interval '30 days'
+              ) AS retention,
+              (
+                SELECT MAX(r.reviewed_at)
+                FROM card_reviews r
+                JOIN flashcards rc ON rc.id = r.card_id
+                WHERE rc.deck_id = d.id AND r.user_id = ${ctx.user.id}
+              ) AS last_reviewed
             FROM decks d
             LEFT JOIN flashcards c ON c.deck_id = d.id
             LEFT JOIN card_states s
@@ -213,18 +227,31 @@ export const studyRouter = t.router({
               card_count: number;
               due_count: number;
               new_count: number;
+              retention: string | number | null;
+              last_reviewed: Date | null;
             }>;
           }
         ).rows;
-        return rows.map((row) => ({
-          id: row.id,
-          workspaceId: row.workspace_id,
-          name: row.name,
-          cardCount: Number(row.card_count),
-          dueCount: Number(row.due_count),
-          newCount: Number(row.new_count),
-          createdAt: new Date(row.created_at).toISOString(),
-        }));
+        return rows.map((row) => {
+          const retention =
+            row.retention == null ? null : Number(row.retention);
+          return {
+            id: row.id,
+            workspaceId: row.workspace_id,
+            name: row.name,
+            cardCount: Number(row.card_count),
+            dueCount: Number(row.due_count),
+            newCount: Number(row.new_count),
+            retention30d:
+              retention == null || Number.isNaN(retention)
+                ? null
+                : Math.min(1, Math.max(0, retention)),
+            lastReviewedAt: row.last_reviewed
+              ? new Date(row.last_reviewed).toISOString()
+              : null,
+            createdAt: new Date(row.created_at).toISOString(),
+          };
+        });
       }),
 
     create: protectedProcedure
@@ -249,6 +276,8 @@ export const studyRouter = t.router({
           cardCount: 0,
           dueCount: 0,
           newCount: 0,
+          retention30d: null,
+          lastReviewedAt: null,
           createdAt: new Date(created.createdAt).toISOString(),
         };
       }),

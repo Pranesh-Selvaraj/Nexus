@@ -161,4 +161,14 @@ test('pwa: installable shell and offline review that syncs', async ({
       { timeout: 30_000 },
     )
     .toBe(false);
+
+  // The Decks tab now shows that review: retention and when it happened.
+  await page.getByRole('tab', { name: 'Decks' }).click();
+  await expect(page.getByText('100% retained')).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(page.getByText(/last reviewed/)).toBeVisible();
+  await expect(
+    page.getByRole('img', { name: /of \d+ cards? due/ }),
+  ).toBeVisible();
 });

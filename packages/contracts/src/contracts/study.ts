@@ -9,6 +9,10 @@ export const deckDTOSchema = z.object({
   cardCount: z.number().int().nonnegative(),
   dueCount: z.number().int().nonnegative(),
   newCount: z.number().int().nonnegative(),
+  /** Share of this deck's reviews rated Hard/Good/Easy in the last 30 days. */
+  retention30d: z.number().min(0).max(1).nullable(),
+  /** When the caller last reviewed a card in this deck. */
+  lastReviewedAt: z.string().nullable(),
   createdAt: z.string(),
 });
 export type DeckDTO = z.infer<typeof deckDTOSchema>;
