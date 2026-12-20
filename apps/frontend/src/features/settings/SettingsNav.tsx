@@ -97,7 +97,7 @@ export function SettingsTabs({
     <div
       role="tablist"
       aria-label="Settings sections"
-      className="flex gap-1.5 overflow-x-auto px-4 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="flex gap-1.5 overflow-x-auto px-4 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible"
     >
       {items.map((item) => {
         const isActive = item.id === active;

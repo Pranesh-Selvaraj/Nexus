@@ -105,6 +105,11 @@ export function HoverPreview({
       onMouseLeave={() => schedule(false)}
       onFocus={() => schedule(true)}
       onBlur={() => schedule(false)}
+      // Clicking a row navigates away while the pointer still rests on it; the
+      // card would otherwise cover the page that just opened. A right-click
+      // opens the row menu, which the card should not sit under.
+      onClick={() => schedule(false)}
+      onContextMenu={() => schedule(false)}
     >
       {children}
       {open &&

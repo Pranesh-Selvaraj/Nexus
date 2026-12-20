@@ -1278,6 +1278,31 @@ optional width so the list can be `max-w-md`. The a11y spec checks the dialog
 too (seven tests now), and a browser test asserts `?` opens the list and the
 palette's New topic lands on the gallery with the form open.
 
+### 65. Hover cards yield to the click; conversations export as Markdown
+
+Three small UI defects and one feature:
+
+- The rail's hover preview stayed open after the row was clicked — the pointer
+  never left the row, so the card covered the page that had just opened.
+  `HoverPreview` now closes on click and on right-click (the row menu).
+- Settings' section chips hid their scrollbar and cut the last chip off at
+  tablet widths. They wrap from `sm` up and keep the single scrolling row on
+  phones.
+- The notes list took a fixed 288 px at every width; below `lg` it is 240 px so
+  the editor is not squeezed beside the rail.
+- **Export as Markdown** in the conversation menu: `conversationMarkdown`
+  renders `# title`, a topic/date line, `## You` / `## Nexus` turns and the
+  cited sources under each answer, skipping error turns. The file name comes
+  from the title (`conversationFileName`).
+
+**Why:** the preview card is a hover affordance and must never outlive the
+hover; the export is the transcript people already see, in a form they can keep.
+
+**Consequences:** no backend change — the export reads `chat.messages` through
+the tRPC client and builds a Blob. Unit tests cover the Markdown shape and the
+filename; the conversation-menu browser test asserts the download's name and
+content.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

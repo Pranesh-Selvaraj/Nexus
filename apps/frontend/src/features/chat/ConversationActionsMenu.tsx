@@ -5,7 +5,8 @@ import { PopoverMenu, type MenuItem } from '../../components/PopoverMenu';
 import { RenameDialog } from '../../components/RenameDialog';
 import { useToast } from '../../components/Toast';
 import { trpc } from '../../platform/trpc';
-import { IconPencil, IconTrash } from '../../components/Icons';
+import { IconDownload, IconPencil, IconTrash } from '../../components/Icons';
+import { conversationFileName, conversationMarkdown } from './export';
 
 /**
  * What can be done to a conversation, from wherever it is listed.
@@ -22,7 +23,12 @@ export function ConversationActionsMenu({
   onDeleted,
   anchor = null,
 }: {
-  conversation: { id: string; title: string; archived?: boolean };
+  conversation: {
+    id: string;
+    title: string;
+    archived?: boolean;
+    workspaceName?: string;
+  };
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onDeleted?: (id: string) => void;
@@ -67,6 +73,34 @@ export function ConversationActionsMenu({
     onError: (error) => toast.push({ kind: 'error', message: error.message }),
   });
 
+  async function exportConversation(): Promise<void> {
+    try {
+      const messages = await utils.chat.messages.fetch({
+        conversationId: conversation.id,
+      });
+      const markdown = conversationMarkdown({
+        title: conversation.title,
+        workspaceName: conversation.workspaceName,
+        messages,
+      });
+      const blob = new Blob([markdown], {
+        type: 'text/markdown;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = conversationFileName(conversation.title);
+      link.click();
+      URL.revokeObjectURL(url);
+      toast.push({ kind: 'success', message: 'Exported as Markdown' });
+    } catch (error) {
+      toast.push({
+        kind: 'error',
+        message: `Export failed: ${error instanceof Error ? error.message : String(error)}`,
+      });
+    }
+  }
+
   const archived = conversation.archived === true;
   const items: MenuItem[] = [
     {
@@ -83,6 +117,12 @@ export function ConversationActionsMenu({
           conversationId: conversation.id,
           archived: !archived,
         }),
+    },
+    {
+      id: 'export',
+      label: 'Export as Markdown',
+      icon: <IconDownload />,
+      onSelect: () => void exportConversation(),
     },
     {
       id: 'delete',

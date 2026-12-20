@@ -192,7 +192,7 @@ export function NotesPage() {
 
       <div className="flex min-h-0 flex-1">
         {/* List */}
-        <div className="w-72 shrink-0 overflow-y-auto border-e border-line p-2">
+        <div className="w-60 shrink-0 overflow-y-auto border-e border-line p-2 lg:w-72">
           {notes.isLoading && (
             <p className="px-2 py-1 text-[11px] text-zinc-600">
               Loading notes…

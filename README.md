@@ -516,7 +516,7 @@ Inheritance is resolved on the server: a role with an empty base URL, key or mod
 
 **Message search is indexed.** `messages.content_fts` is a generated `tsvector` column (`to_tsvector('simple', content)`) with a GIN index, and the palette's search filters and ranks on it — so searching history is an index scan rather than a `to_tsvector` over every message.
 
-**Previews.** Hovering a topic or a recent chat in the rail shows what is inside without opening it: a topic's kind, role and source count (or "no sources yet"), and a chat's topic, size, when it last changed and **the last answer**, so a three-week-old conversation is recognisable at a glance. The card also opens on keyboard focus, closes on Escape or scroll, and fetches the answer only while it is open.
+**Previews.** Hovering a topic or a recent chat in the rail shows what is inside without opening it: a topic's kind, role and source count (or "no sources yet"), and a chat's topic, size, when it last changed and **the last answer**, so a three-week-old conversation is recognisable at a glance. The card also opens on keyboard focus, closes on Escape, scroll, click or right-click — clicking a row used to leave the card covering the page that just opened — and fetches the answer only while it is open.
 
 ### Notifications
 
@@ -575,7 +575,7 @@ The rail's width is a per-device preference: **drag the right edge** (208–380 
 
 ### Conversation actions
 
-Every conversation listed in the rail's **Chats** or a topic's **History** has a `⋯` menu — and a right-click on the row (including archived rows) opens the same menu at the pointer: **Rename…**, **Archive** (or **Restore from archive**, also offered on the Archived section's rows) and **Delete…**, which confirms in an in-app dialog naming the conversation. Rename opens a small dialog; archive is the reversible alternative and keeps the conversation in the Archived section; delete removes the messages and their citations for good.
+Every conversation listed in the rail's **Chats** or a topic's **History** has a `⋯` menu — and a right-click on the row (including archived rows) opens the same menu at the pointer: **Rename…**, **Archive** (or **Restore from archive**, also offered on the Archived section's rows), **Export as Markdown** and **Delete…**, which confirms in an in-app dialog naming the conversation. Rename opens a small dialog; archive is the reversible alternative and keeps the conversation in the Archived section; **Export as Markdown** downloads the transcript as `# title` with each question and answer and the cited sources (numbered, with page) under each answer, skipping failed turns — built from the stored messages, so nothing is re-generated; delete removes the messages and their citations for good.
 
 ### Topic actions
 

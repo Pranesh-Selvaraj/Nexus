@@ -82,7 +82,11 @@ export function RecentChats({
                 )}
               </button>
               <ConversationActionsMenu
-                conversation={{ id: chat.id, title: chat.title }}
+                conversation={{
+                  id: chat.id,
+                  title: chat.title,
+                  workspaceName: chat.workspaceName,
+                }}
                 open={menuFor === chat.id}
                 anchor={menuFor === chat.id ? menuAnchor : null}
                 onOpenChange={(open) => {

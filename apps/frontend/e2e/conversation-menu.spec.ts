@@ -50,6 +50,25 @@ test('a conversation can be renamed, archived and deleted from its menu', async 
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(rowButton('Entropy notes')).toBeVisible({ timeout: 15_000 });
 
+  // Export as Markdown downloads the transcript with its title.
+  await history
+    .getByRole('button', { name: 'Actions for Entropy notes' })
+    .click();
+  const exportMenu = page.getByRole('menu', {
+    name: 'Actions for Entropy notes',
+  });
+  const [download] = await Promise.all([
+    page.waitForEvent('download', { timeout: 10_000 }),
+    exportMenu.getByRole('menuitem', { name: 'Export as Markdown' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe('Entropy notes.md');
+  const exported = await download.path();
+  const text = exported
+    ? (await import('node:fs/promises')).readFile(exported, 'utf8')
+    : Promise.resolve('');
+  expect(await text).toContain('# Entropy notes');
+  expect(await text).toContain('What is entropy?');
+
   // Right-click the row → Archive: it moves to the Archived section.
   await rowButton('Entropy notes').click({ button: 'right' });
   const again = page.getByRole('menu', { name: 'Actions for Entropy notes' });
