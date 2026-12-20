@@ -16,6 +16,7 @@ interface TopicRow {
   document_count: number;
   due_count: number;
   processing_count: number;
+  weak_spots: number;
   last_activity: Date | null;
   role: string | null;
 }
@@ -55,6 +56,22 @@ export const dashboardRouter = t.router({
                 AND NOT c.suspended
                 AND COALESCE(cs.due_at, now()) <= now()
             ) AS due_count,
+            (
+              -- What this topic keeps getting wrong: prompts with at least one
+              -- wrong answer, grouped by prompt so retries count with the
+              -- original. Same rule as quiz.weakSpots, rolled up per topic.
+              SELECT COUNT(*)::int FROM (
+                SELECT 1
+                FROM quiz_attempts a
+                JOIN quizzes q ON q.id = a.quiz_id
+                CROSS JOIN LATERAL jsonb_array_elements(a.results) AS r
+                WHERE q.workspace_id = w.id
+                  AND a.user_id = ${ctx.user.id}
+                  AND a.results IS NOT NULL
+                GROUP BY r->>'prompt'
+                HAVING COUNT(*) FILTER (WHERE (r->>'correct')::boolean = false) > 0
+              ) weak
+            ) AS weak_spots,
             MAX(d.updated_at) AS last_activity,
             -- The gallery shows the same actions per card as the rail, and
             -- deleting is owner-only, so the caller's role has to travel.
@@ -80,6 +97,7 @@ export const dashboardRouter = t.router({
         description: row.description,
         documentCount: Number(row.document_count),
         dueCount: Number(row.due_count),
+        weakSpots: Number(row.weak_spots),
         processingCount: Number(row.processing_count),
         role: (row.role ?? 'reader') as DashboardTopic['role'],
         lastActivityAt: row.last_activity
@@ -159,6 +177,7 @@ export const dashboardRouter = t.router({
             0,
           ),
           dueCards: topics.reduce((sum, topic) => sum + topic.dueCount, 0),
+          weakSpots: topics.reduce((sum, topic) => sum + topic.weakSpots, 0),
           reviewsToday,
           wordsIngested,
         },

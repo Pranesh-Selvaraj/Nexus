@@ -1343,6 +1343,22 @@ try {
   );
 
   // What keeps being missed, and practising it across quizzes.
+  const overviewWeak = await fetchJson('/trpc/dashboard.overview', {
+    method: 'GET',
+  });
+  const overviewTopics = overviewWeak.body?.result?.data?.topics ?? [];
+  print(
+    'dashboard.overview counts weak spots per topic and in total',
+    overviewWeak.body?.result?.data?.totals?.weakSpots >= 2 &&
+      overviewTopics.some(
+        (topic: { id?: string; weakSpots?: number }) =>
+          topic.id === lateWsId && (topic.weakSpots ?? 0) >= 2,
+      ),
+    {
+      total: overviewWeak.body?.result?.data?.totals?.weakSpots,
+    },
+  );
+
   const weak = await fetchJson(
     `/trpc/quiz.weakSpots?input=${encodeURIComponent(JSON.stringify({ workspaceId: lateWsId }))}`,
     { method: 'GET' },

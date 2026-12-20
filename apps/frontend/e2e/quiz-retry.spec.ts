@@ -86,8 +86,30 @@ test('a quiz result offers to practise only the missed questions', async ({
     page.getByText('1. What does Nexus combine for retrieval?'),
   ).toBeVisible({ timeout: 15_000 });
 
-  // "Study now" on the dashboard runs the weak spots first and then hands over
-  // to the review tab.
+  // Home answers "where do I start?" across topics: the weak-spot count is in
+  // the Today sentence and the primary button names the thread with the most
+  // waiting.
+  await page.goto('/', { waitUntil: 'networkidle' });
+  const today = page.getByRole('region', { name: 'Today' });
+  await expect(today.getByText(/weak-spot question/)).toBeVisible({
+    timeout: 15_000,
+  });
+  // The button names whichever thread has the most waiting — in a full suite
+  // that may not be this one — so assert the action, and the chip on this
+  // topic's own row.
+  await expect(
+    today.getByRole('button', { name: /^Study now: / }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole('button', { name: /Quiz retry E2E/ })
+      .filter({ hasText: 'weak' })
+      .first(),
+  ).toBeVisible();
+
+  // Back in the topic: "Study now" on the dashboard runs the weak spots first
+  // and then hands over to the review tab.
+  await page.goto(`/topics/${topicId}/practice`, { waitUntil: 'networkidle' });
   await page.getByRole('tab', { name: 'Dashboard' }).click();
   await page.getByRole('button', { name: 'Study now' }).click();
   await expect(

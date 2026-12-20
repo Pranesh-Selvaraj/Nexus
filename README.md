@@ -559,6 +559,10 @@ Every topic has a menu — the `⋯` button on a rail row or on a topics-gallery
 
 The menu is portalled and positioned against the viewport, so a rail row near the top and the account menu at the bottom both open where they should instead of being clipped by a scroll container.
 
+### A cross-topic "Today" on Home
+
+Home opens with one sentence across every topic: how many cards are due, how many weak-spot questions there are, and across how many threads (with a rough time when cards are waiting). The primary button names the thread with the most waiting — weak spots weigh double, because they are the material a topic keeps getting wrong — and opens that topic's Practice dashboard. Each thread row in the list carries a `N due` chip and a `N weak` chip, so the list itself says where the work is.
+
 ### Study now
 
 Practice → Dashboard has a **Study now** button when there is anything to do: it runs your **weak-spot questions first** (a practice quiz built from the prompts you keep missing) and then hands over to the **Review** tab for the due cards. With no weak spots it is just the review. The dashboard shows the weak-spot count next to the card stats, and **Review cards (N)** stays as the cards-only path.

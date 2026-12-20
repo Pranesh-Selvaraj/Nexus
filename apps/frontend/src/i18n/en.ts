@@ -110,7 +110,6 @@ export const en = {
       'Nothing is due. {{threads}} threads are waiting for a first source.',
     planEmpty: 'A blank weave — nothing is set up yet.',
     planEmptyHint: 'Create a topic, add a source or two, and ask it something.',
-    startReview: 'Start review',
     threads: 'Threads',
     allThreads: 'All threads',
     title: 'What do you want to learn today?',

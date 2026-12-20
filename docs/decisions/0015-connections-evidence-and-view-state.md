@@ -834,6 +834,26 @@ build falls through to Review rather than blocking practice. The existing
 happy-path spec looked for "Start review"; the cards button now says
 "Review cards (N)" and the spec follows.
 
+### 46. Home's digest counts weak spots across topics and names the next thread
+
+`dashboard.overview` gains `totals.weakSpots` and a per-topic `weakSpots` count,
+computed with the same prompt-grouped rule as `quiz.weakSpots`. Home's Today
+sentence includes the weak-spot total, the primary button becomes **Study now:
+<thread>** for the topic with the largest `dueCount + 2 × weakSpots`, and each
+thread row shows a `N weak` chip. `onStartReview` on Home is gone: the button
+leads to the Practice dashboard, where the topic-level **Study now** already
+decides the order (decision 45).
+
+**Why:** "where do I start?" is a cross-topic question; the topic dashboard
+answers "what do I do here?". Weighting weak spots double is a product opinion
+stated in the code, not a hidden heuristic: a question you keep missing is worth
+more than a card that happens to be due.
+
+**Consequences:** the overview query grows a correlated subquery per topic; it is
+bounded by the user's attempts and returns a count, not rows. The e2e spec that
+asserted the button names its own topic had to be relaxed — in a full suite other
+topics compete for the lead, so it asserts the action and the chip on the row.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

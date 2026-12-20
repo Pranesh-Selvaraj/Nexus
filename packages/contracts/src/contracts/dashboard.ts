@@ -10,6 +10,8 @@ export const dashboardTopicSchema = z.object({
   role: workspaceRoleSchema,
   documentCount: z.number().int().nonnegative(),
   dueCount: z.number().int().nonnegative(),
+  /** Questions this topic keeps getting wrong (see quiz.weakSpots). */
+  weakSpots: z.number().int().nonnegative(),
   processingCount: z.number().int().nonnegative(),
   lastActivityAt: z.string().nullable(),
 });
@@ -33,6 +35,7 @@ export const dashboardOverviewSchema = z.object({
     topics: z.number().int().nonnegative(),
     documents: z.number().int().nonnegative(),
     dueCards: z.number().int().nonnegative(),
+    weakSpots: z.number().int().nonnegative(),
     reviewsToday: z.number().int().nonnegative(),
     wordsIngested: z.number().int().nonnegative(),
   }),

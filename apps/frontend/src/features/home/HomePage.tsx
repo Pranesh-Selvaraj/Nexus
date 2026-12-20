@@ -8,7 +8,8 @@ import { toIsoDate, upcomingDays } from '../study/calendar-grid';
 
 interface Props {
   onOpenTopic: (topicId: string) => void;
-  onStartReview: (topicId: string) => void;
+  /** Open a topic's Practice dashboard, where "Study now" lives. */
+  onStudyTopic: (topicId: string) => void;
   onOpenTopics: () => void;
   onCreateTopic: () => void;
   onOpenCalendar: () => void;
@@ -31,7 +32,7 @@ function relativeTime(iso: string | null): string {
  */
 export function HomePage({
   onOpenTopic,
-  onStartReview,
+  onStudyTopic,
   onOpenTopics,
   onCreateTopic,
   onOpenCalendar,
@@ -76,9 +77,15 @@ export function HomePage({
     );
 
   const due = data?.totals.dueCards ?? 0;
+  const weak = data?.totals.weakSpots ?? 0;
   const threadsWithWork = (data?.topics ?? []).filter(
-    (topic) => topic.dueCount > 0,
+    (topic) => topic.dueCount > 0 || topic.weakSpots > 0,
   );
+  // Where to start: the thread with the most waiting (weak spots count double
+  // because they are the material this topic keeps getting wrong).
+  const nextThread = [...threadsWithWork].sort(
+    (a, b) => b.dueCount + b.weakSpots * 2 - (a.dueCount + a.weakSpots * 2),
+  )[0];
   const sources = data?.totals.documents ?? 0;
   const reviewsToday = data?.totals.reviewsToday ?? 0;
   // ~25 s a card is what a review actually costs once the answer is recalled;
@@ -151,12 +158,28 @@ export function HomePage({
             {t('home.today')}
           </p>
           <p className="mt-1.5 max-w-3xl text-xl font-medium leading-snug tracking-tight text-zinc-200 sm:text-2xl">
-            {due > 0 ? (
+            {due > 0 || weak > 0 ? (
               <>
-                {due} card{due === 1 ? '' : 's'} {t('home.planDue')}{' '}
-                {threadsWithWork.length} thread
-                {threadsWithWork.length === 1 ? '' : 's'} —{' '}
-                <span className="text-nexus-300">≈ {minutes} min</span>.
+                {due > 0 && (
+                  <>
+                    {due} card{due === 1 ? '' : 's'}
+                  </>
+                )}
+                {due > 0 && weak > 0 && ' and '}
+                {weak > 0 && (
+                  <>
+                    {weak} weak-spot question{weak === 1 ? '' : 's'}
+                  </>
+                )}{' '}
+                waiting across {threadsWithWork.length} thread
+                {threadsWithWork.length === 1 ? '' : 's'}
+                {due > 0 && (
+                  <>
+                    {' '}
+                    — <span className="text-nexus-300">≈ {minutes} min</span>
+                  </>
+                )}
+                .
               </>
             ) : (data?.topics.length ?? 0) > 0 ? (
               t('home.planClear', {
@@ -178,12 +201,13 @@ export function HomePage({
           </p>
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            {threadsWithWork[0] ? (
+            {nextThread ? (
               <button
-                onClick={() => onStartReview(threadsWithWork[0]!.id)}
-                className="rounded-xl bg-nexus-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-nexus-500"
+                onClick={() => onStudyTopic(nextThread.id)}
+                className="max-w-[22rem] truncate rounded-xl bg-nexus-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-nexus-500"
+                title={`Study now in ${nextThread.name}`}
               >
-                {t('home.startReview')}
+                Study now: {nextThread.name}
               </button>
             ) : recentTopic ? (
               <button
@@ -287,7 +311,7 @@ export function HomePage({
                 className="absolute inset-y-2 start-[7px] w-px bg-gradient-to-b from-transparent via-line to-transparent"
               />
               {(data?.topics ?? []).slice(0, 8).map((topic) => {
-                const active = topic.dueCount > 0;
+                const active = topic.dueCount > 0 || topic.weakSpots > 0;
                 return (
                   <li key={topic.id} className="relative ps-7">
                     <button
@@ -316,8 +340,20 @@ export function HomePage({
                         </span>
                       </span>
                       {active ? (
-                        <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-amber-300">
-                          {topic.dueCount} due
+                        <span className="flex shrink-0 items-center gap-1.5">
+                          {topic.weakSpots > 0 && (
+                            <span
+                              title={`${topic.weakSpots} weak-spot question${topic.weakSpots === 1 ? '' : 's'}`}
+                              className="rounded-full bg-nexus-600/15 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-nexus-300"
+                            >
+                              {topic.weakSpots} weak
+                            </span>
+                          )}
+                          {topic.dueCount > 0 && (
+                            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-amber-300">
+                              {topic.dueCount} due
+                            </span>
+                          )}
                         </span>
                       ) : (
                         <span className="shrink-0 text-[10px] text-zinc-500">

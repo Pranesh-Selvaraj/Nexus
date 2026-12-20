@@ -351,12 +351,12 @@ export default function App() {
               onOpenTopic={(id) =>
                 navigate({ name: 'topic', id, tab: 'learn' })
               }
-              onStartReview={(id) =>
+              onStudyTopic={(id) =>
                 navigate({
                   name: 'topic',
                   id,
                   tab: 'practice',
-                  studyTab: 'review',
+                  studyTab: 'dashboard',
                 })
               }
               onOpenTopics={() => {
