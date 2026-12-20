@@ -220,45 +220,48 @@ function RenameDialog({
         onClick={onCancel}
         className="absolute inset-0 bg-black/60"
       />
-      <form
+      <div
         role="dialog"
         aria-modal="true"
         aria-label="Rename topic"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const next = value.trim();
-          if (next !== '' && next !== initial) onSubmit(next);
-          else onCancel();
-        }}
         className="relative w-full max-w-sm rounded-2xl border border-line bg-popover p-4 shadow-2xl"
       >
-        <h2 className="text-[13px] font-semibold text-zinc-100">
-          Rename topic
-        </h2>
-        <input
-          autoFocus
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          aria-label="Topic name"
-          className="mt-2 w-full rounded-lg border border-line bg-surface-hover px-2.5 py-1.5 text-[13px] text-zinc-100 outline-none focus:border-nexus-500"
-        />
-        <div className="mt-3 flex items-center justify-end gap-1.5">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="rounded-lg border border-line px-2.5 py-1 text-[11px] text-zinc-400 hover:bg-surface-hover"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={pending || value.trim() === ''}
-            className="rounded-lg bg-nexus-600 px-2.5 py-1 text-[11px] font-medium text-white disabled:opacity-40"
-          >
-            {pending ? 'Saving…' : 'Save'}
-          </button>
-        </div>
-      </form>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const next = value.trim();
+            if (next !== '' && next !== initial) onSubmit(next);
+            else onCancel();
+          }}
+        >
+          <h2 className="text-[13px] font-semibold text-zinc-100">
+            Rename topic
+          </h2>
+          <input
+            autoFocus
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            aria-label="Topic name"
+            className="mt-2 w-full rounded-lg border border-line bg-surface-hover px-2.5 py-1.5 text-[13px] text-zinc-100 outline-none focus:border-nexus-500"
+          />
+          <div className="mt-3 flex items-center justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={onCancel}
+              className="rounded-lg border border-line px-2.5 py-1 text-[11px] text-zinc-400 hover:bg-surface-hover"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={pending || value.trim() === ''}
+              className="rounded-lg bg-nexus-600 px-2.5 py-1 text-[11px] font-medium text-white disabled:opacity-40"
+            >
+              {pending ? 'Saving…' : 'Save'}
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }

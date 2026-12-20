@@ -165,58 +165,64 @@ export function GlobalPalette({ open, onClose, onNavigate, onAction }: Props) {
           />
         </div>
 
-        <ul
+        {items.length === 0 && (
+          <p
+            role="status"
+            className="px-4 py-6 text-center text-xs text-zinc-500"
+          >
+            Nothing matches “{query}”.
+          </p>
+        )}
+        {/* A listbox may only contain options and groups: the group heading is
+            aria-hidden and the group carries the label, so the option buttons
+            are the listbox's real children. */}
+        <div
           id="palette-results"
           role="listbox"
           aria-label="Palette results"
           className="max-h-[52vh] overflow-y-auto py-1"
         >
-          {items.length === 0 && (
-            <li className="px-4 py-6 text-center text-xs text-zinc-500">
-              Nothing matches “{query}”.
-            </li>
-          )}
           {groups.map((group) => {
             const groupItems = items.filter((item) => item.kind === group.kind);
             if (groupItems.length === 0) return null;
             const start = offset;
             offset += groupItems.length;
             return (
-              <li key={group.kind}>
-                <p className="px-3 py-1 text-[10px] uppercase tracking-wider text-zinc-500">
+              <div key={group.kind} role="group" aria-label={group.title}>
+                <p
+                  aria-hidden
+                  className="px-3 py-1 text-[10px] uppercase tracking-wider text-zinc-500"
+                >
                   {group.title}
                 </p>
-                <ul>
-                  {groupItems.map((item, index) => {
-                    const itemIndex = start + index;
-                    return (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          id={item.id}
-                          role="option"
-                          aria-selected={itemIndex === activeIndex}
-                          onMouseEnter={() => setActiveIndex(itemIndex)}
-                          onClick={() => choose(item)}
-                          className={`flex w-full items-baseline justify-between gap-3 px-3 py-2 text-start transition-colors ${
-                            itemIndex === activeIndex ? 'bg-surface-hover' : ''
-                          }`}
-                        >
-                          <span className="min-w-0 truncate text-[13px] text-zinc-200">
-                            {item.label}
-                          </span>
-                          <span className="shrink-0 text-[11px] text-zinc-500">
-                            {item.hint}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </li>
+                {groupItems.map((item, index) => {
+                  const itemIndex = start + index;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      id={item.id}
+                      role="option"
+                      aria-selected={itemIndex === activeIndex}
+                      onMouseEnter={() => setActiveIndex(itemIndex)}
+                      onClick={() => choose(item)}
+                      className={`flex w-full items-baseline justify-between gap-3 px-3 py-2 text-start transition-colors ${
+                        itemIndex === activeIndex ? 'bg-surface-hover' : ''
+                      }`}
+                    >
+                      <span className="min-w-0 truncate text-[13px] text-zinc-200">
+                        {item.label}
+                      </span>
+                      <span className="shrink-0 text-[11px] text-zinc-500">
+                        {item.hint}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             );
           })}
-        </ul>
+        </div>
 
         <p className="border-t border-line px-3 py-1.5 text-[10px] text-zinc-600">
           ↑↓ to move · Enter to open · Esc to close

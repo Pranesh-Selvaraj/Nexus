@@ -187,7 +187,9 @@ export function PopoverMenu({
               </button>
             ))}
           </div>,
-          document.body,
+          // Inside <main> when it exists: a menu at the end of <body> sits
+          // outside every landmark, which screen readers and axe flag.
+          document.getElementById('main-content') ?? document.body,
         )}
     </div>
   );

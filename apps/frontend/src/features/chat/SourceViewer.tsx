@@ -209,7 +209,7 @@ export function SourceViewer({
         onClick={onClose}
         className="absolute inset-0 bg-black/60"
       />
-      <aside
+      <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="source-overlay-title"
@@ -223,7 +223,7 @@ export function SourceViewer({
           onModeChange={onModeChange}
           variant="overlay"
         />
-      </aside>
+      </div>
     </div>
   );
 }

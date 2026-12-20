@@ -251,7 +251,7 @@ function EvidenceBody({
  */
 export function EvidenceDock(props: Props) {
   const wide = useMediaQuery('(min-width: 1024px)');
-  const panelRef = useRef<HTMLElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     panelRef.current?.focus();
@@ -271,7 +271,7 @@ export function EvidenceDock(props: Props) {
         onClick={props.onClose}
         className="absolute inset-0 bg-black/50"
       />
-      <aside
+      <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
@@ -284,7 +284,7 @@ export function EvidenceDock(props: Props) {
         }`}
       >
         <EvidenceBody {...props} />
-      </aside>
+      </div>
     </div>
   );
 }

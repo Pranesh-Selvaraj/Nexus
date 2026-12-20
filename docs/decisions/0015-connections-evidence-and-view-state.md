@@ -1101,8 +1101,17 @@ any violation. It found and the same change fixed:
 redesign at least once; a rule set in CI catches the next regression at the
 component that introduced it.
 
-**Consequences:** the run covers both themes at the default viewport; dialogs
-and other viewports are not asserted yet (a limitation, not an oversight).
+**Consequences:** the run covers both themes at the default viewport, plus the
+command palette, topic search, the topic menu, the rename dialog, the evidence
+dock and the source pane. The dialog pass fixed: the palette listbox containing
+`<li>` wrappers (now groups of option buttons with an `aria-hidden` heading and a
+`role="status"` empty message), a citation link nested inside `<summary>` (moved
+beside the disclosure), `<aside role="dialog">` in the dock and source pane
+(`<div>` — dialog is not an allowed role for `aside`), `<form role="dialog">` in
+the rename dialogs (a wrapping `<div>`), `text-white/60` on the indigo Edit
+button (3.29:1 → white/85), and portalled menus landing at the end of `<body>`
+outside every landmark (portal target is `#main-content` when present). Other
+viewports are not asserted yet.
 
 The light-theme pass found its own contrast failures, fixed in the same tokens:
 `amber-300/400` (#b45309/#d97706) were 4.1–4.2 on the amber tint, `emerald-400`

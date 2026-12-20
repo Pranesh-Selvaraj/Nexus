@@ -1840,7 +1840,7 @@ export function ChatPanel({
                                       })
                                     }
                                     aria-label="Edit question"
-                                    className="rounded px-1.5 py-0.5 text-[10px] text-white/60 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/70"
+                                    className="rounded px-1.5 py-0.5 text-[10px] text-white/85 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/70"
                                   >
                                     Edit
                                   </button>
@@ -2317,7 +2317,8 @@ export function ChatPanel({
                             </p>
                           )}
                         </div>,
-                        document.body,
+                        document.getElementById('main-content') ??
+                          document.body,
                       )}
                   </div>
 

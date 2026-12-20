@@ -37,6 +37,20 @@ test('the shell pages have no accessibility violations in either theme', async (
   }
 });
 
+test('the command palette has no accessibility violations', async ({
+  page,
+}) => {
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.keyboard.press('Control+k');
+  const palette = page.getByRole('dialog', { name: 'Search Nexus' });
+  await expect(palette).toBeVisible();
+  await page.waitForTimeout(400);
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations.map((v) => `${v.id} (${v.nodes.length})`)).toEqual(
+    [],
+  );
+});
+
 test('a topic and its practice dashboard have no accessibility violations', async ({
   page,
 }) => {
@@ -62,4 +76,58 @@ test('a topic and its practice dashboard have no accessibility violations', asyn
       ).toEqual([]);
     }
   }
+});
+
+test('the evidence dock and the source pane have no accessibility violations', async ({
+  page,
+}) => {
+  const api = `http://127.0.0.1:${process.env.E2E_API_PORT ?? '3000'}`;
+  const created = await page.request.post(`${api}/trpc/workspace.create`, {
+    data: { name: `A11y chat E2E ${Date.now()}` },
+  });
+  const topicId = (await created.json()).result.data.id;
+
+  await page.goto(`/topics/${topicId}`, { waitUntil: 'networkidle' });
+  await page.locator('input[type="file"][accept*=".txt"]').setInputFiles({
+    name: `a11y-${Date.now()}.txt`,
+    mimeType: 'text/plain',
+    buffer: Buffer.from('Hybrid retrieval fuses two signals. '.repeat(20)),
+  });
+  await page
+    .locator('li', { hasText: 'a11y-' })
+    .last()
+    .getByText(/chunks? indexed/)
+    .waitFor({ timeout: 30_000 });
+
+  const composer = page.getByRole('textbox', { name: 'Message' });
+  await composer.fill('What does hybrid retrieval fuse?');
+  await composer.press('Enter');
+  await expect(
+    page
+      .locator('p')
+      .filter({ hasText: 'Stub answer: Nexus is a retrieval-augmented' })
+      .first(),
+  ).toBeVisible({ timeout: 30_000 });
+
+  await page.getByRole('button', { name: 'Open source 1' }).first().click();
+  const dock = page.getByRole('dialog', { name: 'Evidence', exact: true });
+  await expect(dock).toBeVisible();
+  expect(
+    (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
+    'violations in the evidence dock',
+  ).toEqual([]);
+
+  await dock
+    .getByRole('button', { name: 'Open source', exact: true })
+    .first()
+    .click();
+  // At 1280 the document opens in the docked reading pane (a region); on a
+  // narrower screen the same body is the overlay dialog.
+  await expect(
+    page.getByRole('region', { name: 'Source', exact: true }),
+  ).toBeVisible({ timeout: 15_000 });
+  expect(
+    (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
+    'violations in the source pane',
+  ).toEqual([]);
 });
