@@ -549,6 +549,10 @@ Nexus is a single-person workspace out of the box. **Members and roles, invitati
 
 While it is off, the app does not advertise it: a topic header has no _Members_ or _Share_ button, a topic's menu has no _Members & sharing_, and the sources rail has no _From other topics_ section. The server refuses the calls too — a hidden button is not a permission — with a message naming the setting. Turning it off again closes everything at once: live share links stop resolving, and members keep their data but lose access.
 
+### Notes and highlights become flashcards
+
+In Practice → **Notes**, every note (with at least 20 characters) and every highlight has a **Cards** action: the text goes to the same generator the Decks tab uses and the cards land in the topic's default deck, with a toast saying how many were created. A highlight adds its note text to the passage before generating, so the card carries your own remark.
+
 ### Highlights remember their source
 
 In the evidence dock every passage has a **Highlight** action beside _Ask about this passage_: it saves the passage to Notes together with the document it came from (and its page, when the chunk knows it). In Practice → Notes each highlight shows `source title · p. N →`; clicking it brings the Learn tab back and opens that document beside the chat at the page, so a note line can always be traced to the passage it was taken from.

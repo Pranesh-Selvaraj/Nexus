@@ -36,6 +36,23 @@ export function Notes({ workspaceId }: { workspaceId: string }) {
   const deleteHighlight = trpc.notes.highlights.delete.useMutation({
     onSuccess: invalidate,
   });
+  // A note (or a highlight) is study material too: the same generator the
+  // Decks tab uses turns it into cards in the default deck.
+  const makeCards = trpc.study.cards.generate.useMutation({
+    onSuccess: (data) => {
+      toast.push({
+        kind: 'success',
+        message: `Created ${data.created.length} flashcard${data.created.length === 1 ? '' : 's'} in your deck.`,
+      });
+      void utils.study.decks.list.invalidate({ workspaceId });
+      void utils.study.progress.invalidate({ workspaceId });
+    },
+    onError: (err) =>
+      toast.push({
+        kind: 'error',
+        message: `Card generation failed: ${err.message}`,
+      }),
+  });
 
   return (
     <div className="space-y-6">
@@ -97,6 +114,27 @@ export function Notes({ workspaceId }: { workspaceId: string }) {
                   )}
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
+                  {note.contentMd.trim().length + note.title.length >= 20 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        makeCards.mutate({
+                          workspaceId,
+                          text: `${note.title}\n\n${note.contentMd}`.slice(
+                            0,
+                            8000,
+                          ),
+                          count: 5,
+                        })
+                      }
+                      disabled={makeCards.isPending}
+                      aria-label={`Make cards from ${note.title}`}
+                      title="Generate flashcards from this note"
+                      className="rounded-lg border border-zinc-800 px-2 py-1 text-[11px] text-zinc-400 hover:bg-zinc-800 hover:text-nexus-200 disabled:opacity-40"
+                    >
+                      Cards
+                    </button>
+                  )}
                   <button
                     onClick={() =>
                       setOpenThread(openThread === note.id ? null : note.id)
@@ -180,6 +218,27 @@ export function Notes({ workspaceId }: { workspaceId: string }) {
                   )}
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
+                  {highlight.quotedText.trim().length >= 20 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        makeCards.mutate({
+                          workspaceId,
+                          text: `${highlight.quotedText}${highlight.note ? `\n\n${highlight.note}` : ''}`.slice(
+                            0,
+                            8000,
+                          ),
+                          count: 3,
+                        })
+                      }
+                      disabled={makeCards.isPending}
+                      aria-label="Make cards from this highlight"
+                      title="Generate flashcards from this highlight"
+                      className="rounded-lg border border-zinc-800 px-2 py-1 text-[11px] text-zinc-400 hover:bg-zinc-800 hover:text-nexus-200 disabled:opacity-40"
+                    >
+                      Cards
+                    </button>
+                  )}
                   <button
                     onClick={() =>
                       setOpenThread(

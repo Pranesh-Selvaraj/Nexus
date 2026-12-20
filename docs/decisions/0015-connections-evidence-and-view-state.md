@@ -970,6 +970,22 @@ deck is going badly". Per-deck retention is the same rule as the topic figure
 indexed by card_reviews' card id. A deck never reviewed shows "not reviewed"
 rather than a misleading 0 %.
 
+### 53. Notes and highlights generate cards through the existing generator
+
+The Notes tab gains a **Cards** action on notes (`title + contentMd`) and on
+highlights (`quotedText + note`), calling `study.cards.generate({ workspaceId,
+text, count })` — the same endpoint the Decks tab uses — into the default deck.
+It is hidden below 20 characters, the generator's own minimum.
+
+**Why:** notes and highlights are the learner's own words about the material;
+turning them into cards closes the loop between writing and recall without a new
+generation path. A highlight's own note is appended to the passage so the card
+reflects why the passage was kept.
+
+**Consequences:** nothing new is stored — the cards are ordinary cards in the
+default deck, so review, retention and weak spots treat them like any other.
+Generation costs a model call; the button disables while it runs.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
