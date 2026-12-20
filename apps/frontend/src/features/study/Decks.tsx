@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { useToast } from '../../components/Toast';
 import { trpc } from '../../platform/trpc';
 import { formatRelative } from '../chat/utils';
+import { DeckCards } from './DeckCards';
 
 /** A retention figure as a chip: green when strong, amber when slipping. */
 function retentionChip(retention: number | null): {
@@ -44,6 +46,13 @@ export function Decks({
   const [newDeck, setNewDeck] = useState('');
   const [documentId, setDocumentId] = useState('');
   const [count, setCount] = useState('8');
+  // Which deck's cards are expanded in the browser.
+  const [openDeck, setOpenDeck] = useState<string | null>(null);
+  const [deletingDeck, setDeletingDeck] = useState<{
+    id: string;
+    name: string;
+    cardCount: number;
+  } | null>(null);
 
   const invalidate = () => {
     void utils.study.decks.list.invalidate({ workspaceId });
@@ -62,7 +71,11 @@ export function Decks({
       }),
   });
   const deleteDeck = trpc.study.decks.delete.useMutation({
-    onSuccess: invalidate,
+    onSuccess: (_, variables) => {
+      setDeletingDeck(null);
+      if (openDeck === variables.deckId) setOpenDeck(null);
+      invalidate();
+    },
     onError: (err) =>
       toast.push({ kind: 'error', message: `Delete failed: ${err.message}` }),
   });
@@ -117,7 +130,20 @@ export function Decks({
               >
                 <div className="flex items-center gap-3">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{deck.name}</p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpenDeck(openDeck === deck.id ? null : deck.id)
+                      }
+                      aria-expanded={openDeck === deck.id}
+                      title="Browse and edit this deck's cards"
+                      className="block max-w-full truncate text-start text-sm font-medium hover:text-nexus-200"
+                    >
+                      {deck.name}
+                      <span className="ms-2 text-[10px] font-normal text-zinc-500">
+                        {openDeck === deck.id ? 'Hide cards' : 'Cards'}
+                      </span>
+                    </button>
                     <p className="mt-0.5 text-xs text-zinc-500">
                       {deck.cardCount} card{deck.cardCount === 1 ? '' : 's'} ·{' '}
                       <span
@@ -150,16 +176,16 @@ export function Decks({
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      if (
-                        confirm(`Delete deck "${deck.name}" and its cards?`)
-                      ) {
-                        deleteDeck.mutate({ deckId: deck.id });
-                      }
-                    }}
+                    onClick={() =>
+                      setDeletingDeck({
+                        id: deck.id,
+                        name: deck.name,
+                        cardCount: deck.cardCount,
+                      })
+                    }
                     className="rounded p-1.5 text-zinc-500 hover:bg-zinc-800 hover:text-red-400"
                     title="Delete deck"
-                    aria-label="Delete deck"
+                    aria-label={`Delete deck: ${deck.name}`}
                   >
                     ✕
                   </button>
@@ -182,6 +208,9 @@ export function Decks({
                         : 'never reviewed'}
                     </span>
                   </div>
+                )}
+                {openDeck === deck.id && (
+                  <DeckCards deckId={deck.id} onChanged={invalidate} />
                 )}
               </li>
             );
@@ -217,6 +246,18 @@ export function Decks({
           </button>
         </form>
       </section>
+
+      {deletingDeck && (
+        <ConfirmDialog
+          label="Delete deck"
+          heading="Delete deck"
+          body={`Delete “${deletingDeck.name}” and its ${deletingDeck.cardCount} card${deletingDeck.cardCount === 1 ? '' : 's'}? Review history for those cards goes with it.`}
+          confirmLabel="Delete deck"
+          pending={deleteDeck.isPending}
+          onCancel={() => setDeletingDeck(null)}
+          onConfirm={() => deleteDeck.mutate({ deckId: deletingDeck.id })}
+        />
+      )}
 
       <section className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
         <h3 className="text-sm font-semibold">

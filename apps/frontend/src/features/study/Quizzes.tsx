@@ -1,6 +1,7 @@
 import { QUIZ_KIND_LABELS } from './constants';
 import { useState } from 'react';
 import type { QuizKind, QuizResult } from '@nexus/contracts';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { useToast } from '../../components/Toast';
 import { trpc } from '../../platform/trpc';
 
@@ -38,8 +39,16 @@ export function Quizzes({
     onError: (err) =>
       toast.push({ kind: 'error', message: `Quiz failed: ${err.message}` }),
   });
+  const [deletingQuiz, setDeletingQuiz] = useState<{
+    id: string;
+    title: string;
+    attempts: number;
+  } | null>(null);
   const remove = trpc.quiz.delete.useMutation({
-    onSuccess: () => void utils.quiz.list.invalidate({ workspaceId }),
+    onSuccess: () => {
+      setDeletingQuiz(null);
+      void utils.quiz.list.invalidate({ workspaceId });
+    },
   });
   // What this topic keeps getting wrong, aggregated across attempts.
   const weakSpots = trpc.quiz.weakSpots.useQuery({ workspaceId });
@@ -199,12 +208,14 @@ export function Quizzes({
                 Start
               </button>
               <button
-                onClick={() => {
-                  if (confirm('Delete this quiz and its attempts?')) {
-                    remove.mutate({ quizId: quiz.id });
-                  }
-                }}
-                aria-label="Delete quiz"
+                onClick={() =>
+                  setDeletingQuiz({
+                    id: quiz.id,
+                    title: quiz.title,
+                    attempts: quiz.attempts,
+                  })
+                }
+                aria-label={`Delete quiz: ${quiz.title}`}
                 className="rounded p-1.5 text-zinc-500 hover:bg-zinc-800 hover:text-red-400"
               >
                 ✕
@@ -218,6 +229,17 @@ export function Quizzes({
           )}
         </ul>
       </section>
+      {deletingQuiz && (
+        <ConfirmDialog
+          label="Delete quiz"
+          heading="Delete quiz"
+          body={`Delete “${deletingQuiz.title}” and its ${deletingQuiz.attempts} attempt${deletingQuiz.attempts === 1 ? '' : 's'}? Weak spots from this quiz stay in the topic's history.`}
+          confirmLabel="Delete quiz"
+          pending={remove.isPending}
+          onCancel={() => setDeletingQuiz(null)}
+          onConfirm={() => remove.mutate({ quizId: deletingQuiz.id })}
+        />
+      )}
     </div>
   );
 }

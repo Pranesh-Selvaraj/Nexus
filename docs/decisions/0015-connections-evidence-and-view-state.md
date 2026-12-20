@@ -1303,6 +1303,29 @@ the tRPC client and builds a Blob. Unit tests cover the Markdown shape and the
 filename; the conversation-menu browser test asserts the download's name and
 content.
 
+### 66. A deck's cards can be read, edited, suspended and deleted
+
+`study.cards.update` (front, back, suspended) and `study.cards.delete` already
+existed, but nothing in the UI called them: a card the generator worded badly
+could only be removed by deleting the whole deck. The Decks tab now opens a
+deck's card browser — `study.cards.list` (new, reader access via the deck's
+workspace) returns every card in the deck, not only the due ones, with the
+caller's own schedule state. Each row has Edit (inline front/back form),
+Suspend/Unsuspend and Delete.
+
+Deck and quiz deletion also stopped calling `window.confirm`; both use the
+shared `ConfirmDialog`, naming the deck and its card count or the quiz and its
+attempts.
+
+**Why:** suspending is the editorial half of spaced repetition (the README
+already promised it applied to the whole topic) and there was no way to do it;
+a generator's card is a draft, not scripture.
+
+**Consequences:** `normaliseState` is exported from the review service so the
+list and the due query map state the same way. Smoke checks that `cards.list`
+returns all three generated cards including the one just reviewed (no longer
+due). New browser spec `deck-cards.spec.ts` edits, suspends and deletes a card.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

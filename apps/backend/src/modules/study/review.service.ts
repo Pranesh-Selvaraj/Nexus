@@ -144,7 +144,7 @@ export async function listDueCards(params: {
 }
 
 /** `to_jsonb` returns snake_case keys; map them onto the row shape. */
-function normaliseState(value: unknown): CardStateRow | null {
+export function normaliseState(value: unknown): CardStateRow | null {
   if (!value || typeof value !== 'object') return null;
   const raw = value as Record<string, unknown>;
   if (raw.user_id == null || raw.card_id == null) return null;

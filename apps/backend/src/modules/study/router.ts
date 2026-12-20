@@ -1,5 +1,5 @@
 import { TRPCError } from '@trpc/server';
-import { and, desc, eq, getTableColumns, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, sql } from 'drizzle-orm';
 
 import type {
   DeckDTO,
@@ -37,7 +37,12 @@ import {
   getSettingNumber,
 } from '../settings/settings.service.js';
 import { loadDocumentText } from '../documents/source-text.service.js';
-import { listDueCards, submitCardReview, toCardDTO } from './review.service.js';
+import {
+  listDueCards,
+  normaliseState,
+  submitCardReview,
+  toCardDTO,
+} from './review.service.js';
 import { generateCardsFromText } from './study.service.js';
 
 async function assertWorkspaceOwnership(
@@ -366,6 +371,49 @@ export const studyRouter = t.router({
           }
           throw err;
         });
+      }),
+
+    /**
+     * Every card in one deck, for browsing and editing.
+     *
+     * Unlike `due`, this includes suspended cards and cards scheduled for
+     * later: the deck browser is where you fix a bad card or put one aside, so
+     * hiding the ones not due now would hide the ones most worth editing.
+     */
+    list: protectedProcedure
+      .input(deckIdSchema)
+      .query(async ({ ctx, input }): Promise<FlashcardDTO[]> => {
+        const [deck] = await db
+          .select({ id: decks.id })
+          .from(decks)
+          .innerJoin(workspaces, eq(workspaces.id, decks.workspaceId))
+          .where(
+            and(
+              eq(decks.id, input.deckId),
+              workspaceAccessPredicate(ctx.user.id),
+            ),
+          )
+          .limit(1);
+        if (!deck) {
+          throw new TRPCError({ code: 'NOT_FOUND', message: 'Deck not found' });
+        }
+        const rows = await db
+          .select({
+            ...getTableColumns(flashcards),
+            state_: sql<unknown>`CASE WHEN ${cardStates.userId} IS NULL THEN NULL
+              ELSE to_jsonb(card_states.*) END`,
+          })
+          .from(flashcards)
+          .leftJoin(
+            cardStates,
+            and(
+              eq(cardStates.cardId, flashcards.id),
+              eq(cardStates.userId, ctx.user.id),
+            ),
+          )
+          .where(eq(flashcards.deckId, input.deckId))
+          .orderBy(asc(flashcards.createdAt));
+        return rows.map((row) => toCardDTO(row, normaliseState(row.state_)));
       }),
 
     /** Submit one review rating and schedule the next occurrence. */

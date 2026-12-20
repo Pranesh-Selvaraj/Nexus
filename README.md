@@ -615,7 +615,7 @@ A streak is one day with at least one review. **One missed day inside a run is b
 
 ### Decks show how they are doing
 
-Practice → **Decks** lists each deck with a **retention chip** for the last 30 days (`87% retained` — green from 85%, amber from 70%, red below), a **due bar** showing what share of the deck is waiting, and when it was last reviewed. A deck with nothing due says **Caught up** instead of a dead Review button.
+Practice → **Decks** lists each deck with a **retention chip** for the last 30 days (`87% retained` — green from 85%, amber from 70%, red below), a **due bar** showing what share of the deck is waiting, and when it was last reviewed. A deck with nothing due says **Caught up** instead of a dead Review button. Clicking a deck's name opens its **card browser**: every card in the deck (due, scheduled or suspended), with **Edit** to fix the front/back, **Suspend** / **Unsuspend** to take a card out of the due queue without losing its history, and **Delete**. Deleting a card, a deck or a quiz confirms in the same in-app dialog as deleting a topic, naming what goes with it — no browser `confirm` dialogs remain.
 
 ### Review history
 

@@ -1058,6 +1058,19 @@ try {
     reviewed.body?.result?.data,
   );
 
+  const deckCards = await fetchJson(
+    `/trpc/study.cards.list?input=${encodeURIComponent(JSON.stringify({ deckId: createdCards[0]?.deckId }))}`,
+    { method: 'GET' },
+  );
+  print(
+    'study.cards.list returns every card in the deck, due or not',
+    (deckCards.body?.result?.data ?? []).length === 3 &&
+      (deckCards.body?.result?.data ?? []).some(
+        (card: { id?: string }) => card.id === createdCards[0]?.id,
+      ),
+    { count: (deckCards.body?.result?.data ?? []).length },
+  );
+
   const deckAfterReview = await fetchJson(
     `/trpc/study.decks.list?input=${encodeURIComponent(JSON.stringify({ workspaceId: studyWsId }))}`,
     { method: 'GET' },
