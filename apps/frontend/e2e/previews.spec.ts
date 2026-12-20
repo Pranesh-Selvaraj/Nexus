@@ -50,10 +50,12 @@ test('hovering a topic and a chat shows a preview card', async ({ page }) => {
 
   // Chat preview: the last answer, from the "Chats" list under the topics.
   await page.waitForTimeout(400);
+  // The stub answer contains "[1]", which the title cleaner rejects, so the
+  // conversation is titled from the question it started with.
   const chatRow = page
     .locator('aside')
     .getByRole('button')
-    .filter({ hasText: 'Stub answer: Nexus is a retrieval-augmented' })
+    .filter({ hasText: 'What is inside this topic?' })
     .first();
   await chatRow.hover();
   const chatCard = page.getByRole('dialog', { name: /^Preview: / }).filter({

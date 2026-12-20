@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { KeyboardEvent } from 'react';
 
 import {
@@ -107,6 +108,28 @@ export function ChatPanel({
   // uses. The comparison is transient — see `ComparePanel`.
   const [compareModels, setCompareModels] = useState<string[]>([]);
   const [compareOpen, setCompareOpen] = useState(false);
+  // The composer toolbar is a horizontal scroll container, which clips an
+  // absolutely positioned listbox inside it. So the compare picker is portalled
+  // and placed from the button's rectangle instead.
+  const compareButtonRef = useRef<HTMLButtonElement>(null);
+  const [comparePosition, setComparePosition] = useState<{
+    bottom: number;
+    right: number;
+  }>({ bottom: 0, right: 0 });
+  useEffect(() => {
+    if (!compareOpen) return;
+    const place = () => {
+      const rect = compareButtonRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      setComparePosition({
+        bottom: window.innerHeight - rect.top + 6,
+        right: Math.max(8, window.innerWidth - rect.right),
+      });
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [compareOpen]);
   const [comparison, setComparison] = useState<{
     question: string;
     columns: CompareColumn[];
@@ -2124,6 +2147,7 @@ export function ChatPanel({
 
                   <div className="relative shrink-0">
                     <button
+                      ref={compareButtonRef}
                       type="button"
                       onClick={() => setCompareOpen((open) => !open)}
                       aria-label="Compare models"
@@ -2142,54 +2166,63 @@ export function ChatPanel({
                         </span>
                       )}
                     </button>
-                    {compareOpen && (
-                      <div
-                        role="listbox"
-                        aria-label="Models to compare"
-                        aria-multiselectable="true"
-                        className="absolute bottom-full end-0 z-20 mb-1 max-h-64 w-64 overflow-y-auto rounded-xl border border-line bg-popover p-1 shadow-2xl"
-                      >
-                        <p className="px-2 py-1 text-[10px] leading-relaxed text-zinc-500">
-                          Pick 2-4 models. The next question goes to all of them
-                          with the same sources.
-                        </p>
-                        {(modelOptions.data?.models ?? []).map((option) => {
-                          const chosen = compareModels.includes(option.id);
-                          return (
-                            <button
-                              key={option.id}
-                              type="button"
-                              role="option"
-                              aria-selected={chosen}
-                              onClick={() =>
-                                setCompareModels((prev) =>
-                                  chosen
-                                    ? prev.filter((id) => id !== option.id)
-                                    : prev.length >= 4
-                                      ? prev
-                                      : [...prev, option.id],
-                                )
-                              }
-                              className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-[11px] transition-colors hover:bg-surface-hover ${
-                                chosen ? 'text-zinc-100' : 'text-zinc-400'
-                              }`}
-                            >
-                              <span aria-hidden className="w-3 text-nexus-400">
-                                {chosen ? '✓' : ''}
-                              </span>
-                              <span className="min-w-0 flex-1 truncate font-mono">
-                                {option.id}
-                              </span>
-                            </button>
-                          );
-                        })}
-                        {(modelOptions.data?.models ?? []).length === 0 && (
-                          <p className="px-2 py-2 text-[11px] text-zinc-500">
-                            This endpoint did not list its models.
+                    {compareOpen &&
+                      createPortal(
+                        <div
+                          role="listbox"
+                          aria-label="Models to compare"
+                          aria-multiselectable="true"
+                          style={{
+                            bottom: comparePosition.bottom,
+                            right: comparePosition.right,
+                          }}
+                          className="fixed z-50 max-h-64 w-64 overflow-y-auto rounded-xl border border-line bg-popover p-1 shadow-2xl"
+                        >
+                          <p className="px-2 py-1 text-[10px] leading-relaxed text-zinc-500">
+                            Pick 2-4 models. The next question goes to all of
+                            them with the same sources.
                           </p>
-                        )}
-                      </div>
-                    )}
+                          {(modelOptions.data?.models ?? []).map((option) => {
+                            const chosen = compareModels.includes(option.id);
+                            return (
+                              <button
+                                key={option.id}
+                                type="button"
+                                role="option"
+                                aria-selected={chosen}
+                                onClick={() =>
+                                  setCompareModels((prev) =>
+                                    chosen
+                                      ? prev.filter((id) => id !== option.id)
+                                      : prev.length >= 4
+                                        ? prev
+                                        : [...prev, option.id],
+                                  )
+                                }
+                                className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-[11px] transition-colors hover:bg-surface-hover ${
+                                  chosen ? 'text-zinc-100' : 'text-zinc-400'
+                                }`}
+                              >
+                                <span
+                                  aria-hidden
+                                  className="w-3 text-nexus-400"
+                                >
+                                  {chosen ? '✓' : ''}
+                                </span>
+                                <span className="min-w-0 flex-1 truncate font-mono">
+                                  {option.id}
+                                </span>
+                              </button>
+                            );
+                          })}
+                          {(modelOptions.data?.models ?? []).length === 0 && (
+                            <p className="px-2 py-2 text-[11px] text-zinc-500">
+                              This endpoint did not list its models.
+                            </p>
+                          )}
+                        </div>,
+                        document.body,
+                      )}
                   </div>
 
                   <div className="shrink-0">

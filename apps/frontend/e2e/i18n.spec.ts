@@ -31,6 +31,8 @@ test('i18n: an installed pack switches the document to RTL and survives a reload
   await installPack(page);
   await page.goto('/settings', { waitUntil: 'networkidle' });
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  // The language switcher is in the Appearance section.
+  await page.getByRole('button', { name: 'Appearance', exact: true }).click();
 
   await page.getByRole('button', { name: 'العربية' }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
@@ -47,7 +49,9 @@ test('i18n: an installed pack switches the document to RTL and survives a reload
     page.getByRole('button', { name: 'الرئيسية', exact: false }),
   ).toBeVisible();
 
-  // Switching back restores the LTR layout and English labels.
+  // Switching back restores the LTR layout and English labels. A reload resets
+  // the section to Models & providers, so Appearance has to be picked again.
+  await page.getByRole('button', { name: 'Appearance', exact: true }).click();
   await page.getByRole('button', { name: 'English' }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   await expect(

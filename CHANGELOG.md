@@ -68,12 +68,15 @@ The chat surface was finished where it leaked: `/` opens six learning moves as e
 
 ### 🐛 Fixed
 
+- 🧭 **The compare-models picker is no longer clipped by the composer toolbar.** The toolbar became a horizontal scroll container, which clipped anything absolutely positioned inside it — the model list opened but the composer sat over it and clicks landed on the wrong element. The picker is now portalled and placed from the button's rectangle, the way the rail's menus already are (#186).
+- 🧪 **The browser suite matches the new settings layout and title cleaner.** Settings now opens on Models & providers and splits the digest card into its own Notifications section, so the specs pick their section first; the reading-comfort reset is _Reset appearance_; the language switcher lives in Appearance; and conversation titles no longer take the stub's citation-bearing reply as a title, so the happy-path and preview specs look for the question-prefix fallback instead (#186).
 - 🔑 **A missing key is no longer reported as the provider's error.** The `.env.example` placeholder was resolved as the effective key and sent, so a remote endpoint answered `401 invalid credential` and the panel blamed the configured key; the placeholder is now ignored, a remote endpoint without a usable key fails before any request, and 401/402/403 are reported as key or plan refusals (#175).
 - 🔗 **A provider that serves embeddings from another origin names it.** OpenCode Zen and Zen Go answer chat on `/zen/...` and embeddings on `/inference/...`; routing embeddings to the chat base URL returned 404 and read like a rejected key. The presets write both bases and the failure message gives the URL to paste (#175).
 - 🧵 **Stream completion uses the stream's own conversation.** A fork or a switch could leave the render-time conversation behind the stream's, so invalidation targeted the wrong conversation; terminal events now prefer the id the stream reported (#178).
 
 ### 🔒 Security
 
+- 🛡️ **`semver` is patched against GHSA-rfgr-cjwv-66j6.** The advisory covers `semver < 7.8.6`, reached only through the job queue (`bullmq`). The override is scoped to `bullmq>semver` rather than lifting every dev-tool `semver` 6, which babel and eslint still expect; `pnpm audit --prod` is clean again.
 - 🛡️ **`ws` is patched against GHSA-37g9-w4hg-h9qr.** The advisory covers `ws < 8.23.0`: unbounded automatic pong responses let a peer exhaust memory. The backend's direct dependency moves to `^8.23.0` and the override is recorded in `pnpm-workspace.yaml` (where pnpm v11 reads overrides), which also covers the copy `openai` ships; `pnpm audit --prod` is clean again and the dependency policy still records every direct dependency.
 
 ## [0.4.21] - 2026-12-01

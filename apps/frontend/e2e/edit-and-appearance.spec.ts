@@ -177,6 +177,8 @@ test('reading comfort is per device and survives a reload', async ({
   page,
 }) => {
   await page.goto('/settings', { waitUntil: 'networkidle' });
+  // Settings opens on Models & providers; reading comfort is under Appearance.
+  await page.getByRole('button', { name: 'Appearance', exact: true }).click();
   const group = page.getByRole('group', { name: 'Text size' });
   await expect(group).toBeVisible();
 
@@ -199,8 +201,10 @@ test('reading comfort is per device and survives a reload', async ({
     .poll(() => page.evaluate(() => document.documentElement.dataset.chatWidth))
     .toBe('narrow');
 
-  // Back to the defaults so the suite leaves the profile as it found it.
-  await page.getByRole('button', { name: 'Reset reading comfort' }).click();
+  // Back to the defaults so the suite leaves the profile as it found it. A
+  // reload resets the section, so Appearance has to be picked again first.
+  await page.getByRole('button', { name: 'Appearance', exact: true }).click();
+  await page.getByRole('button', { name: 'Reset appearance' }).click();
   await expect
     .poll(() => page.evaluate(() => document.documentElement.dataset.chatFont))
     .toBe('default');

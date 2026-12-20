@@ -83,8 +83,10 @@ test('collaboration can be switched off and on from Settings', async ({
     );
     expect(refusedMembers.ok()).toBeFalsy();
 
-    // 2. Turn it on the way an owner would, from Settings.
+    // 2. Turn it on the way an owner would, from Settings. Settings opens on
+    // Models & providers, so the section has to be picked first.
     await page.goto('/settings', { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: /^Access & integrations/ }).click();
     const toggle = page.getByRole('switch', {
       name: 'Collaboration & sharing',
     });

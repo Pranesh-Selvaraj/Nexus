@@ -165,12 +165,12 @@ When OCR is unavailable, ingestion still works: images fall back to the vision m
 
 ## Tech stack
 
-| Layer    | Technology                                                                |
-| -------- | ------------------------------------------------------------------------- |
-| Frontend | React 18, Vite 8, TypeScript, Tailwind CSS 4, tRPC v11 |
-| Backend  | Node.js, Express, tRPC, Drizzle ORM, BullMQ, LangChain, OpenAI            |
-| Data     | PostgreSQL 16 + pgvector, Redis 7                                         |
-| Tooling  | pnpm, Turborepo, Docker Compose                                           |
+| Layer    | Technology                                                     |
+| -------- | -------------------------------------------------------------- |
+| Frontend | React 18, Vite 8, TypeScript, Tailwind CSS 4, tRPC v11         |
+| Backend  | Node.js, Express, tRPC, Drizzle ORM, BullMQ, LangChain, OpenAI |
+| Data     | PostgreSQL 16 + pgvector, Redis 7                              |
+| Tooling  | pnpm, Turborepo, Docker Compose                                |
 
 ## Getting started
 

@@ -10,12 +10,16 @@ import { expect, test } from '@playwright/test';
 test('the digest preference is stored and mail is reported honestly', async ({
   page,
 }) => {
+  // Settings opens on Models & providers. The digest card lives in the
+  // Notifications section of the settings rail — not the sidebar bell, which
+  // has the same name.
+  const notificationsSection = () =>
+    page
+      .getByRole('navigation', { name: 'Workspace' })
+      .getByRole('button', { name: /^Notifications/ });
   await page.goto('/settings', { waitUntil: 'networkidle' });
+  await notificationsSection().click();
 
-  const card = page
-    .locator('section, div')
-    .filter({ hasText: 'Notification digests' })
-    .last();
   const frequency = page.getByLabel('Digest frequency');
   await expect(frequency).toBeVisible({ timeout: 15_000 });
   await expect(frequency).toHaveValue('off');
@@ -25,7 +29,9 @@ test('the digest preference is stored and mail is reported honestly', async ({
   await expect(frequency).toHaveValue('daily');
 
   // It is a server preference, not a browser one: reload proves it persisted.
+  // A reload resets the section, so pick it again.
   await page.reload({ waitUntil: 'networkidle' });
+  await notificationsSection().click();
   await expect(page.getByLabel('Digest frequency')).toHaveValue('daily', {
     timeout: 15_000,
   });
@@ -38,5 +44,4 @@ test('the digest preference is stored and mail is reported honestly', async ({
   // Put it back, so other tests see the default.
   await page.getByLabel('Digest frequency').selectOption('off');
   await expect(page.getByLabel('Digest frequency')).toHaveValue('off');
-  expect(await card.count()).toBeGreaterThan(0);
 });

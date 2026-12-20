@@ -13,6 +13,9 @@ minimumReleaseAgeExclude:
   - vite@8.3.5
 
 overrides:
+  # GHSA-rfgr-cjwv-66j6 (semver <7.8.6): transitive of the job queue only, so
+  # scope the bump to bullmq instead of lifting every dev-tool semver 6.
+  'bullmq>semver': '>=7.8.6'
   langsmith: 0.8.10
   uuid: 11.1.1
   esbuild: 0.25.0

@@ -57,10 +57,11 @@ test('workspace -> upload -> index -> streamed chat answer', async ({
     .filter({ hasText: 'Stub answer: Nexus is a retrieval-augmented' });
   await expect(answerParagraph).toBeVisible({ timeout: 30_000 });
 
-  // The streamed answer was persisted and the background title generator
-  // (stub LLM) named the conversation - visible in the sidebar list.
+  // The streamed answer was persisted. The stub's reply contains a citation
+  // marker, which `cleanConversationTitle` refuses as a title, so the
+  // conversation keeps the question-prefix fallback — visible in the sidebar.
   await expect(
-    page.getByRole('button', { name: /Stub answer: Nexus/ }).first(),
+    page.getByRole('button', { name: /What is Nexus\?/ }).first(),
   ).toBeVisible();
 
   // The stub answer cites [1], so the first source is marked as cited.
