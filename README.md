@@ -555,6 +555,10 @@ Every topic has a menu — the `⋯` button on a rail row or on a topics-gallery
 
 The menu is portalled and positioned against the viewport, so a rail row near the top and the account menu at the bottom both open where they should instead of being clipped by a scroll container.
 
+### Practising what a quiz got wrong
+
+After a quiz is submitted, the result screen offers **Practise missed (N)** whenever the attempt got some right and some wrong: the missed questions are copied into a new quiz of their own, so a retry is a real quiz with its own attempts and score rather than a filter over the old one. When every question was wrong the button is hidden — the full quiz is the retry. Wrong answers still become flashcards in your deck as before, and **Retake** replays the original.
+
 ### Reading a source beside the chat
 
 Every source in a topic's **Documents** list has a **Read** action (an open-book button), and every passage in the evidence dock has **Open source**. Either opens the document in a **pane beside the conversation**, in the sources column's place: the chat keeps its width, the source scrolls page by page, and the cited page is scrolled into view and outlined. The pane shows the same text the answer was given; **Open original** serves the stored file (PDFs and images render, HTML is served as plain text so a stored page cannot run script).

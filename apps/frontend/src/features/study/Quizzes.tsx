@@ -165,11 +165,15 @@ export function Quizzes({
 export function QuizRunner({
   quizId,
   onExit,
+  onStartQuiz,
 }: {
   quizId: string;
   onExit: () => void;
+  /** Open another quiz in place (the "practise missed" retry). */
+  onStartQuiz?: (quizId: string) => void;
 }) {
   const toast = useToast();
+  const utils = trpc.useUtils();
   const quiz = trpc.quiz.get.useQuery({ quizId });
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [result, setResult] = useState<QuizResult | null>(null);
@@ -177,6 +181,17 @@ export function QuizRunner({
     onSuccess: (data) => setResult(data),
     onError: (err) =>
       toast.push({ kind: 'error', message: `Submit failed: ${err.message}` }),
+  });
+  const retryMissed = trpc.quiz.retryMissed.useMutation({
+    onSuccess: ({ quizId: next }) => {
+      void utils.quiz.list.invalidate();
+      setResult(null);
+      setAnswers({});
+      if (onStartQuiz) onStartQuiz(next);
+      else onExit();
+    },
+    onError: (err) =>
+      toast.push({ kind: 'error', message: `Retry failed: ${err.message}` }),
   });
 
   if (quiz.isLoading) {
@@ -243,7 +258,31 @@ export function QuizRunner({
             </li>
           ))}
         </ul>
-        <div className="mt-4 flex gap-2">
+        <div className="mt-4 flex flex-wrap gap-2">
+          {(() => {
+            // A retry of only the missed questions: the ones this attempt got
+            // wrong, copied into a quiz of their own so its score means
+            // something on its own.
+            const missed = result.results
+              .filter((entry) => !entry.correct)
+              .map((entry) => entry.questionId);
+            if (missed.length === 0 || missed.length === result.total) {
+              return null;
+            }
+            return (
+              <button
+                onClick={() =>
+                  retryMissed.mutate({ quizId, questionIds: missed })
+                }
+                disabled={retryMissed.isPending}
+                className="rounded-lg bg-nexus-600 px-4 py-2 text-sm font-semibold text-white hover:bg-nexus-500 disabled:opacity-50"
+              >
+                {retryMissed.isPending
+                  ? 'Building…'
+                  : `Practise missed (${missed.length})`}
+              </button>
+            );
+          })()}
           <button
             onClick={() => {
               setResult(null);

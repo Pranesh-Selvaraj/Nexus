@@ -100,8 +100,10 @@ export function StudyPanel({ workspaceId, initialTab }: Props) {
           {tab === 'quizzes' &&
             (activeQuizId ? (
               <QuizRunner
+                key={activeQuizId}
                 quizId={activeQuizId}
                 onExit={() => setActiveQuizId(null)}
+                onStartQuiz={setActiveQuizId}
               />
             ) : (
               <Quizzes workspaceId={workspaceId} onStart={setActiveQuizId} />

@@ -41,6 +41,17 @@ export const generateQuizInputSchema = z
 
 export const quizIdSchema = z.object({ quizId: z.string().uuid() });
 
+/**
+ * Retry only the questions that were answered wrong. The ids must belong to the
+ * quiz — the server copies the questions into a new quiz rather than letting a
+ * client author its own.
+ */
+export const retryMissedInputSchema = z.object({
+  quizId: z.string().uuid(),
+  questionIds: z.array(z.string().uuid()).min(1).max(20),
+});
+export type RetryMissedInput = z.infer<typeof retryMissedInputSchema>;
+
 export const submitQuizInputSchema = z.object({
   quizId: z.string().uuid(),
   answers: z

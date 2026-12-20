@@ -1318,6 +1318,43 @@ try {
     { score: failedData?.score, cardsCreated: failedData?.cardsCreated },
   );
 
+  // Practise only what was missed: the retry is a real quiz of its own.
+  const missedIds = (failedData?.results ?? [])
+    .filter((row: { correct: boolean }) => !row.correct)
+    .map((row: { questionId: string }) => row.questionId);
+  const retry = await fetchJson('/trpc/quiz.retryMissed', {
+    method: 'POST',
+    body: JSON.stringify({ quizId, questionIds: missedIds }),
+  });
+  const retryId = retry.body?.result?.data?.quizId;
+  const retryDetail = await fetchJson(
+    `/trpc/quiz.get?input=${encodeURIComponent(JSON.stringify({ quizId: retryId }))}`,
+    { method: 'GET' },
+  );
+  print(
+    'quiz.retryMissed copies only the missed questions into a new quiz',
+    Boolean(retryId) &&
+      retryId !== quizId &&
+      retryDetail.body?.result?.data?.questions?.length === missedIds.length,
+    {
+      questions: retryDetail.body?.result?.data?.questions?.length,
+      title: retryDetail.body?.result?.data?.title,
+    },
+  );
+
+  const retryForeign = await fetchJson('/trpc/quiz.retryMissed', {
+    method: 'POST',
+    body: JSON.stringify({
+      quizId,
+      questionIds: ['00000000-0000-4000-8000-000000000000'],
+    }),
+  });
+  print(
+    'quiz.retryMissed refuses questions that are not in the quiz',
+    retryForeign.body?.error?.data?.code === 'BAD_REQUEST',
+    retryForeign.body?.error?.data?.code,
+  );
+
   const artifact = await fetchJson('/trpc/artifacts.generate', {
     method: 'POST',
     body: JSON.stringify({

@@ -759,6 +759,26 @@ the single entry point (rail button, evidence dock), which keeps the pane's owne
 the topic view instead of both components owning a viewer. The evidence dock closes
 itself when it hands a document over — its backdrop would otherwise cover the pane.
 
+### 42. A quiz retry copies the missed questions into a quiz of its own
+
+`quiz.retryMissed({quizId, questionIds})` validates that the ids belong to the quiz
+and copies those questions (kind, prompt, options, answer, explanation, source
+chunk) into a new quiz titled `… · missed (N)`. The result screen offers the
+action only when the attempt has both right and wrong answers.
+
+**Why:** a retry that filtered the original client-side would share its attempt
+history and its best score, so "I got the missed ones right" would be
+indistinguishable from "I got the quiz right". Copying makes the retry a real
+quiz — the list shows it, its score means something on its own, and the original
+attempt stays as it was.
+
+**Consequences:** a client cannot author arbitrary questions: it can only name
+ids that already exist in a quiz it can read, and the server copies them. The
+quiz list grows by one row per retry, which is the point; deleting the retry does
+not touch the original. `QuizRunner` is keyed by quiz id in the study panel so
+switching to the retry resets answers and result state instead of reusing the
+finished attempt's.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

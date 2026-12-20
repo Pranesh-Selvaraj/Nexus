@@ -5,6 +5,7 @@ import type { QuizDTO, QuizDetail, QuizResult } from '@nexus/contracts';
 import {
   generateQuizInputSchema,
   quizIdSchema,
+  retryMissedInputSchema,
   submitQuizInputSchema,
   workspaceIdSchema,
 } from '@nexus/contracts';
@@ -21,6 +22,7 @@ import {
 } from '../../platform/db/schema/index.js';
 import { protectedProcedure, t } from '../../platform/auth/context.js';
 import { assertWorkspaceAccessTrpc } from '../workspaces/access.trpc.js';
+import { assertWorkspaceAccess } from '../workspaces/access.service.js';
 import { getOrCreateDefaultDeck } from './deck.service.js';
 import { emptySchedule } from './fsrs.service.js';
 import { generateQuizFromText, gradeShortAnswers } from './quiz.service.js';
@@ -343,6 +345,78 @@ export const quizRouter = t.router({
         cardsCreated,
         results,
       };
+    }),
+
+  /**
+   * Practise the questions this attempt got wrong.
+   *
+   * Copies the selected questions — they must belong to the source quiz — into a
+   * new quiz, so a retry is a real quiz with its own attempts and score rather
+   * than a client-side filter over the old one.
+   */
+  retryMissed: protectedProcedure
+    .input(retryMissedInputSchema)
+    .mutation(async ({ ctx, input }): Promise<{ quizId: string }> => {
+      const [quiz] = await db
+        .select({
+          id: quizzes.id,
+          workspaceId: quizzes.workspaceId,
+          title: quizzes.title,
+        })
+        .from(quizzes)
+        .innerJoin(workspaces, eq(workspaces.id, quizzes.workspaceId))
+        .where(
+          and(
+            eq(quizzes.id, input.quizId),
+            workspaceAccessPredicate(ctx.user.id),
+          ),
+        )
+        .limit(1);
+      if (!quiz) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Quiz not found' });
+      }
+      await assertWorkspaceAccess(ctx.user.id, quiz.workspaceId, 'editor');
+
+      const wanted = new Set(input.questionIds);
+      const source = await db
+        .select()
+        .from(quizQuestions)
+        .where(eq(quizQuestions.quizId, quiz.id))
+        .orderBy(asc(quizQuestions.position));
+      const picked = source.filter((question) => wanted.has(question.id));
+      if (picked.length === 0) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'None of those questions belong to this quiz',
+        });
+      }
+
+      const [created] = await db
+        .insert(quizzes)
+        .values({
+          workspaceId: quiz.workspaceId,
+          title: `${quiz.title} · missed (${picked.length})`.slice(0, 200),
+        })
+        .returning({ id: quizzes.id });
+      if (!created) {
+        throw new TRPCError({
+          code: 'INTERNAL_SERVER_ERROR',
+          message: 'Could not create the retry quiz',
+        });
+      }
+      await db.insert(quizQuestions).values(
+        picked.map((question, index) => ({
+          quizId: created.id,
+          position: index,
+          kind: question.kind,
+          prompt: question.prompt,
+          options: question.options,
+          answer: question.answer,
+          explanation: question.explanation,
+          sourceChunkId: question.sourceChunkId,
+        })),
+      );
+      return { quizId: created.id };
     }),
 
   delete: protectedProcedure

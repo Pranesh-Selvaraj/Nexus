@@ -1,0 +1,75 @@
+import { expect, test } from '@playwright/test';
+
+/**
+ * Practise only the questions a quiz got wrong.
+ *
+ * The retry is a real quiz of its own — the missed questions are copied into it,
+ * so its score and attempts mean something — and the button is only offered when
+ * a retry would actually be shorter than the original (some right, some wrong).
+ */
+test('a quiz result offers to practise only the missed questions', async ({
+  page,
+}) => {
+  const api = `http://127.0.0.1:${process.env.E2E_API_PORT ?? '3000'}`;
+  const created = await page.request.post(`${api}/trpc/workspace.create`, {
+    data: { name: `Quiz retry E2E ${Date.now()}` },
+  });
+  const topicId = (await created.json()).result.data.id;
+
+  await page.goto(`/topics/${topicId}`, { waitUntil: 'networkidle' });
+  await page.locator('input[type="file"][accept*=".txt"]').setInputFiles({
+    name: `quiz-retry-${Date.now()}.txt`,
+    mimeType: 'text/plain',
+    buffer: Buffer.from(
+      'Nexus combines vector similarity with keyword search and schedules flashcards with FSRS. '.repeat(
+        8,
+      ),
+    ),
+  });
+  await page
+    .locator('li', { hasText: 'quiz-retry-' })
+    .last()
+    .getByText(/chunks? indexed/)
+    .waitFor({ timeout: 30_000 });
+
+  // Practice → Quizzes, generate from the document (all three question kinds so
+  // the stub's mcq, truefalse and short items are all kept).
+  await page.getByRole('radio', { name: /Practice/ }).click();
+  await page.getByRole('tab', { name: 'Quizzes' }).click();
+  await page.getByLabel('Quiz document').selectOption({ index: 1 });
+  await page.getByLabel('Short answer').check();
+  await page.getByRole('button', { name: 'Generate', exact: true }).click();
+
+  // The runner opens: answer the first wrong and the rest right, so a retry is
+  // strictly shorter than the quiz.
+  await expect(
+    page.getByText('1. What does Nexus combine for retrieval?'),
+  ).toBeVisible({ timeout: 30_000 });
+  await page.getByLabel('Only keyword search').check();
+  await page.getByRole('radio', { name: 'True', exact: true }).check();
+  await page.getByPlaceholder('Your answer…').fill('flashcard reviews');
+  await page.getByRole('button', { name: 'Submit quiz' }).click();
+
+  // Result: 2 of 3 right, so one missed question can be practised on its own.
+  await expect(page.getByText(/of 3 correct/)).toBeVisible({
+    timeout: 30_000,
+  });
+  const retry = page.getByRole('button', { name: /Practise missed \(1\)/ });
+  await expect(retry).toBeVisible();
+  await retry.click();
+
+  // The retry is a new quiz: one question, titled as a retry, in the same runner.
+  await expect(page.getByText(/missed \(1\)/)).toBeVisible({ timeout: 15_000 });
+  await expect(
+    page.getByText('1. What does Nexus combine for retrieval?'),
+  ).toBeVisible();
+
+  // Back in the list both quizzes exist — the original and its retry.
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Your quizzes' }),
+  ).toBeVisible();
+  await expect(
+    page.locator('li').filter({ hasText: /missed \(1\)/ }),
+  ).toHaveCount(1);
+});
