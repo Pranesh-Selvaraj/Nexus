@@ -565,6 +565,10 @@ In the evidence dock every passage has a **Highlight** action beside _Ask about 
 
 Every finished answer has a **Quiz me** action: it sends the answer's text to the same generator the Practice tab uses (five questions, multiple choice and true/false) and opens the new quiz in the Practice runner, so a reply you just read can be practised immediately. It is a real quiz in the list — attempts, best score and weak spots work on it like any other. Very short answers (under 20 characters) do not offer it, because there is nothing to quiz on.
 
+### The navigation rail
+
+The rail is one column with one brand, one primary action and two lists. Top: the braid mark and the app name (one click home) and the collapse toggle. Under it a full-width **New topic** button — the action people take most often from the rail — then Home, Topics, Notes and Calendar. The **Your topics** and **Chats** sections share one header style, each row carries its own `⋯` menu (and right-click), and the footer is a single band with the account menu and the notification bell side by side. The wordmark no longer appears twice, and the rail keeps its 248 px width (56 px collapsed) — a styling regression from the accessibility pass had dropped the width and border classes, which also pushed the footer below the fold.
+
 ### Conversation actions
 
 Every conversation listed in the rail's **Chats** or a topic's **History** has a `⋯` menu — and a right-click on the row opens the same menu: **Rename…**, **Archive** (or **Restore from archive**, also offered on the Archived section's rows) and **Delete…**, which confirms with the conversation's title. Rename opens a small dialog; archive is the reversible alternative and keeps the conversation in the Archived section; delete removes the messages and their citations for good.

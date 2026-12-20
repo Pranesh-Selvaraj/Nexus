@@ -277,6 +277,11 @@ export default function App() {
       setSidebarOpen(false);
     },
     onOpenConversation: openConversation,
+    onNewTopic: () => {
+      setTopicsAutoCreate(true);
+      navigate({ name: 'topics' });
+      setSidebarOpen(false);
+    },
     onTopicDeleted: (deletedId: string) => {
       // Leave the deleted topic: staying on its URL would show a 404 for a
       // topic the person just removed on purpose.
@@ -297,7 +302,7 @@ export default function App() {
       <a href="#main-content" className="skip-to-content">
         Skip to content
       </a>
-      <div className="hidden md:flex">
+      <div className="hidden h-full md:flex">
         <Sidebar {...navProps} />
       </div>
 

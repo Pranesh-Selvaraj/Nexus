@@ -32,7 +32,10 @@ test('voice & language: read-aloud, mining, drills, CEFR and voice chat', async 
   await page.goto('/');
 
   // --- workspace ---------------------------------------------------------
-  await page.getByRole('button', { name: 'New topic' }).click();
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: 'New topic' })
+    .click();
   await page
     .getByPlaceholder('e.g. Linear algebra, Art history, German B1')
     .fill('Voice Language E2E');

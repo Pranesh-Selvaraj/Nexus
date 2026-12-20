@@ -29,7 +29,9 @@ export function RecentChats({
   return (
     <div className="mt-3 min-h-0 shrink border-t border-line px-2 pt-3">
       <div className="flex items-center justify-between px-1.5 pb-1">
-        <p className="text-[11px] font-medium text-zinc-500">Chats</p>
+        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+          Chats
+        </p>
         <button
           type="button"
           onClick={() => window.dispatchEvent(new CustomEvent('nexus:tags'))}
@@ -74,13 +76,6 @@ export function RecentChats({
                     plain
                   </span>
                 )}
-                <span
-                  aria-hidden
-                  className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-[8px] font-semibold text-zinc-500"
-                  title={chat.workspaceName}
-                >
-                  {chat.workspaceName.slice(0, 1).toUpperCase()}
-                </span>
               </button>
               <ConversationActionsMenu
                 conversation={{ id: chat.id, title: chat.title }}

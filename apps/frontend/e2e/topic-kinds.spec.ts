@@ -62,7 +62,10 @@ test('topic kinds: the picker decides which modes a topic has', async ({
 
 test('topic kinds: the creation form asks for a category', async ({ page }) => {
   await page.goto('/topics', { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: 'New topic' }).first().click();
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: 'New topic' })
+    .click();
   await expect(page.getByText('What kind of topic is this?')).toBeVisible();
 
   await page.getByRole('button', { name: 'Language', exact: true }).click();

@@ -3,7 +3,6 @@ import { useState } from 'react';
 import type { UserDTO } from '@nexus/contracts';
 
 import { NexusLogo } from '../../components/NexusLogo';
-import { NexusLockup } from '../../components/NexusLockup';
 import { PopoverMenu, type MenuItem } from '../../components/PopoverMenu';
 import { IconPanelLeft } from '../../components/Icons';
 import {
@@ -11,6 +10,7 @@ import {
   IconCalendar,
   IconHome,
   IconNotes,
+  IconPlus,
   IconLanguage,
   IconLogout,
   IconSettings,
@@ -37,6 +37,8 @@ interface Props {
   onOpenConversation: (conversationId: string) => void;
   /** A topic was deleted from the rail; the shell leaves it if it was open. */
   onTopicDeleted: (topicId: string) => void;
+  /** Open the topics gallery with the create form ready. */
+  onNewTopic: () => void;
   /** Highlighted in the rail; null on any non-conversation route. */
   conversationId?: string | null;
   onLoggedOut: () => void;
@@ -62,6 +64,7 @@ export function Sidebar({
   onOpenTopic,
   onOpenConversation,
   onTopicDeleted,
+  onNewTopic,
   conversationId = null,
   onLoggedOut,
   onClose,
@@ -137,18 +140,29 @@ export function Sidebar({
   });
 
   return (
-    <aside aria-label="Sidebar">
-      {/* Brand */}
+    <aside
+      aria-label="Sidebar"
+      className={`flex h-full min-h-0 shrink-0 flex-col border-e border-line bg-rail transition-[width] duration-150 ${
+        collapsed ? 'w-[56px]' : 'w-[248px]'
+      }`}
+    >
+      {/* Brand: mark + name, one click home. The wordmark used to appear a
+          second time at the foot of the rail; one brand per column is enough. */}
       <div
-        className={`flex items-center py-3 ${collapsed ? 'flex-col gap-1.5 px-2' : 'justify-between px-3'}`}
+        className={`flex items-center py-3 ${
+          collapsed ? 'flex-col gap-1.5 px-2' : 'justify-between gap-2 px-3'
+        }`}
       >
         {!collapsed && (
           <button
             onClick={() => onNavigate('home')}
-            className="min-w-0 truncate rounded-lg py-0.5 text-[13px] font-semibold tracking-tight text-zinc-100"
+            className="flex min-w-0 items-center gap-2 rounded-lg py-0.5 text-start"
             aria-label={appName}
           >
-            {appName}
+            <NexusLogo className="h-4 w-[30px] shrink-0 text-nexus-400" />
+            <span className="min-w-0 truncate text-[14px] font-semibold tracking-tight text-zinc-100">
+              {appName}
+            </span>
           </button>
         )}
         {onClose ? (
@@ -175,6 +189,25 @@ export function Sidebar({
             />
           </button>
         )}
+      </div>
+
+      {/* The one primary action: a new topic. It is what people do most often
+          from the rail, so it is a button instead of a hidden plus. */}
+      <div className={collapsed ? 'px-2 pb-2' : 'px-2 pb-2'}>
+        <button
+          type="button"
+          onClick={onNewTopic}
+          aria-label={t('home.newTopic')}
+          title={collapsed ? t('home.newTopic') : undefined}
+          className={
+            collapsed
+              ? 'flex w-full items-center justify-center rounded-lg bg-nexus-600 py-2 text-white transition-colors hover:bg-nexus-500'
+              : 'flex w-full items-center justify-center gap-1.5 rounded-lg bg-nexus-600 px-2.5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-nexus-500'
+          }
+        >
+          <IconPlus className="h-3.5 w-3.5" />
+          {!collapsed && t('home.newTopic')}
+        </button>
       </div>
 
       {/* Destinations */}
@@ -253,97 +286,82 @@ export function Sidebar({
         </div>
       )}
 
-      {/* Brand signature: the transparent lockup lives at the foot of the rail
-          instead of competing with navigation at the top-left. Home already
-          carries the lockup as its page hero, so it is not repeated there. */}
-      {page !== 'home' && (
+      {/* Account + bell share one footer band: two bordered rows for two
+          single buttons was a lot of rail for very little. */}
+      <div className="border-t border-line p-2">
         <div
-          className={`mt-auto shrink-0 border-t border-line bg-rail px-3 py-2 ${
-            collapsed ? 'flex justify-center' : ''
-          }`}
-        >
-          <button
-            onClick={() => onNavigate('home')}
-            aria-label={appName}
-            title={appName}
-            className="rounded-lg py-1 text-zinc-500 transition-colors hover:text-zinc-300"
-          >
-            {collapsed ? (
-              <NexusLogo className="h-3.5 w-6.5" />
-            ) : (
-              <NexusLockup className="h-4 w-auto" title={appName} />
-            )}
-          </button>
-        </div>
-      )}
-
-      {/* Notifications sit above the account menu: they are about you, but
-          they are not settings. */}
-      <div className="border-t border-line p-2">
-        <NotificationsBell onNavigate={openHref} collapsed={collapsed} />
-      </div>
-
-      {/* Account */}
-      <div className="border-t border-line p-2">
-        <PopoverMenu
-          items={menuItems}
-          header={
-            <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-nexus-600/20 text-[11px] font-semibold text-nexus-300">
-                {displayName[0]?.toUpperCase()}
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-[12px] text-zinc-200">
-                  {displayName}
-                </p>
-                <p className="truncate text-[10px] text-zinc-500">
-                  {user.email}
-                </p>
-              </div>
-            </div>
+          className={
+            collapsed
+              ? 'flex flex-col items-center gap-1'
+              : 'flex items-center gap-1'
           }
-          trigger={({ open, toggle, triggerRef, id }) => (
-            <button
-              ref={triggerRef}
-              onClick={toggle}
-              aria-haspopup="menu"
-              aria-expanded={open}
-              aria-controls={id}
-              // Expanded, the visible name and email are the accessible name —
-              // an aria-label that rewords them fails the label-in-name rule.
-              // Collapsed, the avatar is hidden decoration, so a label is the
-              // only name the button can have.
-              aria-label={
-                collapsed ? `${t('nav.account')}: ${displayName}` : undefined
-              }
-              className={`flex items-center rounded-lg text-start transition-colors ${
-                collapsed
-                  ? 'w-full justify-center p-1.5'
-                  : 'w-full gap-2 px-1.5 py-1.5'
-              } ${open ? 'bg-surface-hover' : 'hover:bg-surface-hover'}`}
-            >
-              <span
-                aria-hidden
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-hover text-[11px] font-semibold text-zinc-300"
-              >
-                {displayName[0]?.toUpperCase()}
-              </span>
-              {!collapsed && (
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[12px] text-zinc-200">
-                    {displayName}
-                  </span>
-                  <span className="block truncate text-[10px] text-zinc-500">
-                    {user.email}
-                  </span>
+        >
+          <PopoverMenu
+            align="end"
+            items={menuItems}
+            header={
+              <div className="flex items-center gap-2">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-nexus-600/20 text-[11px] font-semibold text-nexus-300">
+                  {displayName[0]?.toUpperCase()}
                 </span>
-              )}
-              {!collapsed && (
-                <IconChevronUpDown className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
-              )}
-            </button>
-          )}
-        />
+                <div className="min-w-0">
+                  <p className="truncate text-[12px] text-zinc-200">
+                    {displayName}
+                  </p>
+                  <p className="truncate text-[10px] text-zinc-500">
+                    {user.email}
+                  </p>
+                </div>
+              </div>
+            }
+            trigger={({ open, toggle, triggerRef, id }) => (
+              <button
+                ref={triggerRef}
+                onClick={toggle}
+                aria-haspopup="menu"
+                aria-expanded={open}
+                aria-controls={id}
+                // Expanded, the visible name and email are the accessible name —
+                // an aria-label that rewords them fails the label-in-name rule.
+                // Collapsed, the avatar is hidden decoration, so a label is the
+                // only name the button can have.
+                aria-label={
+                  collapsed ? `${t('nav.account')}: ${displayName}` : undefined
+                }
+                className={`flex min-w-0 items-center rounded-lg text-start transition-colors ${
+                  collapsed
+                    ? 'w-full justify-center p-1.5'
+                    : 'flex-1 gap-2 px-1.5 py-1.5'
+                } ${open ? 'bg-surface-hover' : 'hover:bg-surface-hover'}`}
+              >
+                <span
+                  aria-hidden
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-hover text-[11px] font-semibold text-zinc-300"
+                >
+                  {displayName[0]?.toUpperCase()}
+                </span>
+                {!collapsed && (
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[12px] text-zinc-200">
+                      {displayName}
+                    </span>
+                    <span className="block truncate text-[10px] text-zinc-500">
+                      {user.email}
+                    </span>
+                  </span>
+                )}
+                {!collapsed && (
+                  <IconChevronUpDown className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                )}
+              </button>
+            )}
+          />
+          <NotificationsBell
+            onNavigate={openHref}
+            collapsed={collapsed}
+            iconOnly={!collapsed}
+          />
+        </div>
       </div>
     </aside>
   );

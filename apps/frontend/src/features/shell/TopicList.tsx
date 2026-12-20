@@ -43,7 +43,7 @@ export function TopicList({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center justify-between px-3">
-        <span className="text-[11px] font-medium text-zinc-500">
+        <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
           Your topics
         </span>
         {/* Not "New topic": the gallery's primary action owns that name, and

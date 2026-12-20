@@ -18,7 +18,10 @@ test('workspace -> upload -> index -> streamed chat answer', async ({
   ).toBeVisible();
 
   // --- create a topic ----------------------------------------------------
-  await page.getByRole('button', { name: 'New topic' }).click();
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: 'New topic' })
+    .click();
   await page
     .getByPlaceholder('e.g. Linear algebra, Art history, German B1')
     .fill('E2E Workspace');

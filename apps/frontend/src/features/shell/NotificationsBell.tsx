@@ -43,10 +43,13 @@ function KindIcon({ kind }: { kind: NotificationDTO['kind'] }) {
 export function NotificationsBell({
   onNavigate,
   collapsed = false,
+  iconOnly = false,
 }: {
   onNavigate: (href: string) => void;
   /** Collapsed rail: icon only, no label spilling over the page. */
   collapsed?: boolean;
+  /** Inline icon button (the sidebar footer), with its panel opening inward. */
+  iconOnly?: boolean;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -89,18 +92,20 @@ export function NotificationsBell({
         }
         aria-expanded={open}
         title={t('notifications.title')}
-        className={`relative flex w-full items-center rounded-lg text-[13px] text-zinc-400 transition-colors hover:bg-surface-hover hover:text-zinc-100 ${
-          collapsed ? 'justify-center p-2' : 'gap-2.5 px-3 py-2'
+        className={`relative flex items-center rounded-lg text-[13px] text-zinc-400 transition-colors hover:bg-surface-hover hover:text-zinc-100 ${
+          collapsed || iconOnly
+            ? 'justify-center p-2'
+            : 'w-full gap-2.5 px-3 py-2'
         }`}
       >
         <IconBell />
-        {!collapsed && (
+        {!collapsed && !iconOnly && (
           <span className="hidden md:inline">{t('notifications.title')}</span>
         )}
         {unread > 0 && (
           <span
             className={`inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-nexus-600 px-1 text-[10px] font-semibold text-white ${
-              collapsed
+              collapsed || iconOnly
                 ? 'absolute end-0.5 top-0.5 h-3 min-w-3 text-[8px]'
                 : 'ml-auto'
             }`}
@@ -114,7 +119,9 @@ export function NotificationsBell({
         <div
           role="dialog"
           aria-label={t('notifications.title')}
-          className="absolute bottom-full start-0 z-40 mb-2 w-80 overflow-hidden rounded-xl border border-line bg-popover shadow-2xl"
+          className={`absolute bottom-full z-40 mb-2 w-80 overflow-hidden rounded-xl border border-line bg-popover shadow-2xl ${
+            iconOnly ? 'end-0' : 'start-0'
+          }`}
         >
           <div className="flex items-center justify-between gap-3 border-b border-line px-3 py-2.5">
             <div className="flex items-center gap-2">

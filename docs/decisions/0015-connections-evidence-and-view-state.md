@@ -1121,6 +1121,32 @@ light page) 3.97. The light theme now maps state 300/400 to the 800 shades
 (#92400e, #991b1b, #065f46) and maps `red/amber/emerald-950` to their 50-tints so
 alerts read as light cards rather than dark-red panels at 30 % alpha.
 
+### 60. One brand, one primary action, one footer band in the rail
+
+The rail was reworked: header = braid mark + app name (home) + collapse toggle;
+a full-width **New topic** button (opens the topics gallery with the create form
+ready); the four destinations; **Your topics** and **Chats** with one shared
+section-header style; and a single footer band holding the account menu and the
+notification bell (the bell gained an `iconOnly` variant whose panel opens
+inward). The duplicate brand lockup at the foot of the rail is gone, and the
+chat rows lost their workspace-initial circle, which was noise beside the title.
+
+Two defects were fixed on the way: the accessibility pass had dropped the
+`<aside>`'s width/border/background classes when it added `aria-label` (the rail
+worked by content width and looked right only because 248 px was close to what
+the content measured), and the rail column's wrapper had no `h-full`, so adding
+the New topic button pushed the footer 42 px below the viewport.
+
+**Why:** the rail is the most-seen surface in the app; a second wordmark, a
+decorative initial per chat and two bordered footer rows were three kinds of
+chrome for no function. A visible primary action is the difference between "the
+rail is a map" and "the rail is a place to start".
+
+**Consequences:** Home's hero **New topic** and the rail's share an accessible
+name; the five browser specs that clicked it now scope to `<main>`. Collapsed,
+the rail shows the mark-only header, the plus button, icons, the avatar and the
+bell.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

@@ -51,7 +51,10 @@ test('pwa: installable shell and offline review that syncs', async ({
   // The database is reused between runs, so the name must be unique: looking
   // up by name would otherwise pick a workspace from a previous run.
   const workspaceName = `Offline Review E2E ${Date.now()}`;
-  await page.getByRole('button', { name: 'New topic' }).click();
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: 'New topic' })
+    .click();
   await page
     .getByPlaceholder('e.g. Linear algebra, Art history, German B1')
     .fill(workspaceName);
