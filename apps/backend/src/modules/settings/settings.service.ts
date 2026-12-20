@@ -412,6 +412,16 @@ export const SETTING_DEFS: SettingDef[] = [
     group: 'study',
   },
   {
+    key: 'study.streakGrace',
+    label: 'Streak grace day',
+    description:
+      'When on, one missed day inside a streak run is bridged instead of breaking the streak — once per run, not per week.',
+    type: 'boolean',
+    env: 'STUDY_STREAK_GRACE',
+    default: 'true',
+    group: 'study',
+  },
+  {
     key: 'auth.sessionTtlDays',
     label: 'Session lifetime (days)',
     description: 'How long login sessions stay valid.',

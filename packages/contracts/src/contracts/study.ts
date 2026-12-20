@@ -123,6 +123,8 @@ export const studyProgressSchema = z.object({
   goalMet: z.boolean(),
   /** A streak exists from yesterday but today has no review yet. */
   streakAtRisk: z.boolean(),
+  /** One missed day inside the run was bridged by a grace day. */
+  streakGraceUsed: z.boolean(),
   /** The last 14 days, oldest first, zeros included. */
   history: z.array(studyHistoryDaySchema),
 });

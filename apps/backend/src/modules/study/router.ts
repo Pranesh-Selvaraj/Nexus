@@ -31,8 +31,11 @@ import {
 import { protectedProcedure, t } from '../../platform/auth/context.js';
 import { assertWorkspaceAccessTrpc } from '../workspaces/access.trpc.js';
 import { getOrCreateDefaultDeck } from './deck.service.js';
-import { computeStreak } from './fsrs.service.js';
-import { getSettingNumber } from '../settings/settings.service.js';
+import { evaluateStreak } from './fsrs.service.js';
+import {
+  getSettingBoolean,
+  getSettingNumber,
+} from '../settings/settings.service.js';
 import { loadDocumentText } from '../documents/source-text.service.js';
 import { listDueCards, submitCardReview, toCardDTO } from './review.service.js';
 import { generateCardsFromText } from './study.service.js';
@@ -169,7 +172,9 @@ export const studyRouter = t.router({
         (await getSettingNumber('study.dailyGoal')) || 20,
       );
       const reviewsToday = Number(reviewRow?.reviews_today ?? 0);
-      const streakDays = computeStreak(days);
+      const grace = await getSettingBoolean('study.streakGrace');
+      const streak = evaluateStreak(days, new Date(), grace ? 1 : 0);
+      const streakDays = streak.days;
 
       return {
         totalCards: Number(cardRow?.total_cards ?? 0),
@@ -186,6 +191,7 @@ export const studyRouter = t.router({
         goalMet: reviewsToday >= dailyGoal,
         // A streak from yesterday is alive but unprotected until today is done.
         streakAtRisk: streakDays > 0 && reviewsToday === 0,
+        streakGraceUsed: streak.graceUsed,
         history,
       };
     }),

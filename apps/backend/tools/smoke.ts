@@ -1088,11 +1088,13 @@ try {
     'study.progress reports the daily goal and streak state',
     progress.body?.result?.data?.dailyGoal === 20 &&
       progress.body?.result?.data?.goalMet === false &&
-      progress.body?.result?.data?.streakAtRisk === false,
+      progress.body?.result?.data?.streakAtRisk === false &&
+      progress.body?.result?.data?.streakGraceUsed === false,
     {
       goal: progress.body?.result?.data?.dailyGoal,
       met: progress.body?.result?.data?.goalMet,
       risk: progress.body?.result?.data?.streakAtRisk,
+      grace: progress.body?.result?.data?.streakGraceUsed,
     },
   );
 
@@ -1102,7 +1104,8 @@ try {
   print(
     'dashboard.overview reports the daily goal and global streak',
     overviewGoal.body?.result?.data?.totals?.dailyGoal === 20 &&
-      (overviewGoal.body?.result?.data?.totals?.streakDays ?? 0) >= 1,
+      (overviewGoal.body?.result?.data?.totals?.streakDays ?? 0) >= 1 &&
+      overviewGoal.body?.result?.data?.totals?.streakGraceUsed === false,
     {
       goal: overviewGoal.body?.result?.data?.totals?.dailyGoal,
       streak: overviewGoal.body?.result?.data?.totals?.streakDays,

@@ -95,6 +95,7 @@ export function HomePage({
   const words = data?.totals.wordsIngested ?? 0;
   const dailyGoal = data?.totals.dailyGoal ?? 20;
   const streakDays = data?.totals.streakDays ?? 0;
+  const streakGraceUsed = data?.totals.streakGraceUsed ?? false;
   const goalPct = Math.min(
     100,
     Math.round((reviewsToday / Math.max(1, dailyGoal)) * 100),
@@ -242,7 +243,9 @@ export function HomePage({
                   title={
                     reviewsToday === 0
                       ? 'Review one card today to keep the streak'
-                      : 'Consecutive days with a review'
+                      : streakGraceUsed
+                        ? 'Consecutive days with a review; one missed day was bridged'
+                        : 'Consecutive days with a review'
                   }
                   className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
                     reviewsToday === 0
@@ -252,6 +255,7 @@ export function HomePage({
                 >
                   {streakDays}-day streak
                   {reviewsToday === 0 ? ' · at risk' : ''}
+                  {streakGraceUsed ? ' · grace used' : ''}
                 </span>
               )}
             </div>

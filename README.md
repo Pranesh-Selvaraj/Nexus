@@ -592,6 +592,8 @@ The **Search** button in a topic's header opens a dialog that finds a term in th
 
 ### Daily goal and streak
 
+A streak is one day with at least one review. **One missed day inside a run is bridged** by a grace day (Settings → Tutor & prompts → _Streak grace day_, on by default; `STUDY_STREAK_GRACE`) — once per run, not per week, so a second gap or a two-day gap ends it. The streak counts reviewed days, not the bridged day, and Home's chip says `· grace used` when one was spent. Turn the setting off for a strict streak.
+
 **Settings → Tutor & prompts → Daily review goal** (default 20, `STUDY_DAILY_GOAL`) sets what counts as a full study day. **Home** shows a progress bar and `X of 20 reviews today` next to a `N-day streak` chip (across every topic — the streak is a habit, not a per-topic figure); the Practice dashboard shows the same bar for the topic and says _"Review one card today to keep your N-day streak"_ when the streak is alive from yesterday but today has no review yet.
 
 ### Decks show how they are doing

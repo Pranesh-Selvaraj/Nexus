@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   computeStreak,
+  evaluateStreak,
   emptySchedule,
   previewIntervals,
   scheduleReview,
@@ -120,5 +121,45 @@ describe('computeStreak', () => {
         NOW,
       ),
     ).toBe(1);
+  });
+});
+
+describe('evaluateStreak (grace day)', () => {
+  it('bridges one missed day when grace is available', () => {
+    // Reviewed Oct 1, skipped Sep 30, reviewed Sep 29 and 28.
+    const result = evaluateStreak(
+      ['2026-10-01', '2026-09-29', '2026-09-28'],
+      NOW,
+      1,
+    );
+    expect(result).toEqual({ days: 3, graceUsed: true });
+  });
+
+  it('does not bridge a gap without grace', () => {
+    expect(
+      evaluateStreak(['2026-10-01', '2026-09-29', '2026-09-28'], NOW, 0),
+    ).toEqual({ days: 1, graceUsed: false });
+  });
+
+  it('bridges only once per run', () => {
+    // Two separate one-day gaps: the second one ends the run.
+    expect(
+      evaluateStreak(
+        ['2026-10-01', '2026-09-29', '2026-09-26', '2026-09-25'],
+        NOW,
+        1,
+      ),
+    ).toEqual({ days: 2, graceUsed: true });
+  });
+
+  it('does not bridge a two-day gap', () => {
+    expect(
+      evaluateStreak(['2026-10-01', '2026-09-28', '2026-09-27'], NOW, 1),
+    ).toEqual({ days: 1, graceUsed: false });
+  });
+
+  it('counts reviewed days, not the bridged day', () => {
+    const result = evaluateStreak(['2026-10-01', '2026-09-29'], NOW, 1);
+    expect(result.days).toBe(2);
   });
 });

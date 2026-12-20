@@ -8,8 +8,11 @@ import type {
 
 import { db } from '../../platform/db/index.js';
 import { protectedProcedure, t } from '../../platform/auth/context.js';
-import { computeStreak } from '../study/fsrs.service.js';
-import { getSettingNumber } from '../settings/settings.service.js';
+import { evaluateStreak } from '../study/fsrs.service.js';
+import {
+  getSettingBoolean,
+  getSettingNumber,
+} from '../settings/settings.service.js';
 
 interface TopicRow {
   id: string;
@@ -154,6 +157,12 @@ export const dashboardRouter = t.router({
           .rows[0]?.reviews_today ?? 0,
       );
 
+      const streak = evaluateStreak(
+        await reviewDays(ctx.user.id),
+        new Date(),
+        (await getSettingBoolean('study.streakGrace')) ? 1 : 0,
+      );
+
       const wordsResult = await db.execute(
         sql`
           SELECT COALESCE(SUM((d.metadata->>'wordCount')::bigint), 0)::bigint AS words
@@ -184,7 +193,8 @@ export const dashboardRouter = t.router({
             1,
             (await getSettingNumber('study.dailyGoal')) || 20,
           ),
-          streakDays: computeStreak(await reviewDays(ctx.user.id)),
+          streakDays: streak.days,
+          streakGraceUsed: streak.graceUsed,
           reviewsToday,
           wordsIngested,
         },

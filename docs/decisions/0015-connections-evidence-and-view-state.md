@@ -1058,6 +1058,24 @@ breakdown is top-20 by tokens, and the usage browser spec's own topic was pushed
 out once the suite had more than twenty answered topics in a day — scoping the
 summary makes the assertion deterministic and the endpoint more useful.
 
+### 58. A streak bridges exactly one missed day, once per run
+
+`evaluateStreak(days, now, graceDays)` replaces `computeStreak` as the real
+implementation (the old function is a wrapper with zero grace): a gap of two
+calendar days between review days is bridged when grace is available, sets
+`graceUsed`, and is spent for the rest of the run. A second gap, or a longer one,
+ends the run. Grace is one per run rather than per week — a streak is a habit, not
+a subscription. `study.streakGrace` (boolean, default true) turns it off.
+
+**Why:** one bad day should not erase weeks of work, and a run that needs a
+perfect record is abandoned rather than repaired. The count stays the number of
+days actually reviewed, so the number never inflates.
+
+**Consequences:** `study.progress` and `dashboard.overview.totals` expose
+`streakGraceUsed`; Home's chip says `· grace used` and the Practice dashboard
+explains it. `streakAtRisk` keeps its meaning: today is empty but the run is
+alive — reviewing today keeps the streak without spending grace.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

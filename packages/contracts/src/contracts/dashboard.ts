@@ -40,6 +40,8 @@ export const dashboardOverviewSchema = z.object({
     dailyGoal: z.number().int().positive(),
     /** Consecutive days with at least one review, across every topic. */
     streakDays: z.number().int().nonnegative(),
+    /** One missed day inside the streak was bridged by a grace day. */
+    streakGraceUsed: z.boolean(),
     reviewsToday: z.number().int().nonnegative(),
     wordsIngested: z.number().int().nonnegative(),
   }),

@@ -67,28 +67,67 @@ export function startOfUtcDay(now: Date = new Date()): Date {
   );
 }
 
+export interface StreakEvaluation {
+  /** Days counted in the current run (review days, grace days excluded). */
+  days: number;
+  /** True when one missed day inside the run was bridged. */
+  graceUsed: boolean;
+}
+
 /**
- * Consecutive review days ending today or yesterday. `days` are UTC dates in
- * descending order (as returned by a DISTINCT query).
+ * The streak run ending today or yesterday, optionally bridging **one** missed
+ * day ("grace day").
+ *
+ * `days` are UTC dates (order does not matter). A gap of exactly two calendar
+ * days between review days means one day was missed: with grace available the
+ * run continues and `graceUsed` is set; a second gap — or a longer one — ends
+ * the run. Grace is one per run, not per week: the streak is still a habit, not
+ * a subscription.
  */
-export function computeStreak(days: string[], now: Date = new Date()): number {
+export function evaluateStreak(
+  days: string[],
+  now: Date = new Date(),
+  graceDays = 0,
+): StreakEvaluation {
   const unique = [...new Set(days)].sort().reverse();
-  if (unique.length === 0) return 0;
+  if (unique.length === 0) return { days: 0, graceUsed: false };
 
   const today = startOfUtcDay(now).toISOString().slice(0, 10);
   const yesterday = new Date(startOfUtcDay(now).getTime() - 86_400_000)
     .toISOString()
     .slice(0, 10);
-  if (unique[0] !== today && unique[0] !== yesterday) return 0;
+  if (unique[0] !== today && unique[0] !== yesterday) {
+    return { days: 0, graceUsed: false };
+  }
 
-  let streak = 1;
+  let daysCounted = 1;
+  let graceUsed = false;
+  let graceLeft = Math.max(0, graceDays);
   for (let i = 1; i < unique.length; i += 1) {
     const previous = new Date(`${unique[i - 1]}T00:00:00Z`).getTime();
     const current = new Date(`${unique[i]}T00:00:00Z`).getTime();
-    if (previous - current !== 86_400_000) break;
-    streak += 1;
+    const gapDays = Math.round((previous - current) / 86_400_000);
+    if (gapDays === 1) {
+      daysCounted += 1;
+      continue;
+    }
+    if (gapDays === 2 && graceLeft > 0) {
+      graceLeft -= 1;
+      graceUsed = true;
+      daysCounted += 1;
+      continue;
+    }
+    break;
   }
-  return streak;
+  return { days: daysCounted, graceUsed };
+}
+
+/**
+ * Consecutive review days ending today or yesterday. `days` are UTC dates in
+ * descending order (as returned by a DISTINCT query).
+ */
+export function computeStreak(days: string[], now: Date = new Date()): number {
+  return evaluateStreak(days, now).days;
 }
 
 // ---------------------------------------------------------------------------

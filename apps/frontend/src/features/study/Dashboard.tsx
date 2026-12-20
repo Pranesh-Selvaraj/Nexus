@@ -74,11 +74,15 @@ export function Dashboard({
               Daily goal: {data.reviewsToday} of {data.dailyGoal} reviews
               {data.goalMet ? ' — done for today 🎉' : ''}
             </p>
-            {data.streakAtRisk && (
+            {data.streakAtRisk ? (
               <p className="text-[11px] text-amber-300">
                 Review one card today to keep your {data.streakDays}-day streak.
               </p>
-            )}
+            ) : data.streakGraceUsed ? (
+              <p className="text-[11px] text-zinc-500">
+                One missed day in this streak was bridged by a grace day.
+              </p>
+            ) : null}
           </div>
           <div
             className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-800"

@@ -42,6 +42,7 @@ const KEYS: Array<[string, string]> = [
   ['chat.persona', 'tutor'],
   // Study pacing belongs with the tutor settings, not in "Other".
   ['study.dailyGoal', 'tutor'],
+  ['study.streakGrace', 'tutor'],
   ['prompt.system', 'tutor'],
   // vision
   ['vision.enabled', 'vision'],
@@ -95,8 +96,8 @@ describe('settings sections', () => {
     expect(misplaced).toEqual([]);
   });
 
-  it('covers every key the backend registers (57 settings)', () => {
-    expect(KEYS).toHaveLength(57);
+  it('covers every key the backend registers (58 settings)', () => {
+    expect(KEYS).toHaveLength(58);
     expect(new Set(KEYS.map(([key]) => key)).size).toBe(KEYS.length);
   });
 
