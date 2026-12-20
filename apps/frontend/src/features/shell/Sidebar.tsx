@@ -137,11 +137,7 @@ export function Sidebar({
   });
 
   return (
-    <aside
-      className={`flex h-full shrink-0 flex-col border-e border-line bg-rail transition-[width] duration-150 ${
-        collapsed ? 'w-[56px]' : 'w-[248px]'
-      }`}
-    >
+    <aside aria-label="Sidebar">
       {/* Brand */}
       <div
         className={`flex items-center py-3 ${collapsed ? 'flex-col gap-1.5 px-2' : 'justify-between px-3'}`}
@@ -313,14 +309,23 @@ export function Sidebar({
               aria-haspopup="menu"
               aria-expanded={open}
               aria-controls={id}
-              aria-label={t('nav.account')}
+              // Expanded, the visible name and email are the accessible name —
+              // an aria-label that rewords them fails the label-in-name rule.
+              // Collapsed, the avatar is hidden decoration, so a label is the
+              // only name the button can have.
+              aria-label={
+                collapsed ? `${t('nav.account')}: ${displayName}` : undefined
+              }
               className={`flex items-center rounded-lg text-start transition-colors ${
                 collapsed
                   ? 'w-full justify-center p-1.5'
                   : 'w-full gap-2 px-1.5 py-1.5'
               } ${open ? 'bg-surface-hover' : 'hover:bg-surface-hover'}`}
             >
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-hover text-[11px] font-semibold text-zinc-300">
+              <span
+                aria-hidden
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-hover text-[11px] font-semibold text-zinc-300"
+              >
                 {displayName[0]?.toUpperCase()}
               </span>
               {!collapsed && (

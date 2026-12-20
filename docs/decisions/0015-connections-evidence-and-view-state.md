@@ -1076,6 +1076,35 @@ days actually reviewed, so the number never inflates.
 explains it. `streakAtRisk` keeps its meaning: today is empty but the run is
 alive — reviewing today keeps the streak without spending grace.
 
+### 59. axe-core in the browser suite, with zero violations as the bar
+
+`@axe-core/playwright` runs its default WCAG 2 A/AA rules on `/`, `/topics`,
+`/settings`, a topic's Learn view and its Practice dashboard; the spec fails on
+any violation. It found and the same change fixed:
+
+- **Contrast**: the stock zinc 500/600 tokens were 4.1 and 2.3 on `#09090b`. Both
+  are overridden in `@theme` (dark: `#9494a0`, `#84848f`; light: `#62687a`,
+  `#5b6170`) — a token fix, not twenty per-component colour edits.
+- **Label in name**: buttons whose aria-label reworded their visible text (the
+  account button, the model chip, the `⋯` menus, the week strip). The account
+  button now takes its name from its content when expanded and only labels
+  itself when collapsed; the week strip carries an `sr-only` date + count before
+  the visible weekday, because an `aria-label` would have to repeat the visible
+  text verbatim.
+- **Critical labels**: the settings slider and its number input had none; the
+  upload file inputs had none.
+- **Landmarks and headings**: the sidebar, history and sources `<aside>`s share
+  one role, so each got a name; the chat header is an `<h2>` (the topic page owns
+  the `<h1>`); the sources rail no longer skips a level.
+
+**Why a test rather than a checklist:** every one of these came back after a
+redesign at least once; a rule set in CI catches the next regression at the
+component that introduced it.
+
+**Consequences:** the run covers the dark theme and the default viewport; the
+light theme and dialogs are not asserted yet (recorded as a limitation, not an
+oversight).
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

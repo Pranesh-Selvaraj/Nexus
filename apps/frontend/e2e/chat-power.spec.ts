@@ -81,7 +81,9 @@ test('chat: capability gating and a per-conversation model that persists', async
   // The mock provider lists models but declares no capabilities, so the chip
   // exists and the effort control must not — that is the rule that keeps us
   // from sending a field the provider never advertised.
-  const modelChip = page.getByRole('button', { name: 'Model', exact: true });
+  // The chip's name includes the visible model (label-in-name), so match the
+  // prefix rather than the bare word.
+  const modelChip = page.getByRole('button', { name: /^Model: / });
   await expect(modelChip).toBeVisible();
   await expect(
     page.getByRole('group', { name: 'Reasoning effort' }),
@@ -120,7 +122,7 @@ test('chat: capability gating and a per-conversation model that persists', async
   expect(listed.result.data[0]?.model).toBe(chosen);
 
   await page.reload({ waitUntil: 'networkidle' });
-  await expect(
-    page.getByRole('button', { name: 'Model', exact: true }),
-  ).toContainText(chosen);
+  await expect(page.getByRole('button', { name: /^Model: / })).toContainText(
+    chosen,
+  );
 });

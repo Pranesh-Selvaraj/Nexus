@@ -181,6 +181,7 @@ export function ComposerSources({
           <input
             ref={fileRef}
             type="file"
+            aria-label="Add a source file"
             data-testid="composer-source-file"
             className="hidden"
             onChange={(event) => {

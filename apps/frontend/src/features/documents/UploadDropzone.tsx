@@ -202,7 +202,7 @@ export function UploadDropzone({ workspaceId }: Props) {
               : 'border-zinc-700 hover:border-zinc-500'
         }`}
       >
-        <input {...getInputProps()} />
+        <input {...getInputProps({ 'aria-label': 'Upload sources' })} />
         {uploading ? (
           <p className="text-sm text-zinc-300">Uploading...</p>
         ) : isDragActive ? (

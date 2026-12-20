@@ -1524,6 +1524,7 @@ function Field({
           <div className="flex items-center gap-2.5">
             <input
               type="range"
+              aria-label={def.label}
               disabled={disabled}
               min={def.min}
               max={def.max}
@@ -1534,6 +1535,7 @@ function Field({
             />
             <input
               type="number"
+              aria-label={`${def.label} (number)`}
               disabled={disabled}
               min={def.min}
               max={def.max}

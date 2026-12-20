@@ -173,7 +173,7 @@ export function TopicActionsMenu({
                 : 'text-zinc-500 hover:text-zinc-200 group-hover:text-zinc-300'
             }`}
           >
-            ⋯
+            <span aria-hidden>⋯</span>
           </button>
         )}
       />

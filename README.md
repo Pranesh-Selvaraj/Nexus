@@ -583,6 +583,10 @@ Home opens with one sentence across every topic: how many cards are due, how man
 
 The **Search** button in a topic's header opens a dialog that finds a term in the topic's **sources** and its **chats** at once. A source hit shows the document, the page and the line the term appears on; clicking it opens the document in the reading pane at that page. A chat hit shows the conversation and the line; clicking it opens the conversation. Matching is a case-insensitive substring, so it works in any language and does not depend on a stemmer; two characters minimum. `usage.summary` also accepts an optional `workspaceId` to scope the usage breakdown to one topic.
 
+### Accessibility checks
+
+`e2e/a11y.spec.ts` runs axe-core's default (WCAG 2 A/AA) rule set over the shell pages (Home, Topics, Settings) and over a topic's Learn view and Practice dashboard; **zero violations** is the bar. The pass that introduced it fixed what axe found: muted text tokens (`zinc-500/600`) were below 4.5:1 on the dark surfaces and were lightened (and darkened in the light theme); the account, model-picker, ⋯-menu and week-day buttons had accessible names that didn't contain their visible text; the temperature slider and number input had no labels; the upload inputs had no names; two `<aside>` landmarks shared a role with no label; the chat header was a second `<h1>`; and the sources rail skipped a heading level.
+
 ### Keyboard and focus
 
 - **One focus ring everywhere.** Buttons, links, tabs, menu items and radios draw a 2 px accent-coloured ring on keyboard focus (`:focus-visible`), so the cursor never disappears. Components with their own stronger ring keep it.

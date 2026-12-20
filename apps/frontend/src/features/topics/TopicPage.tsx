@@ -535,6 +535,7 @@ export function TopicPage({
           />
         )}
         <aside
+          aria-label="Topic sources"
           className={`max-h-[45vh] w-full shrink-0 flex-col overflow-y-auto border-t border-zinc-800 bg-zinc-900/30 xl:max-h-none xl:w-80 xl:border-l xl:border-t-0 ${
             groundedChat && !(reading && sourceMode === 'docked')
               ? 'flex'

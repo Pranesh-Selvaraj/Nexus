@@ -126,7 +126,7 @@ export function ConversationActionsMenu({
                 : 'text-zinc-600 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100'
             } hover:text-zinc-200`}
           >
-            ⋯
+            <span aria-hidden>⋯</span>
           </button>
         )}
       />

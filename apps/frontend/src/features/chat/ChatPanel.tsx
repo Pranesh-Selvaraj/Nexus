@@ -1243,7 +1243,10 @@ export function ChatPanel({
       <div className="flex min-h-0 flex-1">
         {/* Conversation history (desktop); on smaller screens the header
             exposes a conversation picker instead. */}
-        <aside className="hidden w-60 shrink-0 flex-col border-r border-zinc-800 bg-zinc-900/40 lg:flex">
+        <aside
+          aria-label="Conversation history"
+          className="hidden w-60 shrink-0 flex-col border-r border-zinc-800 bg-zinc-900/40 lg:flex"
+        >
           <div className="border-b border-zinc-800 p-3">
             <button
               onClick={newChat}
@@ -1381,13 +1384,14 @@ export function ChatPanel({
           {/* Header */}
           <div className="flex items-start justify-between gap-3 border-b border-zinc-800 px-4 py-3 md:px-6 md:py-4">
             <div className="min-w-0 flex-1">
-              <h1
+              {/* h2: the topic page owns the h1. */}
+              <h2
                 dir="auto"
                 className="truncate text-base font-bold md:text-lg"
                 title={activeTitle ?? workspaceName}
               >
                 {activeTitle ?? workspaceName}
-              </h1>
+              </h2>
               <p className="text-xs text-zinc-500">
                 {!grounded
                   ? 'Plain chat · answers come from the model, not your documents'
@@ -2321,7 +2325,7 @@ export function ChatPanel({
                     <button
                       type="button"
                       onClick={() => setModelPickerOpen((open) => !open)}
-                      aria-label="Model"
+                      aria-label={`Model: ${model || selectedCapability?.id || 'default model'}`}
                       aria-haspopup="listbox"
                       aria-expanded={modelPickerOpen}
                       title={model || selectedCapability?.id || 'default model'}

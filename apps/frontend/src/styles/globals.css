@@ -23,6 +23,11 @@
    instead of hunting for inverted copies of each class.
    --------------------------------------------------------------------------- */
 @theme {
+  /* Muted text has to clear WCAG AA (4.5:1) on the dark surfaces it sits on.
+     The stock zinc 500/600 are 4.1 and 2.3 against #09090b, so both are lifted
+     to the lightest values that still read as secondary and tertiary. */
+  --color-zinc-500: #9494a0;
+  --color-zinc-600: #84848f;
   --color-rail: #0a0a0b;
   --color-popover: #141416;
   --color-surface: rgb(255 255 255 / 0.025);
@@ -125,8 +130,8 @@
   --color-zinc-900: #eef0f4;
   --color-zinc-800: #e2e6ec;
   --color-zinc-700: #cfd5df;
-  --color-zinc-600: #98a0ad;
-  --color-zinc-500: #6b7280;
+  --color-zinc-600: #5b6170;
+  --color-zinc-500: #62687a;
   --color-zinc-400: #4b5563;
   --color-zinc-300: #374151;
   --color-zinc-200: #1f2430;

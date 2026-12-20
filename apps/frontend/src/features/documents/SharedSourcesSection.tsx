@@ -77,9 +77,9 @@ export function SharedSourcesSection({
       className="mt-3 border-t border-line px-3 pt-3"
     >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+        <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
           From other topics
-        </h3>
+        </h2>
         <span className="text-[10px] text-zinc-600">
           {shared.length} shared
         </span>

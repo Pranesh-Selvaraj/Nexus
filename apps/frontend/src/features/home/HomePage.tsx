@@ -317,11 +317,17 @@ export function HomePage({
                   <button
                     key={date}
                     onClick={onOpenCalendar}
-                    aria-label={`${date}: ${count} ${t('calendar.legendDue')}`}
+                    // The name is the button's own content: a screen-reader-only
+                    // date and count followed by the visible weekday and day.
+                    // An aria-label would have to contain the visible text
+                    // verbatim to pass the label-in-name rule.
                     className={`flex min-w-[3.2rem] flex-col items-center gap-1 rounded-lg px-2 py-1.5 transition-colors ${
                       isToday ? 'bg-nexus-600/15' : 'hover:bg-surface-hover'
                     }`}
                   >
+                    <span className="sr-only">
+                      {date}: {count} {t('calendar.legendDue')}
+                    </span>
                     <span className="text-[9px] uppercase tracking-wide text-zinc-600">
                       {weekdayShort(date)}
                     </span>
