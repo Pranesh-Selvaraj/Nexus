@@ -799,6 +799,23 @@ are validated against the workspace, so the endpoint cannot author questions. Th
 Quizzes list invalidates `weakSpots` when an attempt is submitted, otherwise the
 list would show the cache from before the attempt (caught by the browser spec).
 
+### 44. Conversation actions use the same menu as topic rows
+
+`chat.rename` (editor) plus the existing `chat.archive` and `chat.delete` are
+surfaced through `ConversationActionsMenu`, mounted on the rail's recent chats and
+on the History rows (active and archived). It is the same portalled `PopoverMenu`
+the topic rows use, opened by the `⋯` button or a right-click.
+
+**Why:** a conversation is the other list people scan constantly, and "what is
+this one? rename it / archive it / delete it" is the same need the topic menu
+answered. Archive stays the reversible choice; delete confirms with the title.
+
+**Consequences:** the actions button is labelled `Actions for <title>`, which puts
+the title in the accessible name — a `getByLabel('Sentence')` in another spec then
+matched a chat titled "…in one sentence?" as well as the dictation input. The
+specs use exact matching; the menu's label pattern is unchanged for consistency
+with topics.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

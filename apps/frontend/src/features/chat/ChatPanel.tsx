@@ -26,7 +26,6 @@ import {
   PlusIcon,
   SendIcon,
   StopIcon,
-  TrashIcon,
 } from './icons';
 import { CommandMenu } from './CommandMenu';
 import { PromptVariables } from './PromptVariables';
@@ -47,6 +46,7 @@ import {
   promptCommand,
 } from './commands';
 import { EvidenceDock } from './EvidenceDock';
+import { ConversationActionsMenu } from './ConversationActionsMenu';
 import { StructuredAnswer } from './StructuredAnswer';
 import { ComparePanel, type CompareColumn } from './ComparePanel';
 import { parseStructuredAnswers } from './structured';
@@ -419,6 +419,8 @@ export function ChatPanel({
     },
   });
   const [tagDraft, setTagDraft] = useState('');
+  // Which history row's actions menu is open (button or right-click).
+  const [menuFor, setMenuFor] = useState<string | null>(null);
   const archiveConversation = trpc.chat.archive.useMutation({
     onSuccess: () => {
       void utils.chat.listByWorkspace.invalidate({ workspaceId });
@@ -430,19 +432,6 @@ export function ChatPanel({
     messageId: string;
     text: string;
   } | null>(null);
-
-  const deleteConversation = trpc.chat.delete.useMutation({
-    onSuccess: (_, variables) => {
-      if (variables.conversationId === activeConversationId) {
-        setActiveConversationId(null);
-        setMessages([]);
-      }
-      void conversations.refetch();
-      void utils.chat.recent.invalidate();
-    },
-    onError: (err) =>
-      toast.push({ kind: 'error', message: `Delete failed: ${err.message}` }),
-  });
 
   const feedbackMutation = trpc.chat.feedback.useMutation({
     onError: (err) =>
@@ -1221,7 +1210,14 @@ export function ChatPanel({
             )}
             <div className="space-y-1">
               {activeConversations.map((conversation) => (
-                <div key={conversation.id} className="group relative">
+                <div
+                  key={conversation.id}
+                  className="group relative flex items-center"
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    setMenuFor(conversation.id);
+                  }}
+                >
                   <button
                     onClick={() => {
                       setActiveConversationId(conversation.id);
@@ -1232,7 +1228,7 @@ export function ChatPanel({
                     // Switching mid-stream would show the live answer in the
                     // wrong conversation and invalidate the wrong query.
                     disabled={streaming}
-                    className={`flex w-full flex-col gap-0.5 rounded-lg px-3 py-2 text-left transition-colors disabled:opacity-60 ${
+                    className={`flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg px-3 py-2 text-left transition-colors disabled:opacity-60 ${
                       activeConversationId === conversation.id
                         ? 'bg-nexus-600/20 text-nexus-200 ring-1 ring-nexus-600/40'
                         : 'text-zinc-300 hover:bg-zinc-800'
@@ -1254,21 +1250,22 @@ export function ChatPanel({
                         : ''}
                     </span>
                   </button>
-                  <button
-                    title="Delete conversation"
-                    aria-label="Delete conversation"
-                    disabled={streaming}
-                    onClick={() => {
-                      if (confirm(`Delete this conversation?`)) {
-                        deleteConversation.mutate({
-                          conversationId: conversation.id,
-                        });
+                  <ConversationActionsMenu
+                    conversation={{
+                      id: conversation.id,
+                      title: conversation.title,
+                    }}
+                    open={menuFor === conversation.id}
+                    onOpenChange={(open) =>
+                      setMenuFor(open ? conversation.id : null)
+                    }
+                    onDeleted={(id) => {
+                      if (id === activeConversationId) {
+                        setActiveConversationId(null);
+                        setMessages([]);
                       }
                     }}
-                    className="absolute right-2 top-1/2 hidden -translate-y-1/2 rounded p-1 text-zinc-500 hover:bg-zinc-700 hover:text-red-400 group-hover:block disabled:opacity-40"
-                  >
-                    <TrashIcon className="h-3.5 w-3.5" />
-                  </button>
+                  />
                 </div>
               ))}
             </div>
@@ -1282,7 +1279,7 @@ export function ChatPanel({
                   {archived.map((conversation) => (
                     <div
                       key={conversation.id}
-                      className="flex items-center gap-1 rounded-lg px-2 py-1"
+                      className="group flex items-center gap-1 rounded-lg px-2 py-1"
                     >
                       <span className="min-w-0 flex-1 truncate text-[12px] text-zinc-500">
                         {conversation.title}
@@ -1300,6 +1297,23 @@ export function ChatPanel({
                       >
                         Restore
                       </button>
+                      <ConversationActionsMenu
+                        conversation={{
+                          id: conversation.id,
+                          title: conversation.title,
+                          archived: true,
+                        }}
+                        open={menuFor === conversation.id}
+                        onOpenChange={(open) =>
+                          setMenuFor(open ? conversation.id : null)
+                        }
+                        onDeleted={(id) => {
+                          if (id === activeConversationId) {
+                            setActiveConversationId(null);
+                            setMessages([]);
+                          }
+                        }}
+                      />
                     </div>
                   ))}
                 </div>

@@ -1,4 +1,7 @@
+import { useState } from 'react';
+
 import { trpc } from '../../platform/trpc';
+import { ConversationActionsMenu } from '../chat/ConversationActionsMenu';
 import { ConversationPreviewBody, HoverPreview } from './HoverPreview';
 
 /**
@@ -17,6 +20,8 @@ export function RecentChats({
   activeConversationId: string | null;
 }) {
   const recent = trpc.chat.recent.useQuery(undefined);
+  // Which row's menu is open; right-click sets it too.
+  const [menuFor, setMenuFor] = useState<string | null>(null);
 
   const chats = recent.data ?? [];
   if (chats.length === 0) return null;
@@ -41,35 +46,48 @@ export function RecentChats({
             label={`Preview: ${chat.title}`}
             content={() => <ConversationPreview chatId={chat.id} chat={chat} />}
           >
-            <button
-              onClick={() => onOpenConversation(chat.id)}
-              title={`${chat.title} · ${chat.workspaceName}`}
-              className={`flex w-full min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-start text-[12px] transition-colors ${
-                activeConversationId === chat.id
-                  ? 'bg-surface-hover text-zinc-100'
-                  : 'text-zinc-400 hover:bg-surface-hover hover:text-zinc-100'
-              }`}
+            <div
+              className="group flex min-w-0 items-center rounded-lg transition-colors hover:bg-surface-hover"
+              onContextMenu={(event) => {
+                event.preventDefault();
+                setMenuFor(chat.id);
+              }}
             >
-              <span dir="auto" className="min-w-0 flex-1 truncate">
-                {chat.title}
-              </span>
-              {!chat.grounded && (
-                <span
-                  aria-label="Plain chat, no sources"
-                  title="Plain chat: no sources"
-                  className="shrink-0 rounded bg-zinc-800 px-1 py-0.5 text-[9px] uppercase tracking-wide text-zinc-500"
-                >
-                  plain
-                </span>
-              )}
-              <span
-                aria-hidden
-                className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-[8px] font-semibold text-zinc-500"
-                title={chat.workspaceName}
+              <button
+                onClick={() => onOpenConversation(chat.id)}
+                title={`${chat.title} · ${chat.workspaceName}`}
+                className={`flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-start text-[12px] transition-colors ${
+                  activeConversationId === chat.id
+                    ? 'text-zinc-100'
+                    : 'text-zinc-400 group-hover:text-zinc-100'
+                }`}
               >
-                {chat.workspaceName.slice(0, 1).toUpperCase()}
-              </span>
-            </button>
+                <span dir="auto" className="min-w-0 flex-1 truncate">
+                  {chat.title}
+                </span>
+                {!chat.grounded && (
+                  <span
+                    aria-label="Plain chat, no sources"
+                    title="Plain chat: no sources"
+                    className="shrink-0 rounded bg-zinc-800 px-1 py-0.5 text-[9px] uppercase tracking-wide text-zinc-500"
+                  >
+                    plain
+                  </span>
+                )}
+                <span
+                  aria-hidden
+                  className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-[8px] font-semibold text-zinc-500"
+                  title={chat.workspaceName}
+                >
+                  {chat.workspaceName.slice(0, 1).toUpperCase()}
+                </span>
+              </button>
+              <ConversationActionsMenu
+                conversation={{ id: chat.id, title: chat.title }}
+                open={menuFor === chat.id}
+                onOpenChange={(open) => setMenuFor(open ? chat.id : null)}
+              />
+            </div>
           </HoverPreview>
         ))}
       </div>

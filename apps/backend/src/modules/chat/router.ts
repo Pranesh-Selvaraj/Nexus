@@ -839,6 +839,33 @@ export const chatRouter = t.router({
   ),
 
   /** Archive or restore a conversation without deleting it. */
+  /** Rename a conversation from wherever it is listed. */
+  rename: protectedProcedure
+    .input(
+      conversationIdSchema.extend({
+        title: z.string().trim().min(1).max(120),
+      }),
+    )
+    .mutation(async ({ ctx, input }): Promise<{ title: string }> => {
+      await assertConversationOwnership(
+        ctx.user.id,
+        input.conversationId,
+        'editor',
+      );
+      const [updated] = await db
+        .update(conversations)
+        .set({ title: input.title })
+        .where(eq(conversations.id, input.conversationId))
+        .returning({ title: conversations.title });
+      if (!updated) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'Conversation not found',
+        });
+      }
+      return { title: updated.title };
+    }),
+
   archive: protectedProcedure
     .input(conversationIdSchema.extend({ archived: z.boolean() }))
     .mutation(async ({ ctx, input }): Promise<{ archived: boolean }> => {

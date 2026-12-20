@@ -3608,6 +3608,22 @@ try {
         JSON.stringify(['exams', 'chapter 4']),
     );
 
+    // Rename and archive from the conversation's own menu.
+    const renamedChat = await fetchJson('/trpc/chat.rename', {
+      method: 'POST',
+      body: JSON.stringify({ conversationId: seeded, title: 'Renamed chat' }),
+    });
+    const renamedList = await fetchJson(
+      `/trpc/chat.listByWorkspace?input=${encodeURIComponent(JSON.stringify({ workspaceId: tagTopicId }))}`,
+      { method: 'GET' },
+    );
+    print(
+      'chat.rename retitles a conversation',
+      renamedChat.body?.result?.data?.title === 'Renamed chat' &&
+        renamedList.body?.result?.data?.[0]?.title === 'Renamed chat',
+      renamedChat.body?.result?.data,
+    );
+
     const tagCounts = await fetchJson('/trpc/chat.tags', { method: 'GET' });
     print(
       'chat.tags lists the tags with their conversation counts',

@@ -549,6 +549,10 @@ Nexus is a single-person workspace out of the box. **Members and roles, invitati
 
 While it is off, the app does not advertise it: a topic header has no _Members_ or _Share_ button, a topic's menu has no _Members & sharing_, and the sources rail has no _From other topics_ section. The server refuses the calls too — a hidden button is not a permission — with a message naming the setting. Turning it off again closes everything at once: live share links stop resolving, and members keep their data but lose access.
 
+### Conversation actions
+
+Every conversation listed in the rail's **Chats** or a topic's **History** has a `⋯` menu — and a right-click on the row opens the same menu: **Rename…**, **Archive** (or **Restore from archive**, also offered on the Archived section's rows) and **Delete…**, which confirms with the conversation's title. Rename opens a small dialog; archive is the reversible alternative and keeps the conversation in the Archived section; delete removes the messages and their citations for good.
+
 ### Topic actions
 
 Every topic has a menu — the `⋯` button on a rail row or on a topics-gallery card, **or a right-click anywhere on either** — with the actions that belong to the topic itself: **Rename…**, **Members & sharing**, **Export as archive** and **Delete topic…** (owners only; the confirmation names the topic and how many sources go with it). Deleting the topic you are currently reading takes you back to the topics list instead of leaving you on a 404 for something you just removed on purpose.

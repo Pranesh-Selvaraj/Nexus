@@ -78,7 +78,11 @@ test('voice & language: read-aloud, mining, drills, CEFR and voice chat', async 
   // --- dictation diff scoring -------------------------------------------
   await page.getByRole('tab', { name: 'Dictation', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Dictation' })).toBeVisible();
-  const target = await page.getByLabel('Sentence').inputValue();
+  // Exact: a chat titled "…in one sentence?" puts "sentence" in an aria-label in
+  // the rail, and a substring match would find it too.
+  const target = await page
+    .getByRole('textbox', { name: 'Sentence', exact: true })
+    .inputValue();
   await page.getByLabel('Your transcription').fill(target);
   await page.getByRole('button', { name: 'Check' }).click();
   await expect(page.getByText('100%', { exact: true })).toBeVisible({
