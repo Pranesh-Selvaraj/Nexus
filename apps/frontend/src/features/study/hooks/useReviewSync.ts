@@ -74,6 +74,9 @@ export function useReviewSync(workspaceId: string): {
       void utils.study.cards.due.invalidate({ workspaceId });
       void utils.study.progress.invalidate({ workspaceId });
       void utils.study.decks.list.invalidate({ workspaceId });
+      // Home's Today counts (reviews today, streak) must reflect the synced
+      // reviews too, not the numbers cached before they were flushed.
+      void utils.dashboard.overview.invalidate();
     })();
     return () => {
       cancelled = true;

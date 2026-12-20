@@ -44,6 +44,8 @@ describe('settings registry', () => {
         // A feature switch is its own group: it is not a model, a retrieval
         // knob or a UI preference, and the UI renders groups by decision.
         'features',
+        // Study pacing (the daily goal) is not a retrieval or UI preference.
+        'study',
       ]),
     );
   });

@@ -84,8 +84,9 @@ export const SECTIONS: readonly SectionDef[] = [
     scope: 'instance',
     titleKey: 'settings.sections.tutor.title',
     descriptionKey: 'settings.sections.tutor.description',
-    matches: ['chat.', 'prompt.'],
-    searchTerms: 'persona tutor system prompt answer style behaviour',
+    matches: ['chat.', 'prompt.', 'study.'],
+    searchTerms:
+      'persona tutor system prompt answer style behaviour daily goal reviews streak',
   },
   {
     id: 'vision',

@@ -32,6 +32,7 @@ import { protectedProcedure, t } from '../../platform/auth/context.js';
 import { assertWorkspaceAccessTrpc } from '../workspaces/access.trpc.js';
 import { getOrCreateDefaultDeck } from './deck.service.js';
 import { computeStreak } from './fsrs.service.js';
+import { getSettingNumber } from '../settings/settings.service.js';
 import { loadDocumentText } from '../documents/source-text.service.js';
 import { listDueCards, submitCardReview, toCardDTO } from './review.service.js';
 import { generateCardsFromText } from './study.service.js';
@@ -163,18 +164,28 @@ export const studyRouter = t.router({
 
       const retention =
         reviewRow?.retention == null ? null : Number(reviewRow.retention);
+      const dailyGoal = Math.max(
+        1,
+        (await getSettingNumber('study.dailyGoal')) || 20,
+      );
+      const reviewsToday = Number(reviewRow?.reviews_today ?? 0);
+      const streakDays = computeStreak(days);
 
       return {
         totalCards: Number(cardRow?.total_cards ?? 0),
         dueNow: Number(cardRow?.due_now ?? 0),
         newCards: Number(cardRow?.new_cards ?? 0),
-        reviewsToday: Number(reviewRow?.reviews_today ?? 0),
-        streakDays: computeStreak(days),
+        reviewsToday,
+        streakDays,
         retention30d:
           retention == null || Number.isNaN(retention)
             ? null
             : Math.min(1, Math.max(0, retention)),
         cardsAdded7d: Number(cardRow?.cards_added_7d ?? 0),
+        dailyGoal,
+        goalMet: reviewsToday >= dailyGoal,
+        // A streak from yesterday is alive but unprotected until today is done.
+        streakAtRisk: streakDays > 0 && reviewsToday === 0,
         history,
       };
     }),

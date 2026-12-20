@@ -171,4 +171,16 @@ test('pwa: installable shell and offline review that syncs', async ({
   await expect(
     page.getByRole('img', { name: /of \d+ cards? due/ }),
   ).toBeVisible();
+
+  // Home shows today's progress toward the daily goal and the streak.
+  await page.getByRole('button', { name: 'Home', exact: true }).click();
+  // In a full suite other specs may already have reviewed today, so the count
+  // is at least this one rather than exactly one.
+  await expect(page.getByText(/[1-9]\d* of 20 reviews today/)).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(page.getByText(/\d+-day streak/)).toBeVisible();
+  await expect(
+    page.getByRole('img', { name: /Daily goal: [1-9]\d* of 20 reviews/ }),
+  ).toBeVisible();
 });

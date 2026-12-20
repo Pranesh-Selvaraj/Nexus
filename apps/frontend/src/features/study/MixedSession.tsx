@@ -91,6 +91,7 @@ export function MixedSession({
           finish();
           void utils.study.progress.invalidate({ workspaceId });
           void utils.study.decks.list.invalidate({ workspaceId });
+          void utils.dashboard.overview.invalidate();
         },
         onError: (error) => {
           if (isNetworkError(error)) {

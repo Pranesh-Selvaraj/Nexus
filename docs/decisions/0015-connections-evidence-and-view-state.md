@@ -986,6 +986,24 @@ reflects why the passage was kept.
 default deck, so review, retention and weak spots treat them like any other.
 Generation costs a model call; the button disables while it runs.
 
+### 54. A daily goal on Home and the dashboard, and a streak that says when it is at risk
+
+`study.dailyGoal` (number, default 20) is an instance setting. `study.progress`
+gains `dailyGoal`, `goalMet` and `streakAtRisk` (a streak exists from yesterday
+but today has no review); `dashboard.overview.totals` gains `dailyGoal` and a
+global `streakDays` computed from distinct review days across every workspace the
+caller can review in. Home renders a goal bar, `X of Y reviews today` and a
+streak chip; the Practice dashboard adds the same bar plus the at-risk sentence.
+
+**Why:** "study every day" needs a shape. The goal is a pacing setting, not a
+score; the streak stays "a day with at least one review" and says _at risk_
+rather than pretending a freeze exists. The global streak counts any topic, which
+is what a habit is.
+
+**Consequences:** reviews now invalidate `dashboard.overview` — before this the
+Home counts were served from the 5-second cache after a review (caught by the
+browser spec, and by the offline sync which had never invalidated them at all).
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

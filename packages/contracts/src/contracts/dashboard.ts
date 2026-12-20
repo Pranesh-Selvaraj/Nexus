@@ -36,6 +36,10 @@ export const dashboardOverviewSchema = z.object({
     documents: z.number().int().nonnegative(),
     dueCards: z.number().int().nonnegative(),
     weakSpots: z.number().int().nonnegative(),
+    /** Reviews today across every topic, and the daily goal they count toward. */
+    dailyGoal: z.number().int().positive(),
+    /** Consecutive days with at least one review, across every topic. */
+    streakDays: z.number().int().nonnegative(),
     reviewsToday: z.number().int().nonnegative(),
     wordsIngested: z.number().int().nonnegative(),
   }),

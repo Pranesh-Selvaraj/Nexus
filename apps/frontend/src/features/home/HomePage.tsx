@@ -93,6 +93,12 @@ export function HomePage({
   const minutes = Math.max(1, Math.round((due * 25) / 60));
 
   const words = data?.totals.wordsIngested ?? 0;
+  const dailyGoal = data?.totals.dailyGoal ?? 20;
+  const streakDays = data?.totals.streakDays ?? 0;
+  const goalPct = Math.min(
+    100,
+    Math.round((reviewsToday / Math.max(1, dailyGoal)) * 100),
+  );
   // The topic the learner touched most recently, used as the "continue" action
   // when nothing is due (creating a new topic is not the next step then).
   const recentTopic = data?.topics[0];
@@ -199,6 +205,46 @@ export function HomePage({
                 ? t('home.planReviewed', { count: reviewsToday })
                 : t('home.planHint')}
           </p>
+          {(data?.topics.length ?? 0) > 0 && (
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <div
+                  className="h-1.5 w-40 overflow-hidden rounded-full bg-zinc-800"
+                  role="img"
+                  aria-label={`Daily goal: ${reviewsToday} of ${dailyGoal} reviews`}
+                >
+                  <div
+                    className={`h-full rounded-full transition-[width] ${
+                      reviewsToday >= dailyGoal
+                        ? 'bg-emerald-400/80'
+                        : 'bg-nexus-500/80'
+                    }`}
+                    style={{ width: `${goalPct}%` }}
+                  />
+                </div>
+                <span className="text-[11px] tabular-nums text-zinc-500">
+                  {reviewsToday} of {dailyGoal} reviews today
+                </span>
+              </div>
+              {streakDays > 0 && (
+                <span
+                  title={
+                    reviewsToday === 0
+                      ? 'Review one card today to keep the streak'
+                      : 'Consecutive days with a review'
+                  }
+                  className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                    reviewsToday === 0
+                      ? 'border-amber-800/60 bg-amber-950/30 text-amber-300'
+                      : 'border-nexus-800 bg-nexus-600/15 text-nexus-200'
+                  }`}
+                >
+                  {streakDays}-day streak
+                  {reviewsToday === 0 ? ' · at risk' : ''}
+                </span>
+              )}
+            </div>
+          )}
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
             {nextThread ? (

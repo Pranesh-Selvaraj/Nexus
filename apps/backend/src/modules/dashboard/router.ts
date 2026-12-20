@@ -8,6 +8,8 @@ import type {
 
 import { db } from '../../platform/db/index.js';
 import { protectedProcedure, t } from '../../platform/auth/context.js';
+import { computeStreak } from '../study/fsrs.service.js';
+import { getSettingNumber } from '../settings/settings.service.js';
 
 interface TopicRow {
   id: string;
@@ -178,6 +180,11 @@ export const dashboardRouter = t.router({
           ),
           dueCards: topics.reduce((sum, topic) => sum + topic.dueCount, 0),
           weakSpots: topics.reduce((sum, topic) => sum + topic.weakSpots, 0),
+          dailyGoal: Math.max(
+            1,
+            (await getSettingNumber('study.dailyGoal')) || 20,
+          ),
+          streakDays: computeStreak(await reviewDays(ctx.user.id)),
           reviewsToday,
           wordsIngested,
         },
@@ -187,3 +194,29 @@ export const dashboardRouter = t.router({
     },
   ),
 });
+
+/**
+ * Distinct UTC days with at least one card review, across every workspace the
+ * caller can review in — the streak is a habit, not a per-topic figure.
+ */
+async function reviewDays(userId: string): Promise<string[]> {
+  const result = await db.execute(
+    sql`
+      SELECT DISTINCT to_char(r.reviewed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day
+      FROM card_reviews r
+      JOIN flashcards c ON c.id = r.card_id
+      JOIN decks d ON d.id = c.deck_id
+      JOIN workspaces w ON w.id = d.workspace_id
+      WHERE r.user_id = ${userId}
+        AND r.reviewed_at >= now() - interval '90 days'
+        AND (w.user_id = ${userId} OR EXISTS (
+          SELECT 1 FROM workspace_members m
+          WHERE m.workspace_id = w.id AND m.user_id = ${userId}
+        ))
+      ORDER BY day DESC
+    `,
+  );
+  return (
+    (result as unknown as { rows: Array<{ day: string }> }).rows ?? []
+  ).map((row) => row.day);
+}

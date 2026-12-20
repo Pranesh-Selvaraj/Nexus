@@ -27,7 +27,10 @@ export function Dashboard({
   const stats: { label: string; value: string }[] = [
     { label: 'Due now', value: String(dueNow) },
     { label: 'New cards', value: String(data?.newCards ?? 0) },
-    { label: 'Reviews today', value: String(data?.reviewsToday ?? 0) },
+    {
+      label: 'Reviews today',
+      value: `${data?.reviewsToday ?? 0} / ${data?.dailyGoal ?? 20}`,
+    },
     {
       label: 'Streak',
       value: `${data?.streakDays ?? 0} day${data?.streakDays === 1 ? '' : 's'}`,
@@ -63,6 +66,36 @@ export function Dashboard({
           </div>
         ))}
       </div>
+
+      {data && (
+        <div className="mt-4 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 py-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <p className="text-xs text-zinc-400">
+              Daily goal: {data.reviewsToday} of {data.dailyGoal} reviews
+              {data.goalMet ? ' — done for today 🎉' : ''}
+            </p>
+            {data.streakAtRisk && (
+              <p className="text-[11px] text-amber-300">
+                Review one card today to keep your {data.streakDays}-day streak.
+              </p>
+            )}
+          </div>
+          <div
+            className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-800"
+            role="img"
+            aria-label={`Daily goal: ${data.reviewsToday} of ${data.dailyGoal} reviews`}
+          >
+            <div
+              className={`h-full rounded-full transition-[width] ${
+                data.goalMet ? 'bg-emerald-400/80' : 'bg-nexus-500/80'
+              }`}
+              style={{
+                width: `${Math.min(100, Math.round((data.reviewsToday / data.dailyGoal) * 100))}%`,
+              }}
+            />
+          </div>
+        </div>
+      )}
 
       {history.length > 0 && (
         <section

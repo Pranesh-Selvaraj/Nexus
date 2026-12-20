@@ -117,6 +117,12 @@ export const studyProgressSchema = z.object({
   /** Share of reviews rated Hard/Good/Easy in the last 30 days (null when no data). */
   retention30d: z.number().min(0).max(1).nullable(),
   cardsAdded7d: z.number().int().nonnegative(),
+  /** Reviews per day the learner set as a full day (study.dailyGoal). */
+  dailyGoal: z.number().int().positive(),
+  /** True when today's reviews reached the daily goal. */
+  goalMet: z.boolean(),
+  /** A streak exists from yesterday but today has no review yet. */
+  streakAtRisk: z.boolean(),
   /** The last 14 days, oldest first, zeros included. */
   history: z.array(studyHistoryDaySchema),
 });

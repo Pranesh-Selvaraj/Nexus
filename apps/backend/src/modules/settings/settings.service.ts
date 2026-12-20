@@ -44,7 +44,8 @@ export interface SettingDef {
     | 'vision'
     | 'language'
     | 'usage'
-    | 'features';
+    | 'features'
+    | 'study';
   min?: number;
   max?: number;
   step?: number;
@@ -397,6 +398,18 @@ export const SETTING_DEFS: SettingDef[] = [
     env: 'FEATURES_SHARING',
     default: 'false',
     group: 'features',
+  },
+  {
+    key: 'study.dailyGoal',
+    label: 'Daily review goal',
+    description:
+      'How many card reviews count as a full study day. Shown as progress on Home and the Practice dashboard; a streak is one day with at least one review.',
+    type: 'number',
+    env: 'STUDY_DAILY_GOAL',
+    default: 20,
+    min: 1,
+    max: 500,
+    group: 'study',
   },
   {
     key: 'auth.sessionTtlDays',

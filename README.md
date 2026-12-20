@@ -575,6 +575,10 @@ The menu is portalled and positioned against the viewport, so a rail row near th
 
 Home opens with one sentence across every topic: how many cards are due, how many weak-spot questions there are, and across how many threads (with a rough time when cards are waiting). The primary button names the thread with the most waiting — weak spots weigh double, because they are the material a topic keeps getting wrong — and opens that topic's Practice dashboard. Each thread row in the list carries a `N due` chip and a `N weak` chip, so the list itself says where the work is.
 
+### Daily goal and streak
+
+**Settings → Tutor & prompts → Daily review goal** (default 20, `STUDY_DAILY_GOAL`) sets what counts as a full study day. **Home** shows a progress bar and `X of 20 reviews today` next to a `N-day streak` chip (across every topic — the streak is a habit, not a per-topic figure); the Practice dashboard shows the same bar for the topic and says _"Review one card today to keep your N-day streak"_ when the streak is alive from yesterday but today has no review yet.
+
 ### Decks show how they are doing
 
 Practice → **Decks** lists each deck with a **retention chip** for the last 30 days (`87% retained` — green from 85%, amber from 70%, red below), a **due bar** showing what share of the deck is waiting, and when it was last reviewed. A deck with nothing due says **Caught up** instead of a dead Review button.

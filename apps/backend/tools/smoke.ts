@@ -1084,6 +1084,30 @@ try {
       progress.body?.result?.data?.streakDays === 1,
     progress.body?.result?.data,
   );
+  print(
+    'study.progress reports the daily goal and streak state',
+    progress.body?.result?.data?.dailyGoal === 20 &&
+      progress.body?.result?.data?.goalMet === false &&
+      progress.body?.result?.data?.streakAtRisk === false,
+    {
+      goal: progress.body?.result?.data?.dailyGoal,
+      met: progress.body?.result?.data?.goalMet,
+      risk: progress.body?.result?.data?.streakAtRisk,
+    },
+  );
+
+  const overviewGoal = await fetchJson('/trpc/dashboard.overview', {
+    method: 'GET',
+  });
+  print(
+    'dashboard.overview reports the daily goal and global streak',
+    overviewGoal.body?.result?.data?.totals?.dailyGoal === 20 &&
+      (overviewGoal.body?.result?.data?.totals?.streakDays ?? 0) >= 1,
+    {
+      goal: overviewGoal.body?.result?.data?.totals?.dailyGoal,
+      streak: overviewGoal.body?.result?.data?.totals?.streakDays,
+    },
+  );
 
   const history = progress.body?.result?.data?.history ?? [];
   const historyToday = history.find(
