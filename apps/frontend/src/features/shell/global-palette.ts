@@ -21,7 +21,7 @@ export interface PaletteConversation {
 }
 
 export type PaletteItemKind =
-  'page' | 'topic' | 'conversation' | 'message' | 'action';
+  'page' | 'topic' | 'conversation' | 'message' | 'source' | 'note' | 'action';
 
 export interface PaletteItem {
   id: string;
@@ -33,6 +33,8 @@ export interface PaletteItem {
   path?: string;
   /** Action id for items the shell resolves itself. */
   action?: 'new-topic' | 'focus-composer' | 'connections' | 'tags';
+  /** A source hit opens the topic's reading pane at this document. */
+  source?: { workspaceId: string; documentId: string; page: number | null };
 }
 
 /** Destinations always available, in the order the sidebar shows them. */
@@ -101,6 +103,26 @@ export interface PaletteMessage {
   snippet: string;
 }
 
+/** A passage inside a source, returned by the server's cross-topic search. */
+export interface PaletteSource {
+  workspaceId: string;
+  workspaceName: string;
+  documentId: string;
+  chunkId: string;
+  title: string;
+  page: number | null;
+  snippet: string;
+}
+
+/** A note title or body match, returned by the server's cross-topic search. */
+export interface PaletteNote {
+  workspaceId: string;
+  workspaceName: string;
+  noteId: string;
+  title: string;
+  snippet: string;
+}
+
 export function paletteItems(
   topics: readonly PaletteTopic[],
   query: string,
@@ -108,6 +130,8 @@ export function paletteItems(
     recentTopics?: number;
     conversations?: readonly PaletteConversation[];
     messages?: readonly PaletteMessage[];
+    sources?: readonly PaletteSource[];
+    notes?: readonly PaletteNote[];
   } = {},
 ): PaletteItem[] {
   const needle = query.trim().toLowerCase();
@@ -154,11 +178,36 @@ export function paletteItems(
     }),
   );
 
+  const sourceItems: PaletteItem[] = (options.sources ?? []).map((source) => ({
+    id: `source-${source.chunkId}`,
+    kind: 'source',
+    label: source.snippet || source.title,
+    hint:
+      source.page == null
+        ? source.workspaceName
+        : `${source.workspaceName} · p. ${source.page}`,
+    path: `/topics/${source.workspaceId}`,
+    source: {
+      workspaceId: source.workspaceId,
+      documentId: source.documentId,
+      page: source.page,
+    },
+  }));
+  const noteItems: PaletteItem[] = (options.notes ?? []).map((note) => ({
+    id: `note-${note.noteId}`,
+    kind: 'note',
+    label: note.title,
+    hint: `${note.workspaceName} · note`,
+    path: `/topics/${note.workspaceId}/practice/notes`,
+  }));
+
   return [
     ...PALETTE_PAGES.filter(matches),
     ...topicItems.filter(matches),
     ...conversationItems.filter(matches),
     ...messageItems,
+    ...sourceItems,
+    ...noteItems,
   ];
 }
 

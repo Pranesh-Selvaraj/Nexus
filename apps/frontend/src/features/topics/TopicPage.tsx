@@ -20,6 +20,7 @@ import {
 import { clearStudyIntent, hasStudyIntent } from '../study/study-intent';
 import { TopicSearchDialog } from './TopicSearchDialog';
 import { TopicActionsMenu } from '../shell/TopicActionsMenu';
+import { clearSource, peekSource } from './source-intent';
 import { DocumentList } from '../documents/DocumentList';
 import { UploadDropzone } from '../documents/UploadDropzone';
 import { VoiceChatPanel } from '../voice/VoiceChatPanel';
@@ -138,10 +139,38 @@ export function TopicPage({
   // Reading a source beside the chat: the pane takes the sources column's place,
   // because three columns (history, chat, sources) leave the chat too narrow at
   // the widths people actually use. Closing it gives the column back.
+  // A source hit from the global palette opens the reading pane on arrival.
+  // Peeked in the initializer and cleared in an effect (StrictMode runs the
+  // initializer twice), the same pattern as the study and members intents.
   const [reading, setReading] = useState<{
     documentId: string;
     page: number | null;
-  } | null>(null);
+  } | null>(() => {
+    const intent = peekSource(workspaceId);
+    return intent ? { documentId: intent.documentId, page: intent.page } : null;
+  });
+  useEffect(() => {
+    if (peekSource(workspaceId)) clearSource();
+  }, [workspaceId]);
+  useEffect(() => {
+    const onOpenSource = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{
+          workspaceId?: string;
+          documentId?: string;
+          page?: number | null;
+        }>
+      ).detail;
+      if (detail?.workspaceId === workspaceId && detail.documentId) {
+        setReading({
+          documentId: detail.documentId,
+          page: detail.page ?? null,
+        });
+      }
+    };
+    window.addEventListener('nexus:open-source', onOpenSource);
+    return () => window.removeEventListener('nexus:open-source', onOpenSource);
+  }, [workspaceId]);
   const [sourceMode, setSourceMode] = useState<SourceMode>(() =>
     readSourceMode(),
   );

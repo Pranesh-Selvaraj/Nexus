@@ -38,6 +38,7 @@ export function PopoverMenu({
   open: controlledOpen,
   onOpenChange,
   placement = 'auto',
+  anchor = null,
 }: {
   trigger: (props: {
     open: boolean;
@@ -62,6 +63,11 @@ export function PopoverMenu({
    */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /**
+   * Viewport point to anchor the panel at, for a right-click menu: the menu
+   * should open under the pointer, not beside the `…` button.
+   */
+  anchor?: { x: number; y: number } | null;
 }) {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const open = controlledOpen ?? uncontrolledOpen;
@@ -82,16 +88,32 @@ export function PopoverMenu({
     top: number;
     left: number;
   } | null>(null);
+  const anchorX = anchor?.x ?? null;
+  const anchorY = anchor?.y ?? null;
 
   useLayoutEffect(() => {
-    if (!open || !triggerRef.current) {
+    if (!open || (!triggerRef.current && anchorX === null)) {
       setPosition(null);
       return;
     }
     const panel = panelRef.current;
-    const triggerRect = triggerRef.current.getBoundingClientRect();
     const height = panel?.offsetHeight ?? 0;
     const width = panel?.offsetWidth ?? 224;
+    if (anchorX !== null && anchorY !== null) {
+      // Right-click: the panel's top-left sits at the pointer, flipping up or
+      // left when the pointer is near an edge.
+      const top =
+        anchorY + height + 8 > window.innerHeight
+          ? Math.max(8, anchorY - height)
+          : anchorY;
+      const left = Math.max(
+        8,
+        Math.min(anchorX, window.innerWidth - width - 8),
+      );
+      setPosition({ top, left });
+      return;
+    }
+    const triggerRect = triggerRef.current!.getBoundingClientRect();
     const spaceBelow = window.innerHeight - triggerRect.bottom;
     const openUp =
       placement === 'up' || (placement === 'auto' && spaceBelow < height + 16);
@@ -103,7 +125,7 @@ export function PopoverMenu({
         ? Math.max(8, triggerRect.right - width)
         : Math.min(window.innerWidth - width - 8, triggerRect.left);
     setPosition({ top, left });
-  }, [open, align, placement, items.length]);
+  }, [open, align, placement, items.length, anchorX, anchorY]);
 
   useEffect(() => {
     if (!open) return;
@@ -117,28 +139,79 @@ export function PopoverMenu({
         setOpen(false);
       }
     };
+    const menuItems = () =>
+      Array.from(
+        panelRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ??
+          [],
+      );
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation();
         setOpen(false);
         triggerRef.current?.focus();
+        return;
+      }
+      if (event.key === 'Tab') {
+        // A menu is not part of the tab order: close it and leave focus on
+        // the trigger so the next Tab continues from where the menu was.
+        event.preventDefault();
+        setOpen(false);
+        triggerRef.current?.focus();
+        return;
+      }
+      const items = menuItems();
+      if (items.length === 0) return;
+      const current = items.indexOf(document.activeElement as HTMLElement);
+      let next: number | null = null;
+      if (event.key === 'ArrowDown') next = (current + 1) % items.length;
+      else if (event.key === 'ArrowUp')
+        next = (current - 1 + items.length) % items.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = items.length - 1;
+      if (next !== null) {
+        event.preventDefault();
+        items[next]?.focus();
       }
     };
+    // A fixed panel cannot follow its trigger: close it when the page moves.
+    // A scroll that does not move the trigger — the browser scrolling a menu
+    // item into view on focus, for instance — is not the page moving.
+    const triggerRectAtOpen =
+      triggerRef.current?.getBoundingClientRect() ?? null;
+    const onScroll = (event: Event) => {
+      if (panelRef.current?.contains(event.target as Node)) return;
+      // A pointer-anchored context menu stays where it was opened; it does not
+      // belong to an element that can scroll away.
+      if (anchorX !== null) return;
+      const now = triggerRef.current?.getBoundingClientRect();
+      if (
+        triggerRectAtOpen &&
+        now &&
+        Math.abs(now.top - triggerRectAtOpen.top) < 1 &&
+        Math.abs(now.left - triggerRectAtOpen.left) < 1
+      ) {
+        return;
+      }
+      setOpen(false);
+    };
+    const onResize = () => setOpen(false);
 
     document.addEventListener('mousedown', onPointerDown);
     document.addEventListener('touchstart', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', onResize);
     // Focus the first item so the menu is usable from the keyboard.
-    const first =
-      panelRef.current?.querySelector<HTMLElement>('[role="menuitem"]');
-    first?.focus();
+    menuItems()[0]?.focus();
 
     return () => {
       document.removeEventListener('mousedown', onPointerDown);
       document.removeEventListener('touchstart', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', onResize);
     };
-  }, [open, setOpen]);
+  }, [open, setOpen, anchorX]);
 
   function select(item: MenuItem) {
     setOpen(false);
@@ -154,6 +227,7 @@ export function PopoverMenu({
         createPortal(
           <div
             ref={panelRef}
+            id={id}
             role="menu"
             aria-label={ariaLabel}
             style={{

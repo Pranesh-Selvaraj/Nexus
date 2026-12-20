@@ -27,6 +27,7 @@ import {
   importWorkspaceArchive,
 } from './archive.service.js';
 import { ApiError } from '../../platform/errors.js';
+import { snippetAround } from '../search/snippet.js';
 import { assertWorkspaceAccessTrpc } from './access.trpc.js';
 import { ensureOwnerMembership } from './member.service.js';
 import { storage } from '../../platform/storage/index.js';
@@ -333,11 +334,3 @@ export const workspaceRouter = t.router({
  * A short window of text around the first match, so a result reads as the line
  * the term appears in rather than the start of a long chunk.
  */
-function snippetAround(content: string, query: string): string {
-  const flat = content.replace(/\s+/g, ' ').trim();
-  const index = flat.toLowerCase().indexOf(query.toLowerCase());
-  if (index === -1) return flat.slice(0, 160);
-  const start = Math.max(0, index - 60);
-  const end = Math.min(flat.length, index + query.length + 100);
-  return `${start > 0 ? '…' : ''}${flat.slice(start, end)}${end < flat.length ? '…' : ''}`;
-}

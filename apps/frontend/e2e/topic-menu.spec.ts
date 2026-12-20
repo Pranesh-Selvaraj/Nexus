@@ -71,8 +71,11 @@ test('a topic can be renamed and deleted from the rail', async ({ page }) => {
   const menuAgain = page.getByRole('menu', { name: `Actions for ${renamed}` });
   await expect(menuAgain).toBeVisible();
 
-  page.once('dialog', (confirm) => void confirm.accept());
   await menuAgain.getByRole('menuitem', { name: 'Delete topic…' }).click();
+  // The confirmation is an in-app dialog now, not window.confirm.
+  const confirmDelete = page.getByRole('dialog', { name: 'Delete topic' });
+  await expect(confirmDelete).toContainText(renamed);
+  await confirmDelete.getByRole('button', { name: 'Delete topic' }).click();
   await expect(await topicRow(page, renamed)).toHaveCount(0, {
     timeout: 15_000,
   });
@@ -91,10 +94,13 @@ test('deleting the open topic leaves its URL', async ({ page }) => {
   await railOf(page)
     .getByRole('button', { name: `Actions for ${name}`, exact: true })
     .click();
-  page.once('dialog', (confirm) => void confirm.accept());
   await page
     .getByRole('menu', { name: `Actions for ${name}` })
     .getByRole('menuitem', { name: 'Delete topic…' })
+    .click();
+  await page
+    .getByRole('dialog', { name: 'Delete topic' })
+    .getByRole('button', { name: 'Delete topic' })
     .click();
 
   // Staying on the deleted topic would show a 404 for something just removed.
@@ -120,7 +126,10 @@ test('the topics gallery offers the same actions on each card', async ({
     menu.getByRole('menuitem', { name: 'Delete topic…' }),
   ).toBeVisible();
 
-  page.once('dialog', (confirm) => void confirm.accept());
   await menu.getByRole('menuitem', { name: 'Delete topic…' }).click();
+  await page
+    .getByRole('dialog', { name: 'Delete topic' })
+    .getByRole('button', { name: 'Delete topic' })
+    .click();
   await expect(card).toHaveCount(0, { timeout: 15_000 });
 });

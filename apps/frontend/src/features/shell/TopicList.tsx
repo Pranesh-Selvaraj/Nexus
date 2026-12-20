@@ -30,6 +30,10 @@ export function TopicList({
   // Which row's menu is open. Right-click sets it too, which is why the menu is
   // controlled from here instead of owning its own open state.
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  // Right-click opens the menu at the pointer, not beside the `…` button.
+  const [menuAnchor, setMenuAnchor] = useState<{ x: number; y: number } | null>(
+    null,
+  );
 
   if (workspaces.isLoading) {
     return <p className="px-2 py-1 text-[11px] text-zinc-600">Loading…</p>;
@@ -81,6 +85,7 @@ export function TopicList({
                 }`}
                 onContextMenu={(event) => {
                   event.preventDefault();
+                  setMenuAnchor({ x: event.clientX, y: event.clientY });
                   setMenuFor(topic.id);
                 }}
               >
@@ -104,7 +109,11 @@ export function TopicList({
                 <TopicActionsMenu
                   topic={topic}
                   open={menuFor === topic.id}
-                  onOpenChange={(open) => setMenuFor(open ? topic.id : null)}
+                  anchor={menuFor === topic.id ? menuAnchor : null}
+                  onOpenChange={(open) => {
+                    setMenuFor(open ? topic.id : null);
+                    if (!open) setMenuAnchor(null);
+                  }}
                   onRenamed={() => undefined}
                   onDeleted={() => onDeleted(topic.id)}
                   onOpenMembers={() => {

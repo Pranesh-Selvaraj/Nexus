@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import type { UserDTO } from '@nexus/contracts';
 
@@ -20,6 +20,12 @@ import { availableLocales } from '../../i18n';
 import { logout } from '../../lib/auth';
 import { useTranslation } from '../../i18n';
 import { useSidebarCollapsed } from './useSidebarCollapsed';
+import {
+  SIDEBAR_WIDTH_DEFAULT,
+  SIDEBAR_WIDTH_MAX,
+  SIDEBAR_WIDTH_MIN,
+  useSidebarWidth,
+} from './useSidebarWidth';
 import { NotificationsBell } from './NotificationsBell';
 import { RecentChats } from './RecentChats';
 import { TopicList } from './TopicList';
@@ -41,6 +47,8 @@ interface Props {
   onNewTopic: () => void;
   /** Highlighted in the rail; null on any non-conversation route. */
   conversationId?: string | null;
+  /** Open an app path (a notification's href), keeping the shell's routing. */
+  onOpenPath?: (path: string) => void;
   onLoggedOut: () => void;
   onClose?: () => void;
 }
@@ -66,6 +74,7 @@ export function Sidebar({
   onTopicDeleted,
   onNewTopic,
   conversationId = null,
+  onOpenPath,
   onLoggedOut,
   onClose,
 }: Props) {
@@ -74,9 +83,23 @@ export function Sidebar({
   // The drawer always shows labels; only the desktop rail collapses.
   const [collapsedState, toggleCollapsed] = useSidebarCollapsed();
   const collapsed = onClose ? false : collapsedState;
+  const [storedWidth, setWidth] = useSidebarWidth();
+  const [resizing, setResizing] = useState(false);
+  const resizingRef = useRef(false);
+  const asideRef = useRef<HTMLElement>(null);
+  // The phone drawer never gets wider than the viewport allows.
+  const width = onClose
+    ? Math.min(storedWidth, 280)
+    : collapsed
+      ? 56
+      : storedWidth;
 
   /** Notifications link to app paths; the shell owns navigation. */
   function openHref(href: string): void {
+    if (onOpenPath && href.startsWith('/')) {
+      onOpenPath(href);
+      return;
+    }
     if (href.startsWith('/topics/')) {
       const [, , id] = href.split('/');
       if (id) {
@@ -141,9 +164,11 @@ export function Sidebar({
 
   return (
     <aside
+      ref={asideRef}
       aria-label="Sidebar"
-      className={`flex h-full min-h-0 shrink-0 flex-col border-e border-line bg-rail transition-[width] duration-150 ${
-        collapsed ? 'w-[56px]' : 'w-[248px]'
+      style={{ width }}
+      className={`relative flex h-full min-h-0 shrink-0 flex-col border-e border-line bg-rail ${
+        resizing ? '' : 'transition-[width] duration-150'
       }`}
     >
       {/* Brand: mark + name, one click home. The wordmark used to appear a
@@ -286,8 +311,9 @@ export function Sidebar({
       )}
 
       {/* Account + bell share one footer band: two bordered rows for two
-          single buttons was a lot of rail for very little. */}
-      <div className="border-t border-line p-2">
+          single buttons was a lot of rail for very little. mt-auto keeps it at
+          the bottom when the lists are hidden (collapsed rail). */}
+      <div className="mt-auto border-t border-line p-2">
         <div
           className={
             collapsed
@@ -362,6 +388,69 @@ export function Sidebar({
           />
         </div>
       </div>
+
+      {/* Drag handle: the rail's width is a per-device preference. Keyboard
+          users get arrow keys on the separator, double-click resets. */}
+      {!collapsed && !onClose && (
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={t('nav.resizeSidebar')}
+          aria-valuenow={storedWidth}
+          aria-valuemin={SIDEBAR_WIDTH_MIN}
+          aria-valuemax={SIDEBAR_WIDTH_MAX}
+          tabIndex={0}
+          title="Drag to resize · double-click to reset"
+          onPointerDown={(event) => {
+            event.preventDefault();
+            event.currentTarget.setPointerCapture(event.pointerId);
+            resizingRef.current = true;
+            setResizing(true);
+          }}
+          onPointerMove={(event) => {
+            if (!resizingRef.current) return;
+            const rect = asideRef.current?.getBoundingClientRect();
+            if (!rect) return;
+            const rtl = getComputedStyle(asideRef.current!).direction === 'rtl';
+            setWidth(
+              rtl ? rect.right - event.clientX : event.clientX - rect.left,
+            );
+          }}
+          onPointerUp={(event) => {
+            if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+              event.currentTarget.releasePointerCapture(event.pointerId);
+            }
+            resizingRef.current = false;
+            setResizing(false);
+          }}
+          onPointerCancel={() => {
+            resizingRef.current = false;
+            setResizing(false);
+          }}
+          onDoubleClick={() => setWidth(SIDEBAR_WIDTH_DEFAULT)}
+          onKeyDown={(event) => {
+            const step = event.shiftKey ? 32 : 8;
+            const rtl =
+              asideRef.current !== null &&
+              getComputedStyle(asideRef.current).direction === 'rtl';
+            if (event.key === 'ArrowRight') {
+              event.preventDefault();
+              setWidth(storedWidth + (rtl ? -step : step));
+            } else if (event.key === 'ArrowLeft') {
+              event.preventDefault();
+              setWidth(storedWidth + (rtl ? step : -step));
+            } else if (event.key === 'Home') {
+              event.preventDefault();
+              setWidth(SIDEBAR_WIDTH_DEFAULT);
+            }
+          }}
+          className={`absolute inset-y-0 end-0 z-10 w-1.5 cursor-col-resize touch-none transition-colors ${
+            resizing
+              ? 'bg-nexus-500/70'
+              : 'bg-transparent hover:bg-nexus-500/50 focus-visible:bg-nexus-500/50'
+          }`}
+        />
+      )}
     </aside>
   );
 }

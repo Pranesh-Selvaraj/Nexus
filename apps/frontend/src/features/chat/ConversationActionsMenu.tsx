@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { PopoverMenu, type MenuItem } from '../../components/PopoverMenu';
+import { RenameDialog } from '../../components/RenameDialog';
 import { useToast } from '../../components/Toast';
 import { trpc } from '../../platform/trpc';
 import { IconPencil, IconTrash } from '../../components/Icons';
@@ -18,16 +20,19 @@ export function ConversationActionsMenu({
   open,
   onOpenChange,
   onDeleted,
+  anchor = null,
 }: {
   conversation: { id: string; title: string; archived?: boolean };
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onDeleted?: (id: string) => void;
+  /** Right-click point: open at the pointer instead of beside the trigger. */
+  anchor?: { x: number; y: number } | null;
 }) {
   const toast = useToast();
   const utils = trpc.useUtils();
   const [renaming, setRenaming] = useState(false);
-  const [title, setTitle] = useState(conversation.title);
+  const [confirming, setConfirming] = useState(false);
 
   const refresh = () => {
     void utils.chat.listByWorkspace.invalidate();
@@ -54,6 +59,7 @@ export function ConversationActionsMenu({
   });
   const remove = trpc.chat.delete.useMutation({
     onSuccess: () => {
+      setConfirming(false);
       refresh();
       toast.push({ kind: 'info', message: 'Conversation deleted' });
       onDeleted?.(conversation.id);
@@ -67,10 +73,7 @@ export function ConversationActionsMenu({
       id: 'rename',
       label: 'Rename…',
       icon: <IconPencil />,
-      onSelect: () => {
-        setTitle(conversation.title);
-        setRenaming(true);
-      },
+      onSelect: () => setRenaming(true),
     },
     {
       id: 'archive',
@@ -86,16 +89,7 @@ export function ConversationActionsMenu({
       label: 'Delete…',
       icon: <IconTrash />,
       tone: 'danger',
-      onSelect: () => {
-        if (
-          !window.confirm(
-            `Delete “${conversation.title}”? Its messages and citations are removed and cannot be recovered.`,
-          )
-        ) {
-          return;
-        }
-        remove.mutate({ conversationId: conversation.id });
-      },
+      onSelect: () => setConfirming(true),
     },
   ];
 
@@ -106,6 +100,7 @@ export function ConversationActionsMenu({
         open={open}
         onOpenChange={onOpenChange}
         align="end"
+        anchor={anchor}
         items={items}
         trigger={({ toggle, open: isOpen, triggerRef, id }) => (
           <button
@@ -132,8 +127,11 @@ export function ConversationActionsMenu({
       />
 
       {renaming && (
-        <RenameConversationDialog
-          initial={title}
+        <RenameDialog
+          label="Rename conversation"
+          heading="Rename conversation"
+          inputLabel="Conversation title"
+          initial={conversation.title}
           pending={rename.isPending}
           onCancel={() => setRenaming(false)}
           onSubmit={(next) =>
@@ -141,80 +139,17 @@ export function ConversationActionsMenu({
           }
         />
       )}
+      {confirming && (
+        <ConfirmDialog
+          label="Delete conversation"
+          heading="Delete conversation"
+          body={`Delete “${conversation.title}”? Its messages and citations are removed and cannot be recovered.`}
+          confirmLabel="Delete conversation"
+          pending={remove.isPending}
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => remove.mutate({ conversationId: conversation.id })}
+        />
+      )}
     </>
-  );
-}
-
-function RenameConversationDialog({
-  initial,
-  pending,
-  onCancel,
-  onSubmit,
-}: {
-  initial: string;
-  pending: boolean;
-  onCancel: () => void;
-  onSubmit: (title: string) => void;
-}) {
-  const [value, setValue] = useState(initial);
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onCancel();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onCancel]);
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[18vh]">
-      <div
-        aria-hidden="true"
-        onClick={onCancel}
-        className="absolute inset-0 bg-black/60"
-      />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Rename conversation"
-        className="relative w-full max-w-sm rounded-2xl border border-line bg-popover p-4 shadow-2xl"
-      >
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            const next = value.trim();
-            if (next !== '' && next !== initial) onSubmit(next);
-            else onCancel();
-          }}
-        >
-          <h2 className="text-[13px] font-semibold text-zinc-100">
-            Rename conversation
-          </h2>
-          <input
-            autoFocus
-            value={value}
-            onChange={(event) => setValue(event.target.value)}
-            aria-label="Conversation title"
-            className="mt-2 w-full rounded-lg border border-line bg-surface-hover px-2.5 py-1.5 text-[13px] text-zinc-100 outline-none focus:border-nexus-500"
-          />
-          <div className="mt-3 flex items-center justify-end gap-1.5">
-            <button
-              type="button"
-              onClick={onCancel}
-              className="rounded-lg border border-line px-2.5 py-1 text-[11px] text-zinc-400 hover:bg-surface-hover"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={pending || value.trim() === ''}
-              className="rounded-lg bg-nexus-600 px-2.5 py-1 text-[11px] font-medium text-white disabled:opacity-40"
-            >
-              {pending ? 'Saving…' : 'Save'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
   );
 }

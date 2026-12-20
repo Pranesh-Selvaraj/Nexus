@@ -1296,6 +1296,41 @@ try {
     },
   );
 
+  // Cross-topic search from the palette: a phrase in a source and a phrase in
+  // a note, both found without naming the topic.
+  const globalSourceSearch = await fetchJson(
+    `/trpc/search.global?input=${encodeURIComponent(JSON.stringify({ query: 'highlighting' }))}`,
+    { method: 'GET' },
+  );
+  const globalSourceHit = (
+    globalSourceSearch.body?.result?.data?.sources ?? []
+  ).find(
+    (hit: { title?: string; workspaceId?: string }) =>
+      hit.title === 'highlight-source.txt' && hit.workspaceId === studyWsId,
+  );
+  const globalNoteSearch = await fetchJson(
+    `/trpc/search.global?input=${encodeURIComponent(JSON.stringify({ query: 'hello' }))}`,
+    { method: 'GET' },
+  );
+  const globalNoteHit = (globalNoteSearch.body?.result?.data?.notes ?? []).find(
+    (hit: { workspaceId?: string }) => hit.workspaceId === studyWsId,
+  );
+  const globalMiss = await fetchJson(
+    `/trpc/search.global?input=${encodeURIComponent(JSON.stringify({ query: 'zzz-no-such-text' }))}`,
+    { method: 'GET' },
+  );
+  print(
+    'search.global finds a source and a note across topics',
+    Boolean(globalSourceHit) &&
+      Boolean(globalNoteHit) &&
+      (globalMiss.body?.result?.data?.sources ?? []).length === 0 &&
+      (globalMiss.body?.result?.data?.notes ?? []).length === 0,
+    {
+      sources: (globalSourceSearch.body?.result?.data?.sources ?? []).length,
+      notes: (globalNoteSearch.body?.result?.data?.notes ?? []).length,
+    },
+  );
+
   const notesList = await fetchJson(
     `/trpc/notes.notes.list?input=${encodeURIComponent(JSON.stringify({ workspaceId: studyWsId }))}`,
     { method: 'GET' },

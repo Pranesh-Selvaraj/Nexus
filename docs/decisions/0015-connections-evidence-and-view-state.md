@@ -1179,6 +1179,62 @@ spec opens the header menu to assert Members & sharing / Share link… appear on
 when the feature is on, and scopes the rail trigger to `<aside>` because two
 `⋯` buttons now share the `Actions for <topic>` name.
 
+### 62. Menus at the pointer, dialogs in the app, a bell that fits, a rail that resizes
+
+A pass over the chrome after the rail rework. Five defects, one feature, one
+search addition.
+
+- **Context menus.** A right-click opened the menu beside the `…` button, not
+  at the pointer. `PopoverMenu` gained an optional `anchor`, and all four
+  right-click sites (rail topics, rail chats, history, gallery cards) pass the
+  event coordinates. The panel got its `id` (the trigger's `aria-controls`
+  pointed at nothing), arrow/Home/End navigation, Tab-to-close, and closes when
+  a trigger-anchored menu's trigger scrolls away. Pointer-anchored menus stay
+  put — they do not belong to a scrolling element.
+- **Delete confirmations.** `TopicActionsMenu` and `ConversationActionsMenu`
+  called `window.confirm`. They now render `ConfirmDialog` (focus on Cancel,
+  destructive button second) built on a shared `Dialog` that portals into
+  `<main>`, traps Tab and restores focus to the trigger. The two duplicated
+  rename dialogs collapsed into `RenameDialog` on the same shell.
+- **The bell.** Its panel was absolutely positioned inside the rail: expanded
+  it started 130 px off-screen to the left, and in the collapsed rail it opened
+  above the viewport (y = −90). It is portalled and fixed, anchored above the
+  bell and clamped to the viewport, with focus moved into the panel, Escape
+  returning to the bell and scroll/resize closing it. Separately, the collapsed
+  rail's footer floated under the nav because the lists (the `flex-1` box) are
+  unmounted — `mt-auto` pins it to the bottom.
+- **Failure notifications leaked server paths.** The worker stored
+  `sanitizeForLog(err.message)` as the notification body, so the bell showed
+  `ENOENT … open '/tmp/nexus-dev-uploads/…'`. `describeFailure` turns it into a
+  sentence naming the source and the action ("… is no longer on the server.
+  Upload it again…"), stripping absolute paths. The webhook and document error
+  column keep the technical message.
+- **Notification links flattened to Learn.** `openHref` only parsed
+  `/topics/:id`; a comment notification's `/topics/:id/practice/notes` landed on
+  Learn. The shell now parses the whole path (`onOpenPath` → `parsePath`), so
+  the tab survives.
+- **Rail width.** 248 px truncated most conversation titles. The rail is now
+  resizable by dragging its edge (208–380 px, keyboard on the separator,
+  double-click/Home to reset), persisted in `nexus.sidebarWidth`, clamped to
+  280 px in the phone drawer.
+- **Search everywhere.** `search.global` matches source passages and notes
+  across every readable workspace (same owned-or-member predicate, ILIKE for
+  the same mixed-language reason as topic search). The palette shows **In
+  sources** and **In notes**; choosing a source stores a peek/clear intent (and
+  fires an event for an already-mounted topic) so the topic opens with its
+  reading pane on that document.
+
+**Why:** the chrome had five small lies — a menu that did not appear where you
+clicked, a confirmation that was the browser's, a panel that opened off-screen,
+a raw filesystem path in a notification, and a link that lost its tab. None
+were caught by axe or by the happy paths; all were visible on first real use.
+
+**Consequences:** new backend module `modules/search` (+ `snippet.ts` shared
+with topic search), contract `search.ts`, smoke check for cross-topic search
+(290 PASS). `PopoverMenu`'s scroll handler ignores focus-induced scrolls by
+comparing the trigger rect. E2E specs for topic/conversation deletion click the
+in-app confirm button instead of accepting a native dialog.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

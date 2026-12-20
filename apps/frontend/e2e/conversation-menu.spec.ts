@@ -70,7 +70,6 @@ test('a conversation can be renamed, archived and deleted from its menu', async 
     .click();
   await expect(rowButton('Entropy notes')).toBeVisible({ timeout: 15_000 });
 
-  page.once('dialog', (confirm) => void confirm.accept());
   await rowButton('Entropy notes').hover();
   await history
     .getByRole('button', { name: 'Actions for Entropy notes' })
@@ -79,6 +78,10 @@ test('a conversation can be renamed, archived and deleted from its menu', async 
   await page
     .getByRole('menu', { name: 'Actions for Entropy notes' })
     .getByRole('menuitem', { name: 'Delete…' })
+    .click();
+  await page
+    .getByRole('dialog', { name: 'Delete conversation' })
+    .getByRole('button', { name: 'Delete conversation' })
     .click();
   await expect(history.getByText('Entropy notes')).toHaveCount(0, {
     timeout: 15_000,

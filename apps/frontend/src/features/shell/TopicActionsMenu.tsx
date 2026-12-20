@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import type { WorkspaceRole } from '@nexus/contracts';
 
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { PopoverMenu, type MenuItem } from '../../components/PopoverMenu';
+import { RenameDialog } from '../../components/RenameDialog';
 import { useToast } from '../../components/Toast';
 import { trpc } from '../../platform/trpc';
 import {
@@ -29,6 +31,7 @@ export function TopicActionsMenu({
   onOpenMembers,
   onShareLink,
   alwaysVisible = false,
+  anchor = null,
 }: {
   /** Only what the actions need, so the rail and the gallery can both pass it. */
   topic: {
@@ -47,11 +50,13 @@ export function TopicActionsMenu({
   onShareLink?: () => void;
   /** Keep the trigger visible (headers); rail rows reveal it on hover. */
   alwaysVisible?: boolean;
+  /** Right-click point: open at the pointer instead of beside the trigger. */
+  anchor?: { x: number; y: number } | null;
 }) {
   const toast = useToast();
   const utils = trpc.useUtils();
   const [renaming, setRenaming] = useState(false);
-  const [name, setName] = useState(topic.name);
+  const [confirming, setConfirming] = useState(false);
 
   const rename = trpc.workspace.update.useMutation({
     onSuccess: (updated) => {
@@ -64,6 +69,7 @@ export function TopicActionsMenu({
   });
   const remove = trpc.workspace.delete.useMutation({
     onSuccess: () => {
+      setConfirming(false);
       void utils.workspace.list.invalidate();
       void utils.dashboard.overview.invalidate();
       toast.push({ kind: 'info', message: 'Topic deleted' });
@@ -109,10 +115,7 @@ export function TopicActionsMenu({
       id: 'rename',
       label: 'Rename…',
       icon: <IconPencil />,
-      onSelect: () => {
-        setName(topic.name);
-        setRenaming(true);
-      },
+      onSelect: () => setRenaming(true),
     },
     ...(sharingEnabled
       ? [
@@ -146,16 +149,7 @@ export function TopicActionsMenu({
             label: 'Delete topic…',
             icon: <IconTrash />,
             tone: 'danger' as const,
-            onSelect: () => {
-              if (
-                !window.confirm(
-                  `Delete “${topic.name}” and its ${topic.documentCount} source${topic.documentCount === 1 ? '' : 's'}, conversations and notes? This cannot be undone.`,
-                )
-              ) {
-                return;
-              }
-              remove.mutate({ workspaceId: topic.id });
-            },
+            onSelect: () => setConfirming(true),
           },
         ]
       : []),
@@ -168,6 +162,7 @@ export function TopicActionsMenu({
         open={open}
         onOpenChange={onOpenChange}
         align="end"
+        anchor={anchor}
         items={items}
         trigger={({ toggle, open: isOpen, triggerRef, id }) => (
           <button
@@ -197,7 +192,10 @@ export function TopicActionsMenu({
 
       {renaming && (
         <RenameDialog
-          initial={name}
+          label="Rename topic"
+          heading="Rename topic"
+          inputLabel="Topic name"
+          initial={topic.name}
           pending={rename.isPending}
           onCancel={() => setRenaming(false)}
           onSubmit={(next) =>
@@ -205,80 +203,17 @@ export function TopicActionsMenu({
           }
         />
       )}
+      {confirming && (
+        <ConfirmDialog
+          label="Delete topic"
+          heading="Delete topic"
+          body={`Delete “${topic.name}” and its ${topic.documentCount} source${topic.documentCount === 1 ? '' : 's'}, conversations and notes? This cannot be undone.`}
+          confirmLabel="Delete topic"
+          pending={remove.isPending}
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => remove.mutate({ workspaceId: topic.id })}
+        />
+      )}
     </>
-  );
-}
-
-function RenameDialog({
-  initial,
-  pending,
-  onCancel,
-  onSubmit,
-}: {
-  initial: string;
-  pending: boolean;
-  onCancel: () => void;
-  onSubmit: (name: string) => void;
-}) {
-  const [value, setValue] = useState(initial);
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onCancel();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onCancel]);
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[18vh]">
-      <div
-        aria-hidden="true"
-        onClick={onCancel}
-        className="absolute inset-0 bg-black/60"
-      />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Rename topic"
-        className="relative w-full max-w-sm rounded-2xl border border-line bg-popover p-4 shadow-2xl"
-      >
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            const next = value.trim();
-            if (next !== '' && next !== initial) onSubmit(next);
-            else onCancel();
-          }}
-        >
-          <h2 className="text-[13px] font-semibold text-zinc-100">
-            Rename topic
-          </h2>
-          <input
-            autoFocus
-            value={value}
-            onChange={(event) => setValue(event.target.value)}
-            aria-label="Topic name"
-            className="mt-2 w-full rounded-lg border border-line bg-surface-hover px-2.5 py-1.5 text-[13px] text-zinc-100 outline-none focus:border-nexus-500"
-          />
-          <div className="mt-3 flex items-center justify-end gap-1.5">
-            <button
-              type="button"
-              onClick={onCancel}
-              className="rounded-lg border border-line px-2.5 py-1 text-[11px] text-zinc-400 hover:bg-surface-hover"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={pending || value.trim() === ''}
-              className="rounded-lg bg-nexus-600 px-2.5 py-1 text-[11px] font-medium text-white disabled:opacity-40"
-            >
-              {pending ? 'Saving…' : 'Save'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
   );
 }

@@ -463,6 +463,10 @@ export function ChatPanel({
   const [tagDraft, setTagDraft] = useState('');
   // Which history row's actions menu is open (button or right-click).
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  // Right-click opens the menu at the pointer, not beside the `…` button.
+  const [menuAnchor, setMenuAnchor] = useState<{ x: number; y: number } | null>(
+    null,
+  );
   const archiveConversation = trpc.chat.archive.useMutation({
     onSuccess: () => {
       void utils.chat.listByWorkspace.invalidate({ workspaceId });
@@ -1272,6 +1276,7 @@ export function ChatPanel({
                   className="group relative flex items-center"
                   onContextMenu={(event) => {
                     event.preventDefault();
+                    setMenuAnchor({ x: event.clientX, y: event.clientY });
                     setMenuFor(conversation.id);
                   }}
                 >
@@ -1313,9 +1318,11 @@ export function ChatPanel({
                       title: conversation.title,
                     }}
                     open={menuFor === conversation.id}
-                    onOpenChange={(open) =>
-                      setMenuFor(open ? conversation.id : null)
-                    }
+                    anchor={menuFor === conversation.id ? menuAnchor : null}
+                    onOpenChange={(open) => {
+                      setMenuFor(open ? conversation.id : null);
+                      if (!open) setMenuAnchor(null);
+                    }}
                     onDeleted={(id) => {
                       if (id === activeConversationId) {
                         setActiveConversationId(null);
@@ -1337,6 +1344,11 @@ export function ChatPanel({
                     <div
                       key={conversation.id}
                       className="group flex items-center gap-1 rounded-lg px-2 py-1"
+                      onContextMenu={(event) => {
+                        event.preventDefault();
+                        setMenuAnchor({ x: event.clientX, y: event.clientY });
+                        setMenuFor(conversation.id);
+                      }}
                     >
                       <span className="min-w-0 flex-1 truncate text-[12px] text-zinc-500">
                         {conversation.title}
@@ -1361,9 +1373,11 @@ export function ChatPanel({
                           archived: true,
                         }}
                         open={menuFor === conversation.id}
-                        onOpenChange={(open) =>
-                          setMenuFor(open ? conversation.id : null)
-                        }
+                        anchor={menuFor === conversation.id ? menuAnchor : null}
+                        onOpenChange={(open) => {
+                          setMenuFor(open ? conversation.id : null);
+                          if (!open) setMenuAnchor(null);
+                        }}
                         onDeleted={(id) => {
                           if (id === activeConversationId) {
                             setActiveConversationId(null);

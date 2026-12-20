@@ -34,6 +34,7 @@ export const en = {
     account: 'Account',
     collapseSidebar: 'Collapse sidebar',
     expandSidebar: 'Expand sidebar',
+    resizeSidebar: 'Resize sidebar',
     yourTopics: 'Your topics',
     openMenu: 'Open menu',
     mainNavigation: 'Main',

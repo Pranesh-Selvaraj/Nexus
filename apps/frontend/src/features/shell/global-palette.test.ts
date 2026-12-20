@@ -104,6 +104,58 @@ describe('message hits', () => {
   });
 });
 
+describe('source and note hits', () => {
+  const sources = [
+    {
+      workspaceId: 'w1',
+      workspaceName: 'Attention & Transformers',
+      documentId: 'd1',
+      chunkId: 'k1',
+      title: 'attention-is-all-you-need.pdf',
+      page: 3,
+      snippet:
+        'multi-head attention lets the model attend to several positions',
+    },
+  ];
+  const notes = [
+    {
+      workspaceId: 'w2',
+      workspaceName: 'German A2',
+      noteId: 'n1',
+      title: 'A2 phrases for the phone',
+      snippet: 'Ich rufe dich später zurück',
+    },
+  ];
+
+  it('a source hit carries the topic path and the document to open', () => {
+    const items = paletteItems([], 'multi-head', { sources });
+    const hit = items.find((item) => item.kind === 'source');
+    expect(hit?.path).toBe('/topics/w1');
+    expect(hit?.source).toEqual({
+      workspaceId: 'w1',
+      documentId: 'd1',
+      page: 3,
+    });
+    expect(hit?.hint).toBe('Attention & Transformers · p. 3');
+    expect(hit?.label).toContain('multi-head attention');
+  });
+
+  it('a note hit opens the topic on its notes tab', () => {
+    const items = paletteItems([], 'phone', { notes });
+    const hit = items.find((item) => item.kind === 'note');
+    expect(hit?.path).toBe('/topics/w2/practice/notes');
+    expect(hit?.label).toBe('A2 phrases for the phone');
+    expect(hit?.hint).toBe('German A2 · note');
+  });
+
+  it('shows no hits for an empty query even if data is passed', () => {
+    const items = paletteItems([], '', { sources, notes });
+    expect(
+      items.some((item) => item.kind === 'source' || item.kind === 'note'),
+    ).toBe(false);
+  });
+});
+
 describe('moveIndex', () => {
   it('wraps in both directions', () => {
     expect(moveIndex(0, 1, 3)).toBe(1);

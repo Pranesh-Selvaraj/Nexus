@@ -7,6 +7,7 @@ import {
   type PaletteItem,
   type PaletteTopic,
 } from './global-palette';
+import { requestSource } from '../topics/source-intent';
 
 interface Props {
   open: boolean;
@@ -30,6 +31,11 @@ export function GlobalPalette({ open, onClose, onNavigate, onAction }: Props) {
   const [debounced, setDebounced] = useState('');
   const searchable = debounced.trim().length >= 2;
   const hits = trpc.chat.search.useQuery(
+    { query: debounced.trim() },
+    { enabled: open && searchable },
+  );
+  // Sources and notes across every readable topic, not just the open one.
+  const globalHits = trpc.search.global.useQuery(
     { query: debounced.trim() },
     { enabled: open && searchable },
   );
@@ -68,8 +74,17 @@ export function GlobalPalette({ open, onClose, onNavigate, onAction }: Props) {
       paletteItems(topicList, query, {
         conversations: conversationList,
         messages: searchable ? messageList : [],
+        sources: searchable ? (globalHits.data?.sources ?? []) : [],
+        notes: searchable ? (globalHits.data?.notes ?? []) : [],
       }),
-    [topicList, conversationList, messageList, query, searchable],
+    [
+      topicList,
+      conversationList,
+      messageList,
+      globalHits.data,
+      query,
+      searchable,
+    ],
   );
 
   useEffect(() => {
@@ -115,6 +130,14 @@ export function GlobalPalette({ open, onClose, onNavigate, onAction }: Props) {
       onAction(item.action);
       return;
     }
+    if (item.source) {
+      // Open the topic and its reading pane at the document. The intent covers
+      // a fresh mount; the event covers a topic that is already open.
+      requestSource(item.source);
+      window.dispatchEvent(
+        new CustomEvent('nexus:open-source', { detail: item.source }),
+      );
+    }
     if (item.path) onNavigate(item.path);
   }
 
@@ -124,6 +147,8 @@ export function GlobalPalette({ open, onClose, onNavigate, onAction }: Props) {
     { kind: 'topic', title: 'Topics' },
     { kind: 'conversation', title: 'Conversations' },
     { kind: 'message', title: 'In messages' },
+    { kind: 'source', title: 'In sources' },
+    { kind: 'note', title: 'In notes' },
   ];
   let offset = 0;
 

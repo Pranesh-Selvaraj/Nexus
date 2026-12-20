@@ -38,6 +38,10 @@ export function TopicsPage({ onOpenTopic, autoCreate = false }: Props) {
   const [importing, setImporting] = useState(false);
   // Which card's actions menu is open (button or right-click).
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  // Right-click opens the menu at the pointer, not beside the `…` button.
+  const [menuAnchor, setMenuAnchor] = useState<{ x: number; y: number } | null>(
+    null,
+  );
 
   const installPack = trpc.pack.install.useMutation({
     onSuccess: async (workspace) => {
@@ -269,6 +273,7 @@ export function TopicsPage({ onOpenTopic, autoCreate = false }: Props) {
               key={topic.id}
               onContextMenu={(event) => {
                 event.preventDefault();
+                setMenuAnchor({ x: event.clientX, y: event.clientY });
                 setMenuFor(topic.id);
               }}
               className="group flex flex-col rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 transition-colors hover:border-nexus-700/60"
@@ -306,7 +311,11 @@ export function TopicsPage({ onOpenTopic, autoCreate = false }: Props) {
                   <TopicActionsMenu
                     topic={topic}
                     open={menuFor === topic.id}
-                    onOpenChange={(open) => setMenuFor(open ? topic.id : null)}
+                    anchor={menuFor === topic.id ? menuAnchor : null}
+                    onOpenChange={(open) => {
+                      setMenuFor(open ? topic.id : null);
+                      if (!open) setMenuAnchor(null);
+                    }}
                     onRenamed={() => undefined}
                     onDeleted={() => void utils.dashboard.overview.invalidate()}
                     onOpenMembers={() => {

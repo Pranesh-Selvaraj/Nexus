@@ -277,6 +277,13 @@ export default function App() {
       setSidebarOpen(false);
     },
     onOpenConversation: openConversation,
+    onOpenPath: (path: string) => {
+      // Notification links carry sub-routes (a comment lands on Practice →
+      // Notes); parsing keeps the tab instead of flattening every link to Learn.
+      const next = parsePath(path);
+      if (next) navigate(next);
+      setSidebarOpen(false);
+    },
     onNewTopic: () => {
       setTopicsAutoCreate(true);
       navigate({ name: 'topics' });

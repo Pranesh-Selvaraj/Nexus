@@ -363,3 +363,45 @@ test('mod+K finds a phrase inside a past answer and opens its conversation', asy
     new RegExp(`/conversations/${hit.conversationId}$`),
   );
 });
+
+test('mod+K finds a phrase inside a source and opens the reading pane', async ({
+  page,
+}) => {
+  const workspaceId = await createTopic(
+    page,
+    `Source search E2E ${Date.now()}`,
+  );
+  await page.goto(`/topics/${workspaceId}`, { waitUntil: 'networkidle' });
+  await page.locator('input[type="file"][accept*=".txt"]').setInputFiles({
+    name: `photosynthesis-${Date.now()}.txt`,
+    mimeType: 'text/plain',
+    buffer: Buffer.from(
+      'Chloroplasts convert light energy into chemical energy during photosynthesis. '.repeat(
+        20,
+      ),
+    ),
+  });
+  await page
+    .locator('li', { hasText: 'photosynthesis-' })
+    .last()
+    .getByText(/chunks? indexed/)
+    .waitFor({ timeout: 30_000 });
+
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.keyboard.press('Control+k');
+  const palette = page.getByRole('dialog', { name: 'Search Nexus' });
+  await page
+    .getByRole('textbox', { name: 'Search Nexus' })
+    .fill('chloroplasts');
+  const sources = palette.getByRole('group', { name: 'In sources' });
+  await expect(sources.getByRole('option').first()).toBeVisible({
+    timeout: 10_000,
+  });
+  await sources.getByRole('option').first().click();
+
+  // The topic opens with the source pane already on the matched document.
+  await expect(page).toHaveURL(new RegExp(`/topics/${workspaceId}$`));
+  await expect(
+    page.getByRole('region', { name: 'Source', exact: true }),
+  ).toContainText('Chloroplasts', { timeout: 10_000 });
+});

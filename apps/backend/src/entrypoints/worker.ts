@@ -38,6 +38,7 @@ import {
   emitWebhookEvent,
 } from '../modules/webhooks/webhook.service.js';
 import { notify } from '../modules/notifications/service.js';
+import { describeFailure } from '../modules/notifications/failure-message.js';
 import { runAutomations } from '../modules/automations/automation.service.js';
 import { sanitizeForLog } from '../shared/sanitize.js';
 import { storage } from '../platform/storage/index.js';
@@ -310,6 +311,7 @@ worker.on('failed', async (job, err) => {
       .select({
         workspaceId: documents.workspaceId,
         ownerId: workspaces.userId,
+        title: documents.title,
       })
       .from(documents)
       .innerJoin(workspaces, eq(workspaces.id, documents.workspaceId))
@@ -333,7 +335,9 @@ worker.on('failed', async (job, err) => {
         userIds: [owner.ownerId],
         kind: 'document',
         title: 'A source could not be indexed',
-        body: sanitizeForLog(err.message).slice(0, 200),
+        // A sentence, not the raw error: the stack text carries absolute server
+        // paths, which is noise in the bell and a needless disclosure.
+        body: describeFailure(err, owner.title),
         href: `/topics/${owner.workspaceId}`,
       });
 

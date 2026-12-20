@@ -22,6 +22,10 @@ export function RecentChats({
   const recent = trpc.chat.recent.useQuery(undefined);
   // Which row's menu is open; right-click sets it too.
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  // Right-click opens the menu at the pointer, not beside the `…` button.
+  const [menuAnchor, setMenuAnchor] = useState<{ x: number; y: number } | null>(
+    null,
+  );
 
   const chats = recent.data ?? [];
   if (chats.length === 0) return null;
@@ -80,7 +84,11 @@ export function RecentChats({
               <ConversationActionsMenu
                 conversation={{ id: chat.id, title: chat.title }}
                 open={menuFor === chat.id}
-                onOpenChange={(open) => setMenuFor(open ? chat.id : null)}
+                anchor={menuFor === chat.id ? menuAnchor : null}
+                onOpenChange={(open) => {
+                  setMenuFor(open ? chat.id : null);
+                  if (!open) setMenuAnchor(null);
+                }}
               />
             </div>
           </HoverPreview>
