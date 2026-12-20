@@ -20,6 +20,8 @@ interface Props {
   onAsk: (prompt: string) => void;
   /** Open the source document itself at this page. */
   onOpenSource?: (documentId: string, page: number | null) => void;
+  /** Save a passage to Notes, linked to the source it came from. */
+  onHighlight?: (source: Source) => void;
 }
 
 const BAND_LABEL: Record<RelevanceBand, string> = {
@@ -56,6 +58,7 @@ function EvidenceBody({
   onClose,
   onAsk,
   onOpenSource,
+  onHighlight,
   onCloseFocus,
 }: Props & { onCloseFocus?: () => void }) {
   const groups = useMemo(() => groupSources(sources), [sources]);
@@ -194,13 +197,24 @@ function EvidenceBody({
                       <p className="mt-1 line-clamp-5 whitespace-pre-wrap text-[12px] leading-relaxed text-zinc-400">
                         {passage.content}
                       </p>
-                      <button
-                        type="button"
-                        onClick={() => onAsk(passagePrompt(group, passage))}
-                        className="mt-2 inline-flex min-h-8 items-center rounded-lg border border-line px-2 py-1 text-[11px] text-nexus-300 transition-colors hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexus-400"
-                      >
-                        Ask about this passage
-                      </button>
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onAsk(passagePrompt(group, passage))}
+                          className="inline-flex min-h-8 items-center rounded-lg border border-line px-2 py-1 text-[11px] text-nexus-300 transition-colors hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nexus-400"
+                        >
+                          Ask about this passage
+                        </button>
+                        {onHighlight && (
+                          <button
+                            type="button"
+                            onClick={() => onHighlight(passage)}
+                            className="inline-flex min-h-8 items-center rounded-lg border border-line px-2 py-1 text-[11px] text-amber-300 transition-colors hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+                          >
+                            Highlight
+                          </button>
+                        )}
+                      </div>
                     </li>
                   );
                 })}

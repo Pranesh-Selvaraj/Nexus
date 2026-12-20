@@ -1,5 +1,5 @@
 import { TRPCError } from '@trpc/server';
-import { and, desc, eq, ilike, or } from 'drizzle-orm';
+import { and, desc, eq, ilike, or, sql } from 'drizzle-orm';
 
 import {
   allNotesInputSchema,
@@ -60,6 +60,7 @@ function toNoteDTO(
 function toHighlightDTO(
   row: typeof highlights.$inferSelect,
   counts: Record<string, number> = {},
+  source?: { documentTitle: string | null; page: number | null },
 ): HighlightDTO {
   return {
     id: row.id,
@@ -71,6 +72,8 @@ function toHighlightDTO(
     color: row.color,
     tags: row.tags ?? [],
     commentCount: counts[row.id] ?? 0,
+    documentTitle: source?.documentTitle ?? null,
+    page: source?.page ?? null,
     createdAt: new Date(row.createdAt).toISOString(),
   };
 }
@@ -306,18 +309,31 @@ export const notesRouter = t.router({
         if (input.documentId) {
           conditions.push(eq(highlights.documentId, input.documentId));
         }
+        // The source title and page travel with the highlight so Notes can say
+        // where a passage came from and jump back to it.
         const rows = await db
-          .select()
+          .select({
+            highlight: highlights,
+            documentTitle: documents.title,
+            page: sql<number | null>`(${chunks.metadata}->>'page')::int`,
+          })
           .from(highlights)
+          .leftJoin(documents, eq(documents.id, highlights.documentId))
+          .leftJoin(chunks, eq(chunks.id, highlights.chunkId))
           .where(and(...conditions))
           .orderBy(desc(highlights.createdAt))
           .limit(500);
         const counts = await commentCounts(
           input.workspaceId,
           'highlight',
-          rows.map((row) => row.id),
+          rows.map((row) => row.highlight.id),
         );
-        return rows.map((row) => toHighlightDTO(row, counts));
+        return rows.map((row) =>
+          toHighlightDTO(row.highlight, counts, {
+            documentTitle: row.documentTitle ?? null,
+            page: row.page == null ? null : Number(row.page),
+          }),
+        );
       }),
 
     create: protectedProcedure

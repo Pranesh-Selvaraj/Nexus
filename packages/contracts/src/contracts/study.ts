@@ -178,6 +178,10 @@ export const highlightDTOSchema = z.object({
   tags: z.array(z.string()),
   /** Number of workspace comments on this highlight (Phase 11a). */
   commentCount: z.number().int().nonnegative().default(0),
+  /** Title of the source the passage came from, when it has one. */
+  documentTitle: z.string().nullable().optional(),
+  /** Page the passage sits on, so Notes can jump straight to it. */
+  page: z.number().int().nullable().optional(),
   createdAt: z.string(),
 });
 export type HighlightDTO = z.infer<typeof highlightDTOSchema>;

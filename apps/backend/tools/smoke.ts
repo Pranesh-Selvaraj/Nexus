@@ -1181,6 +1181,53 @@ try {
       createdHighlight.body?.result?.data?.note === 'remember this',
   );
 
+  // A highlight made from a source passage carries the source title, so Notes
+  // can say where it came from and jump back to it.
+  const hlForm = new FormData();
+  hlForm.append('workspaceId', studyWsId);
+  hlForm.append(
+    'file',
+    new File(
+      ['A passage worth highlighting about retrieval. '.repeat(10)],
+      'highlight-source.txt',
+      { type: 'text/plain' },
+    ),
+  );
+  await fetch(`${BASE}/api/upload`, { method: 'POST', body: hlForm });
+  let hlDoc: { id?: string; title?: string; status?: string } | undefined;
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    await sleep(1000);
+    const list = await fetchJson(
+      `/trpc/document.listByWorkspace?input=${encodeURIComponent(JSON.stringify({ workspaceId: studyWsId }))}`,
+      { method: 'GET' },
+    );
+    hlDoc = (list.body?.result?.data ?? [])[0];
+    if (hlDoc?.status === 'ready') break;
+  }
+  let sourceHighlightOk = false;
+  if (hlDoc) {
+    const made = await fetchJson('/trpc/notes.highlights.create', {
+      method: 'POST',
+      body: JSON.stringify({
+        workspaceId: studyWsId,
+        documentId: hlDoc.id,
+        quotedText: 'passage from the source',
+      }),
+    });
+    const listed = await fetchJson(
+      `/trpc/notes.highlights.list?input=${encodeURIComponent(JSON.stringify({ workspaceId: studyWsId }))}`,
+      { method: 'GET' },
+    );
+    const row = (listed.body?.result?.data ?? []).find(
+      (item: { id?: string }) => item.id === made.body?.result?.data?.id,
+    );
+    sourceHighlightOk = row?.documentTitle === hlDoc.title;
+  }
+  print(
+    'a highlight from a passage carries its source title',
+    sourceHighlightOk,
+  );
+
   const notesList = await fetchJson(
     `/trpc/notes.notes.list?input=${encodeURIComponent(JSON.stringify({ workspaceId: studyWsId }))}`,
     { method: 'GET' },
@@ -1192,7 +1239,7 @@ try {
   print(
     'notes lists return stored notes + highlights',
     notesList.body?.result?.data?.length === 1 &&
-      highlightsList.body?.result?.data?.length === 1,
+      (highlightsList.body?.result?.data?.length ?? 0) >= 1,
   );
 
   // Cross-topic notes surface (issue #136): the global query returns the note

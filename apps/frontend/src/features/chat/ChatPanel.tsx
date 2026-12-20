@@ -481,8 +481,10 @@ export function ChatPanel({
   });
 
   const createHighlight = trpc.notes.highlights.create.useMutation({
-    onSuccess: () =>
-      toast.push({ kind: 'success', message: 'Highlight saved' }),
+    onSuccess: () => {
+      toast.push({ kind: 'success', message: 'Highlight saved to Notes' });
+      void utils.notes.highlights.list.invalidate();
+    },
     onError: (err) =>
       toast.push({
         kind: 'error',
@@ -2604,6 +2606,14 @@ export function ChatPanel({
               viewState.current.setDraft(prompt);
               setEvidence(null);
               composerRef.current?.focus();
+            }}
+            onHighlight={(source) => {
+              createHighlight.mutate({
+                workspaceId,
+                documentId: source.documentId,
+                chunkId: source.id,
+                quotedText: source.content.slice(0, 8000),
+              });
             }}
             onOpenSource={(documentId, page) => {
               // The topic view owns the reading pane, so the answer only asks.

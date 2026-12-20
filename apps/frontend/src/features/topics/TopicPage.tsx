@@ -145,11 +145,14 @@ export function TopicPage({
           documentId: detail.documentId,
           page: detail.page ?? null,
         });
+        // The reading pane lives beside the chat, so a jump from Notes has to
+        // bring the Learn tab back.
+        onTabChange('learn');
       }
     };
     window.addEventListener('nexus:view-source', onView);
     return () => window.removeEventListener('nexus:view-source', onView);
-  }, []);
+  }, [onTabChange]);
   // A request from the rail's topic menu survives mounting: see members-intent.
   // Reading it during render (and consuming it) avoids a state write in an
   // effect; it waits for the public config so an instance without collaboration

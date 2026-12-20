@@ -155,6 +155,29 @@ export function Notes({ workspaceId }: { workspaceId: string }) {
                       {highlight.note}
                     </p>
                   )}
+                  {highlight.documentId && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        window.dispatchEvent(
+                          new CustomEvent('nexus:view-source', {
+                            detail: {
+                              documentId: highlight.documentId,
+                              page: highlight.page ?? null,
+                            },
+                          }),
+                        )
+                      }
+                      className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-nexus-300 hover:underline"
+                      title="Open this passage in its source"
+                    >
+                      {highlight.documentTitle ?? 'Source'}
+                      {highlight.page != null
+                        ? ` · p. ${highlight.page}`
+                        : ''}{' '}
+                      →
+                    </button>
+                  )}
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   <button

@@ -918,6 +918,24 @@ assistant bubble — the panel now waits for the fetched history to contain the
 streamed message id before hydrating. That race was what made the browser suite
 fail a different spec on each full run.
 
+### 50. A highlight carries its source, and Notes jumps back to it
+
+`notes.highlights.list` left-joins the source document and chunk so a
+`HighlightDTO` gains `documentTitle` and `page`. The evidence dock gains a
+**Highlight** action that creates the highlight with `documentId` and `chunkId`
+(the passage's source id) rather than only its text; Notes shows the source and a
+jump that dispatches `nexus:view-source`, which switches the topic back to Learn
+(the reading pane lives beside the chat) and opens the source pane at that page.
+
+**Why:** a highlight is the one artefact that literally came from a passage — it
+should not lose where. The jump uses the same event the Documents rail already
+uses, so there is one reading pane and one way to open it.
+
+**Consequences:** older highlights created from a chat selection have no
+`documentId` and therefore show no source link (they still show their quote);
+new ones from the evidence dock do. `documentTitle`/`page` are optional in the
+DTO so nothing that builds a highlight without a source breaks.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
