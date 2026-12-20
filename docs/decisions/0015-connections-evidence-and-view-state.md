@@ -1101,9 +1101,15 @@ any violation. It found and the same change fixed:
 redesign at least once; a rule set in CI catches the next regression at the
 component that introduced it.
 
-**Consequences:** the run covers the dark theme and the default viewport; the
-light theme and dialogs are not asserted yet (recorded as a limitation, not an
-oversight).
+**Consequences:** the run covers both themes at the default viewport; dialogs
+and other viewports are not asserted yet (a limitation, not an oversight).
+
+The light-theme pass found its own contrast failures, fixed in the same tokens:
+`amber-300/400` (#b45309/#d97706) were 4.1–4.2 on the amber tint, `emerald-400`
+(#059669) 2.95 on the emerald tint, and the red alert (`red-950/30` over the
+light page) 3.97. The light theme now maps state 300/400 to the 800 shades
+(#92400e, #991b1b, #065f46) and maps `red/amber/emerald-950` to their 50-tints so
+alerts read as light cards rather than dark-red panels at 30 % alpha.
 
 ## Alternatives considered
 

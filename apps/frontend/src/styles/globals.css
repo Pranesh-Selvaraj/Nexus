@@ -142,12 +142,21 @@
   --color-nexus-300: var(--accent-700);
   --color-nexus-400: var(--accent-600);
 
-  --color-emerald-300: #047857;
-  --color-emerald-400: #059669;
-  --color-amber-300: #b45309;
-  --color-amber-400: #d97706;
-  --color-red-300: #b91c1c;
-  --color-red-400: #dc2626;
+  /* State colours carry 10–15 % tinted backgrounds (chips, alerts). These
+     values clear 4.5:1 against those tints, not only against white — axe
+     measured the amber chip at 4.19 and the emerald chip at 2.95 with the
+     lighter 600/700 shades. */
+  --color-emerald-300: #065f46;
+  --color-emerald-400: #065f46;
+  --color-amber-300: #92400e;
+  --color-amber-400: #92400e;
+  --color-red-300: #991b1b;
+  --color-red-400: #991b1b;
+  /* The -950 surfaces are used at low alpha behind alerts and chips; in the
+     light theme they map to the 50-tints so an alert reads as a light card. */
+  --color-red-950: #fef2f2;
+  --color-amber-950: #fffbeb;
+  --color-emerald-950: #ecfdf5;
 }
 
 /* highlight.js ships one dark stylesheet (imported in Markdown.tsx). On a light
