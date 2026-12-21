@@ -88,7 +88,7 @@ export function ReviewSession({
    * the session stuck on a disabled card.
    */
   function submitRating(rating: ReviewRating) {
-    if (!current) return;
+    if (!current || review.isPending) return;
     if (!navigator.onLine) {
       queueReview(workspaceId, current.id, rating);
       setReviewedCount((count) => count + 1);
@@ -145,11 +145,20 @@ export function ReviewSession({
 
   return (
     <div className="mx-auto max-w-2xl">
-      <p className="text-xs text-zinc-500">
-        {current.deckName} · card {reviewedCount + 1} ·{' '}
-        {(queue?.length ?? 1) - 1} more due
-        {!online && ' · offline'}
-      </p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-zinc-500">
+          {current.deckName} · card {reviewedCount + 1} ·{' '}
+          {(queue?.length ?? 1) - 1} more due
+          {!online && ' · offline'}
+        </p>
+        <button
+          type="button"
+          onClick={onDone}
+          className="text-xs text-zinc-500 hover:text-zinc-300"
+        >
+          End session
+        </button>
+      </div>
 
       <div className="mt-4 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 text-center">
         <p className="text-lg text-zinc-100">{current.front}</p>

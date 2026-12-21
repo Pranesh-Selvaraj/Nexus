@@ -1326,6 +1326,31 @@ list and the due query map state the same way. Smoke checks that `cards.list`
 returns all three generated cards including the one just reviewed (no longer
 due). New browser spec `deck-cards.spec.ts` edits, suspends and deletes a card.
 
+### 67. The practice loop is keyboard-complete, and a mixed session yields to a tab
+
+- The Practice tab row had `role="tablist"` and `role="tab"` but no arrow-key
+  navigation, no roving tabindex and no `tabpanel`: only the Tab key could
+  reach each button. It now follows the WAI-ARIA tab pattern (←/→, Home/End,
+  `aria-controls`, a labelled `tabpanel`), and the Settings chip row got the
+  same keyboard model with `aria-controls` pointing at each `settings-<id>`
+  section.
+- Clicking a Practice tab while a mixed session was running only changed the
+  unused `tab` state, leaving the session on screen — the tab row looked dead.
+  Choosing a tab now leaves the mixed session (and clears the deck review).
+- `MixedSession` had no keyboard shortcuts while `ReviewSession` had them:
+  Space reveals a card, 1–4 grade it, 1–N answer a question, Enter/Space
+  continues after the verdict. Both deny re-entry while a mutation is pending
+  (a double press could previously submit the same rating twice).
+- `ReviewSession` gained the **End session** button that `MixedSession` already
+  had, so you can leave a review before the queue empties.
+
+**Why:** the reading side was fully keyboard-driven but the practice side — the
+part people use daily — was not, and two sessions of the same loop behaved
+differently.
+
+**Consequences:** new browser spec `study-keyboard.spec.ts` (arrow to Review,
+Space reveal, `3` grade, session complete). A11y spec still zero violations.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

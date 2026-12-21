@@ -605,6 +605,7 @@ The **Search** button in a topic's header opens a dialog that finds a term in th
 - **Skip to content** is the first Tab stop on every page and jumps to the main region.
 - **`⌘/Ctrl+Shift+S` starts studying** — on Home it opens the suggested thread's session, in Practice it starts the session for the topic you are in. `⌘,` settings, `⌘K` palette and `⌘B` sidebar are listed with it in Settings → Appearance → Keyboard shortcuts, generated from the same table the handler uses.
 - **`?` shows every shortcut** in a dialog on any page (it never fires while you are typing in a field). The list comes from that same table, so a shortcut cannot exist without appearing there. The palette's **Do** group also offers **New topic** (opens the gallery with the create form ready), **Study now** and **Keyboard shortcuts**.
+- **Studying works from the keyboard.** Practice tabs follow the WAI-ARIA tab pattern (←/→ move and select, Home/End jump; the content is a labelled `tabpanel`), Settings' section chips do the same. In Review and Mixed sessions, **Space** reveals the answer, **1–4** grade the card, number keys answer a weak-spot question and Enter continues; both sessions show **End session** so you can leave before the queue empties.
 - **Reduced motion** is honoured from the OS even when the app toggle is "full"; every animation and transition collapses to 0.01 ms.
 
 ### Daily goal and streak

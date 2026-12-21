@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import type { DueCard, ReviewRating, WeakSpot } from '@nexus/contracts';
 
@@ -71,6 +71,7 @@ export function MixedSession({
   const loading = dueQuery.isLoading || weakQuery.isLoading;
 
   function rateCard(cardId: string, rating: ReviewRating): void {
+    if (review.isPending) return;
     const finish = () => {
       setRevealed(false);
       setCardStats((prev) => ({
@@ -132,6 +133,54 @@ export function MixedSession({
     setQuestionState(null);
     setIndex((value) => value + 1);
   }
+
+  // Same keyboard model as ReviewSession: Space reveals, 1–4 rate a revealed
+  // card, number keys answer a question, Enter continues after the verdict.
+  useEffect(() => {
+    if (!step) return;
+    const currentStep = step;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (currentStep.kind === 'card') {
+        if (event.code === 'Space' && !revealed) {
+          event.preventDefault();
+          setRevealed(true);
+          return;
+        }
+        if (revealed) {
+          const ratingIndex = ['1', '2', '3', '4'].indexOf(event.key);
+          const rating = RATING_BUTTONS[ratingIndex]?.rating;
+          if (rating) {
+            event.preventDefault();
+            rateCard(currentStep.card.id, rating);
+          }
+        }
+        return;
+      }
+      if (questionState) {
+        if (event.key === 'Enter' || event.code === 'Space') {
+          event.preventDefault();
+          finishQuestion();
+        }
+        return;
+      }
+      const options =
+        currentStep.spot.kind === 'truefalse'
+          ? ['True', 'False']
+          : (currentStep.spot.options ?? []);
+      const optionIndex = Number(event.key) - 1;
+      if (Number.isInteger(optionIndex) && options[optionIndex]) {
+        event.preventDefault();
+        const option = options[optionIndex]!;
+        const value =
+          currentStep.spot.kind === 'truefalse' ? option.toLowerCase() : option;
+        if (!check.isPending) checkQuestion(currentStep.spot, value);
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, revealed, questionState, check.isPending, review.isPending]);
 
   if (loading) {
     return <p className="text-sm text-zinc-500">Building your session…</p>;
@@ -213,7 +262,7 @@ export function MixedSession({
               onClick={() => setRevealed(true)}
               className="mt-4 w-full rounded-xl bg-nexus-600 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-nexus-500"
             >
-              Show answer
+              Show answer <span className="opacity-70">(space)</span>
             </button>
           )}
         </>
@@ -233,7 +282,7 @@ export function MixedSession({
                 {(step.spot.kind === 'truefalse'
                   ? ['True', 'False']
                   : (step.spot.options ?? [])
-                ).map((option) => {
+                ).map((option, optionNumber) => {
                   const value =
                     step.spot.kind === 'truefalse'
                       ? option.toLowerCase()
@@ -244,8 +293,11 @@ export function MixedSession({
                       type="button"
                       onClick={() => checkQuestion(step.spot, value)}
                       disabled={check.isPending}
-                      className="block w-full rounded-lg border border-zinc-700 px-3 py-2 text-start text-sm text-zinc-200 transition-colors hover:border-nexus-500 hover:bg-surface-hover disabled:opacity-50"
+                      className="flex w-full items-center gap-2 rounded-lg border border-zinc-700 px-3 py-2 text-start text-sm text-zinc-200 transition-colors hover:border-nexus-500 hover:bg-surface-hover disabled:opacity-50"
                     >
+                      <span className="text-[10px] text-zinc-600">
+                        {optionNumber + 1}
+                      </span>
                       {option}
                     </button>
                   );
@@ -281,7 +333,7 @@ export function MixedSession({
                   onClick={finishQuestion}
                   className="rounded-lg bg-nexus-600 px-4 py-2 text-sm font-semibold text-white hover:bg-nexus-500"
                 >
-                  Continue
+                  Continue <span className="opacity-70">(enter)</span>
                 </button>
               </div>
             )}

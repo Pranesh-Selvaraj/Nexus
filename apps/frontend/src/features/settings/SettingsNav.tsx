@@ -83,7 +83,8 @@ export function SettingsTabs({
   active: SectionId;
   onSelect: (id: SectionId) => void;
 }) {
-  const activeRef = useRef<HTMLButtonElement>(null);
+  const activeRef = useRef<HTMLButtonElement | null>(null);
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   // The chip row is wider than a phone: keep the current category visible
   // instead of leaving the highlight off-screen after a selection.
   useEffect(() => {
@@ -99,15 +100,33 @@ export function SettingsTabs({
       aria-label="Settings sections"
       className="flex gap-1.5 overflow-x-auto px-4 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible"
     >
-      {items.map((item) => {
+      {items.map((item, index) => {
         const isActive = item.id === active;
         return (
           <button
             key={item.id}
-            ref={isActive ? activeRef : undefined}
+            ref={(element) => {
+              tabRefs.current[item.id] = element;
+              if (isActive) activeRef.current = element;
+            }}
             role="tab"
             aria-selected={isActive}
+            aria-controls={`settings-${item.id}`}
+            tabIndex={isActive ? 0 : -1}
             type="button"
+            onKeyDown={(event) => {
+              let next = -1;
+              if (event.key === 'ArrowRight') next = (index + 1) % items.length;
+              else if (event.key === 'ArrowLeft')
+                next = (index - 1 + items.length) % items.length;
+              else if (event.key === 'Home') next = 0;
+              else if (event.key === 'End') next = items.length - 1;
+              if (next === -1) return;
+              event.preventDefault();
+              const target = items[next]!;
+              onSelect(target.id);
+              tabRefs.current[target.id]?.focus();
+            }}
             onClick={() => onSelect(item.id)}
             className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs transition-colors ${
               isActive

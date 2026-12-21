@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { KeyboardEvent } from 'react';
 
 import { useToast } from '../../components/Toast';
 import { trpc } from '../../platform/trpc';
@@ -55,6 +56,37 @@ export function StudyPanel({
       toast.push({ kind: 'error', message: `Could not start: ${err.message}` }),
   });
   const { online, pending } = useReviewSync(workspaceId);
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  /** WAI-ARIA tab pattern: ←/→ move and select, Home/End jump to the ends. */
+  function onTabKeyDown(
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) {
+    const ids = TABS.map((item) => item.id);
+    let next = -1;
+    if (event.key === 'ArrowRight') next = (index + 1) % ids.length;
+    else if (event.key === 'ArrowLeft')
+      next = (index - 1 + ids.length) % ids.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = ids.length - 1;
+    if (next === -1) return;
+    event.preventDefault();
+    const id = ids[next]!;
+    setMixed(false);
+    setTab(id);
+    tabRefs.current[id]?.focus();
+  }
+
+  // A tab click while a mixed session is running leaves the session: the tab
+  // row is still visible, so it must not look dead.
+  function chooseTab(id: Tab): void {
+    if (mixed) {
+      setMixed(false);
+      setReviewDeckId(null);
+    }
+    setTab(id);
+  }
 
   /**
    * "Study now": one button for what to do next. Weak-spot questions first (they
@@ -130,14 +162,23 @@ export function StudyPanel({
         aria-label="Practice"
         className="flex items-center gap-1 overflow-x-auto border-b border-zinc-800 px-3 py-2"
       >
-        {TABS.map((item) => (
+        {TABS.map((item, index) => (
           <button
             key={item.id}
+            ref={(element) => {
+              tabRefs.current[item.id] = element;
+            }}
+            id={`study-tab-${item.id}`}
             role="tab"
-            aria-selected={tab === item.id}
-            onClick={() => setTab(item.id)}
+            aria-selected={!mixed && tab === item.id}
+            aria-controls={
+              mixed ? 'study-panel-mixed' : `study-panel-${item.id}`
+            }
+            tabIndex={!mixed && tab === item.id ? 0 : -1}
+            onKeyDown={(event) => onTabKeyDown(event, index)}
+            onClick={() => chooseTab(item.id)}
             className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-              tab === item.id
+              !mixed && tab === item.id
                 ? 'bg-nexus-600/20 text-nexus-200 ring-1 ring-nexus-600/40'
                 : 'text-zinc-400 hover:bg-zinc-800'
             }`}
@@ -147,7 +188,13 @@ export function StudyPanel({
         ))}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div
+        role="tabpanel"
+        id={mixed ? 'study-panel-mixed' : `study-panel-${tab}`}
+        aria-label={mixed ? 'Mixed review' : undefined}
+        aria-labelledby={mixed ? undefined : `study-tab-${tab}`}
+        className="min-h-0 flex-1 overflow-y-auto"
+      >
         <div className="mx-auto max-w-4xl px-4 py-6 md:px-6">
           {mixed && (
             <MixedSession
