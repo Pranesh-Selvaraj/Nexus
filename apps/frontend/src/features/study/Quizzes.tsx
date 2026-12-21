@@ -259,6 +259,7 @@ export function QuizRunner({
   const quiz = trpc.quiz.get.useQuery({ quizId });
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [result, setResult] = useState<QuizResult | null>(null);
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const submit = trpc.quiz.submit.useMutation({
     onSuccess: (data) => {
       setResult(data);
@@ -285,6 +286,9 @@ export function QuizRunner({
     return <p className="text-sm text-zinc-500">Loading quiz…</p>;
   }
   const questions = quiz.data?.questions ?? [];
+  const answeredCount = questions.filter(
+    (question) => (answers[question.id] ?? '').trim() !== '',
+  ).length;
 
   if (result) {
     return (
@@ -395,61 +399,76 @@ export function QuizRunner({
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">{quiz.data?.title}</h2>
         <button
-          onClick={onExit}
+          onClick={() => {
+            if (answeredCount > 0) setConfirmCancel(true);
+            else onExit();
+          }}
           className="text-xs text-zinc-400 hover:text-zinc-200"
         >
           Cancel
         </button>
       </div>
-      {questions.map((question, index) => (
-        <div
-          key={question.id}
-          className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4"
-        >
-          <p className="text-sm font-medium text-zinc-200">
-            {index + 1}. {question.prompt}
-          </p>
-          <div className="mt-2">
-            {question.kind === 'short' ? (
-              <textarea
-                value={answers[question.id] ?? ''}
-                onChange={(event) =>
-                  setAnswers((prev) => ({
-                    ...prev,
-                    [question.id]: event.target.value,
-                  }))
-                }
-                rows={2}
-                placeholder="Your answer…"
-                className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm outline-none focus:border-nexus-500"
-              />
-            ) : (
-              <div className="space-y-1.5">
-                {(question.options ?? []).map((option) => (
-                  <label
-                    key={option}
-                    className="flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-800"
-                  >
-                    <input
-                      type="radio"
-                      name={question.id}
-                      checked={answers[question.id] === option}
-                      onChange={() =>
-                        setAnswers((prev) => ({
-                          ...prev,
-                          [question.id]: option,
-                        }))
-                      }
-                      className="accent-nexus-600"
-                    />
-                    {option}
-                  </label>
-                ))}
-              </div>
-            )}
+      {questions.map((question, index) => {
+        const promptId = `quiz-${question.id}-prompt`;
+        return (
+          <div
+            key={question.id}
+            className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4"
+          >
+            <p id={promptId} className="text-sm font-medium text-zinc-200">
+              {index + 1}. {question.prompt}
+            </p>
+            <div className="mt-2">
+              {question.kind === 'short' ? (
+                <textarea
+                  aria-labelledby={promptId}
+                  value={answers[question.id] ?? ''}
+                  onChange={(event) =>
+                    setAnswers((prev) => ({
+                      ...prev,
+                      [question.id]: event.target.value,
+                    }))
+                  }
+                  rows={2}
+                  placeholder="Your answer…"
+                  className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm outline-none focus:border-nexus-500"
+                />
+              ) : (
+                <fieldset aria-labelledby={promptId}>
+                  <div className="space-y-1.5">
+                    {(question.options ?? []).map((option) => (
+                      <label
+                        key={option}
+                        className="flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-800"
+                      >
+                        <input
+                          type="radio"
+                          name={question.id}
+                          checked={answers[question.id] === option}
+                          onChange={() =>
+                            setAnswers((prev) => ({
+                              ...prev,
+                              [question.id]: option,
+                            }))
+                          }
+                          className="accent-nexus-600"
+                        />
+                        {option}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
+      <p className="text-[11px] text-zinc-500" role="status">
+        {answeredCount} of {questions.length} answered
+        {answeredCount < questions.length
+          ? ` · ${questions.length - answeredCount} still blank`
+          : ''}
+      </p>
       <button
         onClick={() =>
           submit.mutate({
@@ -463,8 +482,26 @@ export function QuizRunner({
         disabled={submit.isPending || questions.length === 0}
         className="w-full rounded-xl bg-nexus-600 px-4 py-3 text-sm font-semibold text-white hover:bg-nexus-500 disabled:opacity-40"
       >
-        {submit.isPending ? 'Grading…' : 'Submit quiz'}
+        {submit.isPending
+          ? 'Grading…'
+          : answeredCount < questions.length
+            ? `Submit quiz (${questions.length - answeredCount} blank)`
+            : 'Submit quiz'}
       </button>
+      {confirmCancel && (
+        <ConfirmDialog
+          label="Discard quiz attempt"
+          heading="Discard this attempt?"
+          body="Your answers will not be saved and nothing is graded."
+          confirmLabel="Discard answers"
+          pending={false}
+          onCancel={() => setConfirmCancel(false)}
+          onConfirm={() => {
+            setConfirmCancel(false);
+            onExit();
+          }}
+        />
+      )}
     </div>
   );
 }

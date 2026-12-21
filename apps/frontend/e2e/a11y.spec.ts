@@ -212,6 +212,41 @@ test('the phone layout has no accessibility violations', async ({ page }) => {
   ).toEqual([]);
 });
 
+test('the quiz runner has no accessibility violations', async ({ page }) => {
+  const api = `http://127.0.0.1:${process.env.E2E_API_PORT ?? '3000'}`;
+  const created = await page.request.post(`${api}/trpc/workspace.create`, {
+    data: { name: `A11y quiz E2E ${Date.now()}` },
+  });
+  const topicId = (await created.json()).result.data.id;
+  await page.goto(`/topics/${topicId}`, { waitUntil: 'networkidle' });
+  await page.locator('input[type="file"][accept*=".txt"]').setInputFiles({
+    name: `a11y-quiz-${Date.now()}.txt`,
+    mimeType: 'text/plain',
+    buffer: Buffer.from(
+      'Nexus combines vector similarity with keyword search and schedules flashcards with FSRS. '.repeat(
+        8,
+      ),
+    ),
+  });
+  await page
+    .locator('li', { hasText: 'a11y-quiz-' })
+    .last()
+    .getByText(/chunks? indexed/)
+    .waitFor({ timeout: 30_000 });
+  await page.getByRole('radio', { name: /Practice/ }).click();
+  await page.getByRole('tab', { name: 'Quizzes' }).click();
+  await page.getByLabel('Quiz document').selectOption({ index: 1 });
+  await page.getByLabel('Short answer').check();
+  await page.getByRole('button', { name: 'Generate', exact: true }).click();
+  await expect(
+    page.getByText('1. What does Nexus combine for retrieval?'),
+  ).toBeVisible({ timeout: 30_000 });
+  expect(
+    (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
+    'violations in the quiz runner',
+  ).toEqual([]);
+});
+
 test('the wide layout has no accessibility violations', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   const api = `http://127.0.0.1:${process.env.E2E_API_PORT ?? '3000'}`;

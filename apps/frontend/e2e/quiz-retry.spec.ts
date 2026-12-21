@@ -46,6 +46,16 @@ test('a quiz result offers to practise only the missed questions', async ({
   await expect(
     page.getByText('1. What does Nexus combine for retrieval?'),
   ).toBeVisible({ timeout: 30_000 });
+  // The runner says how much is still blank, and cancelling after answering
+  // asks before throwing the attempt away.
+  await expect(page.getByText('0 of 3 answered')).toBeVisible();
+  await page.getByLabel('Only keyword search').check();
+  await expect(page.getByText('1 of 3 answered')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  const discard = page.getByRole('dialog', { name: 'Discard quiz attempt' });
+  await expect(discard).toBeVisible();
+  await discard.getByRole('button', { name: 'Cancel' }).click();
+  await expect(discard).toHaveCount(0);
   await page.getByLabel('Only keyword search').check();
   await page.getByRole('radio', { name: 'True', exact: true }).check();
   await page.getByPlaceholder('Your answer…').fill('flashcard reviews');

@@ -1351,6 +1351,29 @@ differently.
 **Consequences:** new browser spec `study-keyboard.spec.ts` (arrow to Review,
 Space reveal, `3` grade, session complete). A11y spec still zero violations.
 
+### 68. The quiz runner says what is blank, asks before discarding, and labels its inputs
+
+- The runner showed a bare Submit button regardless of progress. It now shows
+  `N of M answered` (and `· K still blank`), and the button reads
+  `Submit quiz (K blank)` until every question has an answer — a skipped
+  multiple-choice is graded wrong, so submitting half a quiz should be a
+  visible choice rather than an accident.
+- **Cancel** after answering anything confirms (`Discard quiz attempt`) before
+  dropping the attempt; with no answers it exits immediately as before.
+- A short-answer textarea had only a placeholder, and choice radios were not
+  grouped with their prompt. The prompt now has an id: short inputs use
+  `aria-labelledby`, and radios sit in a `fieldset` with the same label. (A
+  hidden `legend` would be the textbook form, but it duplicates the prompt text
+  in the DOM and broke every locator that looks the prompt up by text, so the
+  fieldset is named by `aria-labelledby` alone.)
+
+**Why:** the quiz is the one place in the app that silently grades blank as
+wrong; and the runner was the last form without question-level labels.
+
+**Consequences:** the a11y spec grew an eighth test (quiz runner, zero
+violations); `quiz-retry.spec.ts` asserts the answered count and the discard
+dialog; Playwright 73 passed.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say
