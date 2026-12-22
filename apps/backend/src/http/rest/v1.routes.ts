@@ -442,6 +442,7 @@ export function apiV1Router(): Router {
           query: question,
           history,
           sources: retrieval.sources,
+          userId,
           ...(model ? { model } : {}),
           ...(systemPrompt ? { systemPrompt } : {}),
         },

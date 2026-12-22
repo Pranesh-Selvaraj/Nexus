@@ -6,6 +6,7 @@ import { assertChatConfigured } from '../ingestion/embedding.service.js';
 import { VISION_INSTRUCTIONS } from '../ingestion/vision.service.js';
 import { getOpenAIClient, sessionHeaders } from './openai-client.js';
 import { getPersona } from './personas.js';
+import { memoryPromptBlock } from '../memory/service.js';
 import { getSetting, getSettingNumber } from '../settings/settings.service.js';
 import type { ChatHistoryItem, SourceHit } from '../retrieval/service.js';
 
@@ -20,6 +21,8 @@ export type { ChatHistoryItem, SourceHit };
 export interface AnswerRequest {
   query: string;
   history: ChatHistoryItem[];
+  /** Caller's id: loads that learner's tutor memories into the prompt. */
+  userId?: string;
   sources: SourceHit[];
   /** Tutor persona id; layers its instruction over the system prompt. */
   persona?: string;
@@ -180,10 +183,15 @@ export async function streamAnswer(
       ? PLAIN_SYSTEM_PROMPT
       : req.systemPrompt?.trim() || systemPrompt || DEFAULT_SYSTEM_PROMPT;
   const persona = getPersona(req.persona);
-  const effectivePrompt =
+  let effectivePrompt =
     persona && persona.id !== 'default'
       ? `${basePrompt}\n\n${persona.systemPrompt}`
       : basePrompt;
+  // Tutor memory is personal: only the caller's rows, never a co-member's.
+  if (req.userId) {
+    const block = await memoryPromptBlock(req.userId);
+    if (block) effectivePrompt = `${effectivePrompt}\n\n${block}`;
+  }
 
   const stream = await client.chat.completions.create(
     {

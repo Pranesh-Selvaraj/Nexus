@@ -80,6 +80,7 @@ export async function answerQuestion(params: {
       query: params.question,
       history: [],
       sources: retrieval.sources,
+      userId: params.userId,
       persona: params.persona,
     },
     params.sessionId,

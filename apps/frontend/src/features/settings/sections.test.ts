@@ -104,7 +104,7 @@ describe('settings sections', () => {
 
   it('declares who every section affects', () => {
     for (const section of SECTIONS) {
-      expect(['instance', 'personal']).toContain(section.scope);
+      expect(['instance', 'personal', 'account']).toContain(section.scope);
     }
   });
 

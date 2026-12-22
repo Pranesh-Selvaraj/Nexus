@@ -14,6 +14,7 @@ export type SectionId =
   | 'models'
   | 'retrieval'
   | 'tutor'
+  | 'personalization'
   | 'vision'
   | 'voice'
   | 'language'
@@ -38,7 +39,7 @@ export type NavGroup = 'workspace' | 'learning' | 'interface';
  * everyone; personal ones live in this browser. Mixing the two without saying so
  * is how someone "changes the app" for the whole team by accident.
  */
-export type SettingScope = 'instance' | 'personal';
+export type SettingScope = 'instance' | 'personal' | 'account';
 
 export interface SectionDef {
   id: SectionId;
@@ -87,6 +88,16 @@ export const SECTIONS: readonly SectionDef[] = [
     matches: ['chat.', 'prompt.', 'study.'],
     searchTerms:
       'persona tutor system prompt answer style behaviour daily goal reviews streak',
+  },
+  {
+    id: 'personalization',
+    navGroup: 'learning',
+    scope: 'account',
+    titleKey: 'settings.sections.personalization.title',
+    descriptionKey: 'settings.sections.personalization.description',
+    matches: [],
+    searchTerms:
+      'memory memories personalization remember about me tutor preferences profile goal exam',
   },
   {
     id: 'vision',

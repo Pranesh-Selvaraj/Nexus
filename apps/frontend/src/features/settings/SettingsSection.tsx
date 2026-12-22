@@ -21,7 +21,7 @@ export function SettingsSection({
   title: string;
   description: string;
   /** `instance` settings apply to everyone; `personal` ones to this browser. */
-  scope?: 'instance' | 'personal';
+  scope?: 'instance' | 'personal' | 'account';
   /** Owner-only section seen by a member: explain it instead of hiding it. */
   readOnly?: boolean;
   children: ReactNode;
@@ -59,7 +59,11 @@ export function SettingsSection({
                       : 'bg-nexus-600/15 text-nexus-300'
                   }`}
                 >
-                  {scope === 'personal' ? 'this device' : 'this instance'}
+                  {scope === 'personal'
+                    ? 'this device'
+                    : scope === 'account'
+                      ? 'this account'
+                      : 'this instance'}
                 </span>
               )}
               {readOnly && (
@@ -132,6 +136,12 @@ const ICONS: Record<SectionId, ReactNode> = {
     <>
       <path d="M4 5.5h16v10H9l-5 4z" />
       <path d="M8 9h8M8 12h5" />
+    </>
+  ),
+  personalization: (
+    <>
+      <path d="M12 4.5c-2 0-3.5 1.4-3.5 3.2 0 1.2.6 2.2 1.6 2.8-1.3.7-2.1 2-2.1 3.5 0 2.2 1.8 4 4 4s4-1.8 4-4c0-1.5-.8-2.8-2.1-3.5 1-.6 1.6-1.6 1.6-2.8 0-1.8-1.5-3.2-3.5-3.2Z" />
+      <path d="M12 7v10" />
     </>
   ),
   vision: (

@@ -1438,6 +1438,41 @@ test opens the palette, checks the preview text for a created topic, narrows to
 Notes (empty status) then Topics, and asserts focus returns to the input. The
 a11y palette check now includes the preview pane (zero violations).
 
+### 71. Tutor memory: a personal list the prompt carries
+
+Settings → **Personalization** (a new card-only section, scope "this account")
+holds a short list of facts the learner wants remembered: exam dates, level,
+preferred explanation style — up to 50 (`MAX_MEMORIES`), 3–500 characters each.
+`memory.list` / `memory.create` / `memory.delete` are personal procedures that
+scope every row to the caller.
+
+- **Prompt block, not a store of someone else's facts.** `AnswerRequest` gained
+  an optional `userId`; `streamAnswer` appends `buildMemoryBlock` (newest 20
+  memories, 2,000-character budget, one bullet each, under an instruction line
+  to use them when relevant and not recite them) to the effective system
+  prompt. The chat stream, `compareAnswers`, the API service and the
+  OpenAI-compatible route pass the caller's id, so memory follows the account
+  across topics and endpoints and can never include a co-member's rows.
+- **Migration 0042** adds `memories` (id, user_id cascade, content, created_at,
+  index on user_id).
+- **Pure formatter, unit-tested**: `buildMemoryBlock` covers the empty case, the
+  20-entry cap and the character budget. Smoke round-trips create → list →
+  delete; `settings-memory.spec.ts` adds a memory, reloads (server-side, not
+  local state), forgets with the shared ConfirmDialog and checks the empty
+  state. axe on the section is clean.
+- **No automatic extraction.** Nothing pulls facts out of chats: every memory
+  is one the learner typed, so the list is predictable and auditable — the
+  opposite of a surprise "it remembered something I didn't say" box.
+
+**Why:** a learning harness should know the learner's goal without repeating it
+in every topic, and Open WebUI-style personalization showed how small the
+surface can be: one textarea, a list, a delete.
+
+**Consequences:** new contract `memory.ts`, backend module
+`modules/memory`, router registered in `trpc.ts`. Section `personalization`
+joins the Learning group with scope `account` (new SettingScope value, "this
+account" badge). Settings count stays 59 (the card is not a setting row).
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

@@ -267,6 +267,10 @@ export const en = {
         description:
           'The voice Nexus answers in and the instructions it follows.',
       },
+      personalization: {
+        title: 'Personalization',
+        description: 'What the tutor remembers about you across every topic.',
+      },
       vision: {
         title: 'Vision & OCR',
         description: 'How images and scanned documents become readable text.',

@@ -31,6 +31,7 @@ import { ConnectionsPanel } from './ConnectionsPanel';
 import { PromptLibraryCard } from '../prompts/PromptLibraryCard';
 import { AccountsCard, SessionsCard } from './SessionsCard';
 import { DigestCard } from './DigestCard';
+import { MemoryCard } from './MemoryCard';
 import { EvaluationCard } from './EvaluationCard';
 import { SettingsCard, SettingsSection } from './SettingsSection';
 import {
@@ -269,6 +270,7 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
         'jobs',
         'access',
         'notifications',
+        'personalization',
         'appearance',
         ...(packs.length > 0 ? (['appearance'] as SectionId[]) : []),
       ]),
@@ -931,6 +933,8 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                   {section.id === 'branding' && (
                     <SettingsCard>{fields(['ui.appName'])}</SettingsCard>
                   )}
+
+                  {section.id === 'personalization' && <MemoryCard />}
 
                   {section.id === 'appearance' && (
                     <>

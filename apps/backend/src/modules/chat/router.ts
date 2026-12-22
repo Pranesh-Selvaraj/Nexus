@@ -765,6 +765,7 @@ export const chatRouter = t.router({
       }
       return compareAnswers({
         workspaceId: input.workspaceId,
+        userId: ctx.user.id,
         question: input.question,
         models,
         persona: input.persona,
@@ -1322,6 +1323,7 @@ export const chatRouter = t.router({
                 ...(effort ? { reasoning: effort } : {}),
                 grounded,
                 sources,
+                userId: ctx.user.id,
                 persona: input.persona,
                 images: turnImages.map((image) => ({
                   dataUrl: image.dataUrl,

@@ -17,6 +17,7 @@ import { notificationsRouter } from '../modules/notifications/router.js';
 import { promptsRouter } from '../modules/prompts/router.js';
 import { quizRouter } from '../modules/study/quiz.router.js';
 import { calendarRouter } from '../modules/study/calendar.router.js';
+import { memoryRouter } from '../modules/memory/router.js';
 import { searchRouter } from '../modules/search/router.js';
 import { settingsRouter } from '../modules/settings/router.js';
 import { shareRouter } from '../modules/workspaces/share.router.js';
@@ -61,6 +62,7 @@ export const appRouter = t.router({
   pack: packRouter,
   workspace: workspaceRouter,
   search: searchRouter,
+  memory: memoryRouter,
   automations: automationsRouter,
   usage: usageRouter,
   document: documentRouter,

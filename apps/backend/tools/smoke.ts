@@ -1360,6 +1360,36 @@ try {
     },
   );
 
+  // Tutor memory: personal CRUD, stored server-side.
+  const memoryCreated = await fetchJson('/trpc/memory.create', {
+    method: 'POST',
+    body: JSON.stringify({
+      content: 'Smoke memory: preparing for an exam, prefers worked examples.',
+    }),
+  });
+  const memoryId = memoryCreated.body?.result?.data?.id;
+  const memoryList = await fetchJson('/trpc/memory.list', { method: 'GET' });
+  const memoryDeleted = await fetchJson('/trpc/memory.delete', {
+    method: 'POST',
+    body: JSON.stringify({ id: memoryId }),
+  });
+  const memoryListAfter = await fetchJson('/trpc/memory.list', {
+    method: 'GET',
+  });
+  print(
+    'memory.create/list/delete round-trips a tutor memory',
+    Boolean(memoryId) &&
+      (memoryList.body?.result?.data ?? []).some(
+        (memory: { id?: string; content?: string }) =>
+          memory.id === memoryId &&
+          String(memory.content).includes('prefers worked examples'),
+      ) &&
+      memoryDeleted.body?.result?.data?.deleted === true &&
+      !(memoryListAfter.body?.result?.data ?? []).some(
+        (memory: { id?: string }) => memory.id === memoryId,
+      ),
+  );
+
   const notesList = await fetchJson(
     `/trpc/notes.notes.list?input=${encodeURIComponent(JSON.stringify({ workspaceId: studyWsId }))}`,
     { method: 'GET' },

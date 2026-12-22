@@ -295,6 +295,13 @@
       "when": 1797769311442,
       "tag": "0041_shiny_gladiator",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797945321491,
+      "tag": "0042_empty_titania",
+      "breakpoints": true
     }
   ]
 }

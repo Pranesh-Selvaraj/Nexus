@@ -21,6 +21,7 @@ export interface CompareColumn {
 
 export async function compareAnswers(params: {
   workspaceId: string;
+  userId?: string;
   question: string;
   models: readonly string[];
   persona?: string;
@@ -38,6 +39,7 @@ export async function compareAnswers(params: {
           query: params.question,
           history: [],
           sources: retrieval.sources,
+          userId: params.userId,
           persona: params.persona,
           model,
         },
