@@ -1374,6 +1374,41 @@ wrong; and the runner was the last form without question-level labels.
 violations); `quiz-retry.spec.ts` asserts the answered count and the discard
 dialog; Playwright 73 passed.
 
+### 69. Follow-up suggestions under the newest answer
+
+After an answer finishes, the chat asks the chat model for up to three short
+follow-up questions grounded in that question and answer
+(`chat.followUps`, `follow-ups.service.ts`) and shows them under the bubble as
+"Follow up". Clicking one prefills the composer and focuses it — it does not
+send, so the learner edits first.
+
+- **On demand, not stored.** The request is keyed to
+  `conversationId:messageId`; a new turn, a retry, a model switch or another
+  conversation gets a fresh request. Nothing enters the transcript or the
+  database, so suggestions can never go stale or leak between answers.
+- **Honest failure.** The parser accepts JSON (`follow_ups` / `followUps` /
+  `items`), tolerates code fences or prose around it, and falls back to
+  bullet/numbered lines only when there is more than one. When the provider is
+  unconfigured, returns junk, or the setting is off, the list simply does not
+  render.
+- **Setting:** `chat.followUps` (boolean, default `true`, `CHAT_FOLLOW_UPS`),
+  in Tutor & prompts. Registered in the sections test (settings count 59).
+- **Layout:** rendered after the message list, with a scroll-to-bottom effect
+  when the list arrives while the reader is pinned to the bottom — otherwise
+  the new list would load half-hidden behind the composer.
+- Also fixed while looking at the sources rail: an image document whose file is
+  gone no longer shows a broken-image glyph; `DocumentThumb` falls back to the
+  file icon on error.
+
+**Why:** a good answer usually raises the next question; offering three concrete
+ones turns reading into practising without pretending to know what the learner
+wants.
+
+**Consequences:** mock stub branch returns a deterministic list so smoke checks
+`chat.followUps` (292 PASS); `follow-ups.spec.ts` asks a question, expects three
+suggestions and a prefilled composer; the a11y evidence flow now includes the
+section (zero violations).
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

@@ -647,6 +647,22 @@ try {
     },
   );
 
+  const followUps = await fetchJson('/trpc/chat.followUps', {
+    method: 'POST',
+    body: JSON.stringify({
+      conversationId,
+      messageId: msgsData?.[1]?.id,
+    }),
+  });
+  print(
+    'chat.followUps suggests follow-up questions for a finished answer',
+    Array.isArray(followUps.body?.result?.data?.items) &&
+      followUps.body.result.data.items.length === 3 &&
+      followUps.body.result.data.items[0] ===
+        'Can you give a concrete example?',
+    { items: followUps.body?.result?.data?.items?.length },
+  );
+
   const bogusConvo = await fetchJson(
     `/trpc/chat.messages?input=${encodeURIComponent(
       JSON.stringify({

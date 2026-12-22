@@ -347,6 +347,35 @@ const server = createServer(async (req, res) => {
         return;
       }
 
+      // Follow-up suggestions under an answer (backend prompt asks for
+      // "follow-up questions" as JSON).
+      if (!body.stream && /follow-up questions/i.test(promptText)) {
+        json(res, {
+          id: 'chatcmpl-stub-followups',
+          object: 'chat.completion',
+          created: Math.floor(Date.now() / 1000),
+          model,
+          choices: [
+            {
+              index: 0,
+              message: {
+                role: 'assistant',
+                content: JSON.stringify({
+                  follow_ups: [
+                    'Can you give a concrete example?',
+                    'How does that connect to the earlier answer?',
+                    'What should I practise next to make this stick?',
+                  ],
+                }),
+              },
+              finish_reason: 'stop',
+            },
+          ],
+          usage: { prompt_tokens: 20, completion_tokens: 30, total_tokens: 50 },
+        });
+        return;
+      }
+
       // Deterministic quiz generation (backend prompt mentions "quiz
       // questions").
       if (!body.stream && /quiz questions/i.test(promptText)) {

@@ -106,6 +106,9 @@ test('pwa: installable shell and offline review that syncs', async ({
     timeout: 20_000,
   });
 
+  await expect(
+    page.getByRole('button', { name: /Show answer/i }),
+  ).toBeVisible();
   await page.context().setOffline(true);
   await page.keyboard.press('Space');
   await expect(page.getByText('Offline answer')).toBeVisible();

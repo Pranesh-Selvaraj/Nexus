@@ -118,6 +118,11 @@ test('workspace -> upload -> index -> streamed chat answer', async ({
   await expect(
     page.getByText('What does Nexus combine for retrieval?'),
   ).toBeVisible();
+  // Wait for the interactive card (not just the text) before pressing Space:
+  // the keyboard listener attaches with the session's first effect flush.
+  await expect(
+    page.getByRole('button', { name: /Show answer/i }),
+  ).toBeVisible();
   await page.keyboard.press('Space');
   await expect(
     page.getByText(

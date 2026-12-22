@@ -444,6 +444,16 @@ export const SETTING_DEFS: SettingDef[] = [
     options: PERSONA_IDS,
   },
   {
+    key: 'chat.followUps',
+    label: 'Suggest follow-up questions',
+    description:
+      'After an answer, ask the chat model for up to three short follow-up questions and show them under the reply. Suggestions are generated, never stored; if the request fails or the model returns nothing usable, nothing is shown.',
+    type: 'boolean',
+    env: 'CHAT_FOLLOW_UPS',
+    default: 'true',
+    group: 'ui',
+  },
+  {
     key: 'prompt.system',
     label: 'System prompt',
     description:

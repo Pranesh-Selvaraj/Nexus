@@ -7,6 +7,8 @@ import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 
 import {
   isImageFileType,
+  followUpsInputSchema,
+  type FollowUpsResult,
   type ChatEvent,
   type ConversationDTO,
   type PersonaDTO,
@@ -45,6 +47,7 @@ import {
 } from '../../platform/db/schema/index.js';
 import { protectedProcedure, t } from '../../platform/auth/context.js';
 import { generateConversationTitle, streamAnswer } from './llm.service.js';
+import { generateFollowUps } from './follow-ups.service.js';
 import { discoverModelOptions, reasoningEffortFor } from './models.service.js';
 import type { ChatHistoryItem } from './llm.service.js';
 import { PERSONAS } from './personas.js';
@@ -490,6 +493,50 @@ export const chatRouter = t.router({
     }),
 
   /** Full message history of a conversation (oldest first). */
+  /**
+   * Suggest up to three follow-up questions under one finished answer.
+   *
+   * Generated on demand, never stored: the answer and the question before it
+   * are the whole input, so a retry or a model switch cannot leave stale
+   * suggestions in the transcript. Failures and disabled settings return an
+   * empty list rather than an error.
+   */
+  followUps: protectedProcedure
+    .input(followUpsInputSchema)
+    .mutation(async ({ ctx, input }): Promise<FollowUpsResult> => {
+      await assertConversationOwnership(ctx.user.id, input.conversationId);
+      const rows = await db
+        .select({
+          id: messages.id,
+          role: messages.role,
+          kind: messages.kind,
+          content: messages.content,
+          createdAt: messages.createdAt,
+        })
+        .from(messages)
+        .where(eq(messages.conversationId, input.conversationId))
+        .orderBy(asc(messages.createdAt), asc(messages.id));
+      const answerIndex = rows.findIndex((row) => row.id === input.messageId);
+      const answer = answerIndex === -1 ? null : rows[answerIndex];
+      if (
+        !answer ||
+        answer.role !== 'assistant' ||
+        answer.kind === 'error' ||
+        answer.content.trim().length < 8
+      ) {
+        return { items: [] };
+      }
+      const question = [...rows.slice(0, answerIndex)]
+        .reverse()
+        .find((row) => row.role === 'user');
+      if (!question) return { items: [] };
+      const items = await generateFollowUps({
+        question: question.content,
+        answer: answer.content,
+      });
+      return { items };
+    }),
+
   messages: protectedProcedure
     .input(conversationIdSchema)
     .query(async ({ ctx, input }) => {

@@ -241,6 +241,23 @@ interface RowProps {
   isDeleting: boolean;
 }
 
+/** A small image preview that falls back to the file icon when the file is gone. */
+function DocumentThumb({ documentId }: { documentId: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return <FileIcon className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500" />;
+  }
+  return (
+    <img
+      src={documentImageUrl(documentId)}
+      alt=""
+      loading="lazy"
+      onError={() => setFailed(true)}
+      className="h-10 w-10 shrink-0 rounded border border-zinc-800 object-cover"
+    />
+  );
+}
+
 function DocumentRow({
   doc,
   visionAvailable,
@@ -264,12 +281,7 @@ function DocumentRow({
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-1 items-start gap-2">
           {image && status !== 'failed' ? (
-            <img
-              src={documentImageUrl(doc.id)}
-              alt=""
-              loading="lazy"
-              className="h-10 w-10 shrink-0 rounded border border-zinc-800 object-cover"
-            />
+            <DocumentThumb documentId={doc.id} />
           ) : (
             <FileIcon className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500" />
           )}

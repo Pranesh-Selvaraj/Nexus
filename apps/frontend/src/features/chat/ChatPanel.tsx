@@ -231,6 +231,13 @@ export function ChatPanel({
   // when images are present. The picker only lists ready images from this
   // workspace (the server re-checks ownership and readiness per turn).
   const visionConfig = trpc.vision.config.useQuery(undefined);
+  // Follow-up suggestions under the last answer, keyed to that answer so a new
+  // turn (or another conversation) never shows stale suggestions.
+  const [followUps, setFollowUps] = useState<{
+    key: string;
+    items: string[];
+  } | null>(null);
+  const followUpRequested = useRef<string | null>(null);
   const [attachedImages, setAttachedImages] = useState<
     { id: string; title: string }[]
   >([]);
@@ -1242,6 +1249,53 @@ export function ChatPanel({
 
   const streaming = pending !== null;
 
+  // The last finished answer, when it is the newest message: follow-up
+  // suggestions belong under it and nowhere else.
+  const lastAnswer = messages[messages.length - 1];
+  const followUpKey =
+    !streaming &&
+    activeConversationId &&
+    lastAnswer &&
+    lastAnswer.role === 'assistant' &&
+    !lastAnswer.error &&
+    lastAnswer.content.trim().length >= 8
+      ? `${activeConversationId}:${lastAnswer.id}`
+      : null;
+  const followUpsMutation = trpc.chat.followUps.useMutation();
+  useEffect(() => {
+    if (!followUpKey || followUpRequested.current === followUpKey) return;
+    followUpRequested.current = followUpKey;
+    const [conversationId, messageId] = followUpKey.split(':') as [
+      string,
+      string,
+    ];
+    followUpsMutation.mutate(
+      { conversationId, messageId },
+      {
+        onSuccess: (data) => {
+          if (followUpRequested.current === followUpKey) {
+            setFollowUps({ key: followUpKey, items: data.items });
+          }
+        },
+        onError: () => {
+          if (followUpRequested.current === followUpKey) {
+            setFollowUps({ key: followUpKey, items: [] });
+          }
+        },
+      },
+    );
+    // The mutation object is stable enough for this one-shot request keyed by
+    // the answer; re-running on every render would re-ask the model.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [followUpKey]);
+  // Suggestions arrive after the answer is already at the bottom; keep the
+  // view pinned so the list is not half-hidden behind the composer.
+  useEffect(() => {
+    if (!followUpKey || followUps?.key !== followUpKey) return;
+    if (followUps.items.length === 0 || !pinnedToBottom) return;
+    scrollRef.current?.scrollIntoView({ block: 'end' });
+  }, [followUps, followUpKey, pinnedToBottom]);
+
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1">
@@ -1968,6 +2022,31 @@ export function ChatPanel({
                   </div>
                 )}
               </div>
+              {followUpKey &&
+                followUps?.key === followUpKey &&
+                followUps.items.length > 0 && (
+                  <section aria-label="Suggested follow-ups" className="mt-4">
+                    <h3 className="px-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                      Follow up
+                    </h3>
+                    <div className="mt-1.5 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+                      {followUps.items.map((suggestion) => (
+                        <button
+                          key={suggestion}
+                          type="button"
+                          onClick={() => {
+                            // Prefill, do not send: the learner can edit first.
+                            setInput(suggestion);
+                            composerRef.current?.focus();
+                          }}
+                          className="block w-full px-3.5 py-2.5 text-start text-[13px] leading-relaxed text-zinc-300 transition-colors hover:bg-surface-hover hover:text-zinc-100"
+                        >
+                          {suggestion}
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                )}
               <div ref={scrollRef} />
             </div>
 

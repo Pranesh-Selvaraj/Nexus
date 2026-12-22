@@ -103,6 +103,15 @@ export const conversationIdSchema = z.object({
   conversationId: z.string().uuid(),
 });
 
+/** Ask for follow-up suggestions under one finished answer. */
+export const followUpsInputSchema = z.object({
+  conversationId: z.string().uuid(),
+  messageId: z.string().uuid(),
+});
+export interface FollowUpsResult {
+  items: string[];
+}
+
 export const conversationDTOSchema = z.object({
   id: z.string().uuid(),
   workspaceId: z.string().uuid(),
