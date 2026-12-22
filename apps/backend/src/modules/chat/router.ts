@@ -769,6 +769,7 @@ export const chatRouter = t.router({
         question: input.question,
         models,
         persona: input.persona,
+        ...(input.sourceLanes ? { sourceLanes: input.sourceLanes } : {}),
       });
     }),
 
@@ -1301,6 +1302,9 @@ export const chatRouter = t.router({
                   ),
                   ...(scopedDocumentIds && scopedDocumentIds.length > 0
                     ? { documentIds: scopedDocumentIds }
+                    : {}),
+                  ...(input.sourceLanes
+                    ? { sourceLanes: input.sourceLanes }
                     : {}),
                 })
               : null;

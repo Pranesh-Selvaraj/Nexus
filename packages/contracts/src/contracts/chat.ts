@@ -48,6 +48,16 @@ export const chatStreamInputSchema = z.object({
    * matches nothing instead of leaking content.
    */
   documentIds: z.array(z.string().uuid()).max(20).optional(),
+  /**
+   * Restrict retrieval to evidence lanes. Omitted searches both; `['learner']`
+   * is the enforceable "my sources only" switch, `['researched']` searches
+   * only sources Nexus researched and the learner approved.
+   */
+  sourceLanes: z
+    .array(z.enum(['learner', 'researched']))
+    .min(1)
+    .max(2)
+    .optional(),
 });
 export type ChatStreamInput = z.infer<typeof chatStreamInputSchema>;
 
@@ -140,6 +150,8 @@ export const sourceSchema = z.object({
   fileType: z.string().nullable().optional(),
   /** True when this source came from an image attached to the question. */
   attached: z.boolean().optional(),
+  /** The learner's own library or a source Nexus researched and was approved. */
+  lane: z.enum(['learner', 'researched']).optional(),
   page: z.number().nullable(),
   pageEnd: z.number().nullable().optional(),
   headingPath: z.array(z.string()).nullable().optional(),
@@ -224,6 +236,11 @@ export const compareAnswersInputSchema = z.object({
     .min(2)
     .max(CHAT_COMPARE_MAX_MODELS),
   persona: z.string().max(60).optional(),
+  sourceLanes: z
+    .array(z.enum(['learner', 'researched']))
+    .min(1)
+    .max(2)
+    .optional(),
 });
 export type CompareAnswersInput = z.infer<typeof compareAnswersInputSchema>;
 

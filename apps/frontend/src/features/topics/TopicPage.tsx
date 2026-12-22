@@ -29,6 +29,7 @@ import { useDocumentTitle } from '../../platform/document-title';
 import { clearSource, peekSource } from './source-intent';
 import { DocumentList } from '../documents/DocumentList';
 import { UploadDropzone } from '../documents/UploadDropzone';
+import { ResearchPanel } from '../research/ResearchPanel';
 import { VoiceChatPanel } from '../voice/VoiceChatPanel';
 import { useToast } from '../../components/Toast';
 import { useTranslation } from '../../i18n';
@@ -547,6 +548,7 @@ export function TopicPage({
               them.
             </p>
           )}
+          <ResearchPanel workspaceId={workspaceId} readOnly={!canEdit} />
           <DocumentList workspaceId={workspaceId} readOnly={!canEdit} />
           <SharedSourcesSection
             topicId={workspaceId}

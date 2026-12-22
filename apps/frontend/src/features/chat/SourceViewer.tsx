@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 
 import { trpc } from '../../platform/trpc';
 import type { SourceMode } from './source-pane';
+import { LaneBadge } from '../research/LaneBadge';
 
 /**
  * The source behind a citation, readable next to the answer.
@@ -47,12 +48,15 @@ export function SourceContent({
     <>
       <header className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-4 py-3">
         <div className="min-w-0">
-          <h2
-            id={headingId}
-            className="truncate text-[13px] font-semibold text-zinc-100"
-          >
-            {data?.title ?? 'Source'}
-          </h2>
+          <div className="flex min-w-0 items-center gap-2">
+            <h2
+              id={headingId}
+              className="truncate text-[13px] font-semibold text-zinc-100"
+            >
+              {data?.title ?? 'Source'}
+            </h2>
+            {data && <LaneBadge lane={data.sourceLane} />}
+          </div>
           <p className="mt-0.5 text-[11px] text-zinc-500">
             {data
               ? [

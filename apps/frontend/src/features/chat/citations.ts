@@ -1,4 +1,4 @@
-import type { Source } from '@nexus/contracts';
+import type { Source, SourceLane } from '@nexus/contracts';
 
 /**
  * Citations are references to *documents*, not to chunks.
@@ -16,6 +16,8 @@ export interface CitationGroup {
   documentId: string;
   title: string;
   fileType: string | null;
+  /** My source (learner) or an approved Researched source. */
+  lane: SourceLane;
   /** Every passage retrieved from this document, best first. */
   passages: Source[];
   /** True when the answer actually cited this document. */
@@ -62,6 +64,7 @@ export function groupSources(sources: readonly Source[]): CitationGroup[] {
       documentId: source.documentId,
       title: source.title,
       fileType: source.fileType ?? null,
+      lane: source.lane ?? 'learner',
       passages: [source],
       cited: source.cited === true,
       relevance: source.similarity ?? 0,

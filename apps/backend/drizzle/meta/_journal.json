@@ -309,6 +309,13 @@
       "when": 1797949772965,
       "tag": "0043_purple_genesis",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797964039940,
+      "tag": "0044_loving_toro",
+      "breakpoints": true
     }
   ]
 }

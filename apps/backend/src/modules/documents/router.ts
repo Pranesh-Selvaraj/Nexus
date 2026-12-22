@@ -72,6 +72,7 @@ interface DocumentRow {
   attempts: number;
   metadata: DocumentStructure | null;
   source_url: string | null;
+  source_lane: string | null;
   content_hash: string | null;
   created_at: Date;
   needs_reindex: boolean;
@@ -90,6 +91,7 @@ function rowToDocumentDTO(row: DocumentRow): DocumentDTO {
     needsReindex: Boolean(row.needs_reindex),
     metadata: row.metadata ?? null,
     sourceUrl: row.source_url ?? null,
+    sourceLane: row.source_lane === 'researched' ? 'researched' : 'learner',
     contentHash: row.content_hash ?? null,
     createdAt: new Date(row.created_at).toISOString(),
   };
@@ -117,7 +119,7 @@ export const documentRouter = t.router({
         sql`
           SELECT d.id, d.workspace_id, d.title, d.file_type, d.status,
                  d.chunk_count, d.error_message, d.attempts, d.metadata,
-                 d.source_url, d.content_hash, d.created_at,
+                 d.source_url, d.source_lane, d.content_hash, d.created_at,
                  ${needsReindexPredicate(model, dims, sql.raw('d.id'))} AS needs_reindex
           FROM documents d
           WHERE d.workspace_id = ${input.workspaceId}
@@ -282,6 +284,7 @@ export const documentRouter = t.router({
           id: documents.id,
           title: documents.title,
           fileType: documents.fileType,
+          sourceLane: documents.sourceLane,
         })
         .from(documents)
         .innerJoin(workspaces, eq(workspaces.id, documents.workspaceId))
@@ -332,6 +335,7 @@ export const documentRouter = t.router({
         documentId: doc.id,
         title: doc.title,
         fileType: doc.fileType,
+        sourceLane: doc.sourceLane === 'researched' ? 'researched' : 'learner',
         pages: [...pages.entries()]
           .sort(([a], [b]) => (a ?? 0) - (b ?? 0))
           .map(([page, texts]) => ({ page, text: texts.join('\n\n') })),

@@ -149,6 +149,8 @@ export const documentDTOSchema = z.object({
   metadata: documentStructureSchema.nullable().optional(),
   /** Canonical URL for URL/YouTube ingestion. */
   sourceUrl: z.string().nullable().optional(),
+  /** Whether the learner supplied this source or approved it from research. */
+  sourceLane: z.enum(['learner', 'researched']).optional(),
   /** sha256 of the uploaded bytes, used for duplicate detection. */
   contentHash: z.string().nullable().optional(),
   createdAt: z.string(),
@@ -209,6 +211,8 @@ export const documentTextSchema = z.object({
   documentId: z.string().uuid(),
   title: z.string(),
   fileType: z.string().nullable(),
+  /** My source (learner) or an approved Researched source. */
+  sourceLane: z.enum(['learner', 'researched']).optional(),
   pages: z.array(documentPageTextSchema),
   chars: z.number().int().nonnegative(),
   /** True when the document exceeded the viewer cap and only the head is sent. */

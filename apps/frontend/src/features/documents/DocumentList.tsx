@@ -14,6 +14,7 @@ import {
   structureSummary,
 } from '../../lib/document-format';
 import { ImageAnalysisPanel } from '../vision/ImageAnalysisPanel';
+import { LaneBadge } from '../research/LaneBadge';
 
 interface Props {
   workspaceId: string;
@@ -132,7 +133,7 @@ export function DocumentList({ workspaceId, readOnly = false }: Props) {
           </p>
         )}
 
-        <ul className="space-y-2">
+        <ul aria-label="Documents" className="space-y-2">
           {documents.map((doc) => (
             <DocumentRow
               key={doc.id}
@@ -294,6 +295,7 @@ function DocumentRow({
               >
                 {doc.title}
               </p>
+              <LaneBadge lane={doc.sourceLane} />
               {doc.needsReindex && (
                 <span
                   title="Indexed with a different embedding setup - re-index to use the current model"

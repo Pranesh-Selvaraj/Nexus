@@ -2,10 +2,12 @@ import { createHash } from 'node:crypto';
 
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 
-import type {
-  RetrievalCandidate,
-  RetrievalDebug,
-  RetrievalProfile,
+import {
+  SOURCE_LANES,
+  type RetrievalCandidate,
+  type RetrievalDebug,
+  type RetrievalProfile,
+  type SourceLane,
 } from '@nexus/contracts';
 
 import { db } from '../../platform/db/index.js';
@@ -57,6 +59,8 @@ export interface SourceHit {
   attached?: boolean;
   /** True when the source is a document's full text, not a retrieved passage. */
   fullText?: boolean;
+  /** My sources (learner) or Researched sources (approved web material). */
+  lane?: SourceLane;
 }
 
 export interface RetrievalProfileConfig {
@@ -91,6 +95,7 @@ export interface RawCandidate {
   keywordScore: number;
   fusedScore: number;
   attached?: boolean;
+  lane?: SourceLane;
 }
 
 interface CandidateRow {
@@ -98,6 +103,7 @@ interface CandidateRow {
   document_id: string;
   title: string;
   file_type: string | null;
+  source_lane?: string | null;
   content: string;
   content_hash: string | null;
   token_count: number | null;
@@ -441,6 +447,7 @@ async function wholeDocumentSources(
   workspaceId: string,
   documentIds: readonly string[],
   cutoffChars: number,
+  lanes?: readonly SourceLane[],
 ): Promise<{ sources: SourceHit[] } | null> {
   const rows = await db
     .select({
@@ -450,6 +457,7 @@ async function wholeDocumentSources(
       tokenCount: chunks.tokenCount,
       title: documents.title,
       fileType: documents.fileType,
+      lane: documents.sourceLane,
     })
     .from(chunks)
     .innerJoin(documents, eq(documents.id, chunks.documentId))
@@ -458,6 +466,7 @@ async function wholeDocumentSources(
         eq(chunks.workspaceId, workspaceId),
         inArray(chunks.documentId, [...documentIds]),
         isNull(documents.deletedAt),
+        laneCondition(lanes),
       ),
     );
 
@@ -488,6 +497,7 @@ async function wholeDocumentSources(
       documentId,
       title: first?.title ?? 'Untitled',
       fileType: first?.fileType ?? null,
+      lane: laneOf(first?.lane),
       content: assembled.text,
       page: assembled.page,
       pageEnd: assembled.pageEnd,
@@ -533,12 +543,43 @@ function documentScope(documentIds: readonly string[]) {
   )})`;
 }
 
+/**
+ * The lanes a query may read. Empty/absent or both lanes means no
+ * restriction; one lane adds the predicate. This is what makes "My sources
+ * only" an enforcement in retrieval rather than a prompt request.
+ */
+export function laneScope(lanes?: readonly SourceLane[]) {
+  const unique = [...new Set(lanes ?? [])].filter((lane) =>
+    SOURCE_LANES.includes(lane),
+  );
+  if (unique.length === 0 || unique.length >= SOURCE_LANES.length) return sql``;
+  return sql`AND d.source_lane IN (${sql.join(
+    unique.map((lane) => sql`${lane}`),
+    sql`, `,
+  )})`;
+}
+
+function laneCondition(lanes?: readonly SourceLane[]) {
+  const unique = [...new Set(lanes ?? [])].filter((lane) =>
+    SOURCE_LANES.includes(lane),
+  );
+  if (unique.length === 0 || unique.length >= SOURCE_LANES.length) {
+    return undefined;
+  }
+  return inArray(documents.sourceLane, unique);
+}
+
+function laneOf(value: string | null | undefined): SourceLane {
+  return value === 'researched' ? 'researched' : 'learner';
+}
+
 async function fetchVectorCandidates(
   workspaceIds: readonly string[],
   embedding: number[],
   model: string,
   dims: number,
   documentIds: string[] = [],
+  lanes?: readonly SourceLane[],
 ): Promise<RawCandidate[]> {
   const vectorLiteral = sql.raw(
     `'[${embedding.map((n) => n.toFixed(6)).join(',')}]'`,
@@ -560,19 +601,21 @@ async function fetchVectorCandidates(
   // Scope (issue #60 / composer mentions): answer only from the sources the
   // learner named. Empty means the whole topic. Each id is a bound parameter.
   const scope = documentScope(documentIds);
+  const lanesFilter = laneScope(lanes);
   const workspaceFilter = workspaceScope(workspaceIds);
   const castType = sql.raw(
     `${dimension > 2000 ? 'halfvec' : 'vector'}(${dimension})`,
   );
   const result = await db.execute(
     sql`
-      SELECT c.id, c.content, c.document_id, d.title, d.file_type, c.metadata,
-             c.content_hash, c.token_count,
+      SELECT c.id, c.content, c.document_id, d.title, d.file_type,
+             d.source_lane, c.metadata, c.content_hash, c.token_count,
              (1 - ((c.embedding::${castType}) <=> ${vectorLiteral}::${castType})) AS similarity
       FROM chunks c
       JOIN documents d ON d.id = c.document_id
       WHERE true
         ${workspaceFilter}
+        ${lanesFilter}
         AND c.embedding_dims = ${dimsLiteral}
         AND (c.embedding_model = ${model} OR c.embedding_model IS NULL)
         ${scope}
@@ -587,6 +630,7 @@ async function fetchVectorCandidates(
     documentId: row.document_id,
     title: row.title,
     fileType: row.file_type ?? null,
+    lane: laneOf(row.source_lane),
     content: row.content,
     contentHash: row.content_hash ?? hashContent(row.content),
     page: row.metadata?.page ?? null,
@@ -605,18 +649,21 @@ async function fetchKeywordCandidates(
   query: string,
   language: string,
   documentIds: string[] = [],
+  lanes?: readonly SourceLane[],
 ): Promise<RawCandidate[]> {
   const scope = documentScope(documentIds);
+  const lanesFilter = laneScope(lanes);
   const workspaceFilter = workspaceScope(workspaceIds);
   const result = await db.execute(
     sql`
-      SELECT c.id, c.content, c.document_id, d.title, c.metadata,
-             c.content_hash, c.token_count,
+      SELECT c.id, c.content, c.document_id, d.title, d.file_type,
+             d.source_lane, c.metadata, c.content_hash, c.token_count,
              ts_rank(c.content_fts, websearch_to_tsquery(${language}::regconfig, ${query})) AS keyword_rank
       FROM chunks c
       JOIN documents d ON d.id = c.document_id
       WHERE true
         ${workspaceFilter}
+        ${lanesFilter}
         AND c.content_fts IS NOT NULL
         AND c.content_fts @@ websearch_to_tsquery(${language}::regconfig, ${query})
         ${scope}
@@ -637,6 +684,7 @@ async function fetchKeywordCandidates(
     documentId: row.document_id,
     title: row.title,
     fileType: row.file_type ?? null,
+    lane: laneOf(row.source_lane),
     content: row.content,
     contentHash: row.content_hash ?? hashContent(row.content),
     page: row.metadata?.page ?? null,
@@ -701,8 +749,15 @@ export async function retrieveForChat(params: {
    * one.
    */
   sourceWorkspaceIds?: string[];
+  /**
+   * Evidence lanes to search. Omitted searches both; `['learner']` is the
+   * enforced "My sources only" switch and `['researched']` searches only
+   * approved web material.
+   */
+  sourceLanes?: readonly SourceLane[];
 }): Promise<RetrievalResult> {
   const scope = params.documentIds ?? [];
+  const lanes = params.sourceLanes;
   const workspaceIds = [
     params.workspaceId,
     ...(params.sourceWorkspaceIds ?? []),
@@ -753,6 +808,7 @@ export async function retrieveForChat(params: {
       params.workspaceId,
       scope,
       fullTextCutoff,
+      lanes,
     );
     if (whole) {
       return {
@@ -789,8 +845,8 @@ export async function retrieveForChat(params: {
   const embedding = await embedTextCached(searchQuery);
   const [vectorHits, keywordHits] = await timedStage('candidates', () =>
     Promise.all([
-      fetchVectorCandidates(workspaceIds, embedding, model, dims, scope),
-      fetchKeywordCandidates(workspaceIds, searchQuery, language, scope),
+      fetchVectorCandidates(workspaceIds, embedding, model, dims, scope, lanes),
+      fetchKeywordCandidates(workspaceIds, searchQuery, language, scope, lanes),
     ]),
   );
 
@@ -814,6 +870,7 @@ export async function retrieveForChat(params: {
     params.workspaceId,
     params.attachedDocumentIds ?? [],
     trimmed.map((hit) => hit.id),
+    lanes,
   );
   // Mark every hit that came from an attached image, including chunks that
   // retrieval would have surfaced anyway, so citations can say "attached".
@@ -877,6 +934,7 @@ function toSourceHit(hit: RawCandidate): SourceHit {
     documentId: hit.documentId,
     title: hit.title,
     fileType: hit.fileType,
+    lane: hit.lane ?? 'learner',
     content: hit.content,
     page: hit.page,
     pageEnd: hit.pageEnd,
@@ -900,6 +958,7 @@ async function fetchAttachedChunks(
   workspaceId: string,
   documentIds: string[],
   excludeIds: string[],
+  lanes?: readonly SourceLane[],
 ): Promise<RawCandidate[]> {
   if (documentIds.length === 0) return [];
   const unique = [...new Set(documentIds)].slice(0, 4);
@@ -909,13 +968,15 @@ async function fetchAttachedChunks(
     unique.map((id) => sql`${id}::uuid`),
     sql`, `,
   );
+  const lanesFilter = laneScope(lanes);
   const result = await db.execute(
     sql`
-      SELECT c.id, c.content, c.document_id, d.title, d.file_type, c.metadata,
-             c.content_hash, c.token_count
+      SELECT c.id, c.content, c.document_id, d.title, d.file_type,
+             d.source_lane, c.metadata, c.content_hash, c.token_count
       FROM chunks c
       JOIN documents d ON d.id = c.document_id
       WHERE c.workspace_id = ${workspaceId}
+        ${lanesFilter}
         AND c.document_id IN (${idList})
       ORDER BY c.document_id, (c.metadata->>'chunkIndex')::int
     `,
@@ -934,6 +995,7 @@ async function fetchAttachedChunks(
       documentId: row.document_id,
       title: row.title,
       fileType: row.file_type ?? null,
+      lane: laneOf(row.source_lane),
       content: row.content,
       contentHash: row.content_hash ?? hashContent(row.content),
       page: row.metadata?.page ?? null,

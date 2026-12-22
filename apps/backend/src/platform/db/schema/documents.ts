@@ -32,6 +32,13 @@ export const documents = pgTable(
     contentHash: text('content_hash'),
     // Canonical URL for URL/YouTube ingestion (provenance + citations).
     sourceUrl: text('source_url'),
+    // Two evidence lanes: learner-supplied material or web sources the
+    // learner approved from a research proposal. Defaults to the learner's
+    // own lane, so every existing document has the safe label.
+    sourceLane: text('source_lane')
+      .$type<'learner' | 'researched'>()
+      .notNull()
+      .default('learner'),
     // Structure extracted by the parser: format, TOC, OCR/vision flags.
     metadata: jsonb('metadata').$type<DocumentStructure | null>(),
     status: documentStatusEnum('status').notNull().default('processing'),

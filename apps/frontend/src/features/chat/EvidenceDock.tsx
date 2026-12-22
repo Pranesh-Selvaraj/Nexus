@@ -9,6 +9,7 @@ import {
   type CitationGroup,
   type RelevanceBand,
 } from './citations';
+import { LaneBadge } from '../research/LaneBadge';
 
 interface Props {
   /** Every source of the answer being inspected. */
@@ -135,6 +136,7 @@ function EvidenceBody({
                     {group.title}
                   </h3>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                    <LaneBadge lane={group.lane} />
                     <span
                       className={`rounded border px-1.5 py-0.5 text-[10px] ${BAND_CLASS[band]}`}
                     >

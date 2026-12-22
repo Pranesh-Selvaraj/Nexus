@@ -2,6 +2,7 @@ import type {
   ChatHistoryMessage,
   RetrievalDebug,
   Source,
+  SourceLane,
   Usage,
   VisionMode,
 } from '@nexus/contracts';
@@ -41,4 +42,6 @@ export interface PendingQuestion {
   reasoningEffort?: string;
   /** Documents the question is restricted to (composer `@` mentions). */
   documentIds?: string[];
+  /** Evidence lanes to search; absent means both, `['learner']` is My sources only. */
+  sourceLanes?: SourceLane[];
 }

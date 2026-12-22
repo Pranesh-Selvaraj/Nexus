@@ -85,6 +85,8 @@ describe('groupSources', () => {
       [1, 'doc-a'],
       [2, 'doc-b'],
     ]);
+    // Every group carries its evidence lane; absent means My source.
+    expect(groups.map((group) => group.lane)).toEqual(['learner', 'learner']);
     // Passages are ordered by relevance inside the group.
     expect(groups[0]?.passages.map((passage) => passage.id)).toEqual([
       'c',
@@ -108,6 +110,25 @@ describe('groupSources', () => {
       source('b', 'doc-a', { cited: true }),
     ]);
     expect(groups[0]?.cited).toBe(true);
+  });
+
+  it('labels a researched document and does not merge it into a learner one', () => {
+    const groups = groupSources([
+      source('a', 'doc-a', {
+        citationNumber: 1,
+        lane: 'researched',
+        title: 'web article',
+      }),
+      source('b', 'doc-b', {
+        citationNumber: 2,
+        lane: 'learner',
+        title: 'notes.txt',
+      }),
+    ]);
+    expect(groups.map((group) => [group.title, group.lane])).toEqual([
+      ['web article', 'researched'],
+      ['notes.txt', 'learner'],
+    ]);
   });
 
   it('sorts groups by citation number', () => {

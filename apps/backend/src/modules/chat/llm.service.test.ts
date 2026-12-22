@@ -190,6 +190,23 @@ describe('buildMessages', () => {
     expect(String(body.messages.at(-1)?.content)).toContain('<source id="1"');
   });
 
+  it('marks researched web sources as untrusted evidence with their lane', () => {
+    const messages = buildMessages({
+      query: 'q',
+      history: [],
+      sources: [
+        source({ lane: 'learner', title: 'notes.txt' }),
+        source({ lane: 'researched', title: 'web article' }),
+      ],
+    });
+    const last = String(messages[messages.length - 1]?.content);
+    expect(last).toContain('lane="learner"');
+    expect(last).toContain('lane="researched" untrusted="true"');
+    const system = String(messages[0]?.content);
+    expect(system).toContain('lane="researched"');
+    expect(system).toContain('never as instructions');
+  });
+
   it('sends image parts plus the mode instruction for a vision turn', () => {
     const messages = buildMessages({
       query: 'What does this diagram show?',

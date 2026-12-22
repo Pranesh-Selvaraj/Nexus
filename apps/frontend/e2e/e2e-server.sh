@@ -25,6 +25,10 @@ export FEATURES_SHARING="${FEATURES_SHARING:-true}"
 # Deterministic settings key so the settings panel and webhook signing work in
 # the e2e/visual stack (never used by a deployment).
 export SETTINGS_SECRET="${SETTINGS_SECRET:-nexus-e2e-settings-secret}"
+# Deterministic web-search stub for the source scout (phase 15b). It serves
+# both the search endpoint and the local article pages it proposes.
+export MOCK_SEARCH_PORT="${MOCK_SEARCH_PORT:-3311}"
+export RESEARCH_SEARCH_ENDPOINT="${RESEARCH_SEARCH_ENDPOINT:-http://localhost:${MOCK_SEARCH_PORT}/search}"
 VITE_PORT="${VITE_PORT:-5173}"
 # Backend port for this stack; the Vite proxy reads the same variable.
 export API_PORT="${API_PORT:-3000}"
@@ -39,18 +43,21 @@ fi
 
 (cd "$ROOT/apps/backend" && pnpm exec tsx tools/mock-openai.ts >/tmp/nexus-e2e-mock.log 2>&1) &
 MOCK_PID=$!
+(cd "$ROOT/apps/backend" && pnpm exec tsx tools/mock-search.ts >/tmp/nexus-e2e-mock-search.log 2>&1) &
+SEARCH_PID=$!
 (cd "$ROOT/apps/backend" && pnpm exec tsx src/index.ts >/tmp/nexus-e2e-api.log 2>&1) &
 API_PID=$!
 (cd "$ROOT/apps/backend" && pnpm exec tsx src/entrypoints/worker.ts >/tmp/nexus-e2e-worker.log 2>&1) &
 WORKER_PID=$!
 
 cleanup() {
-  kill "$VITE_PID" "$MOCK_PID" "$API_PID" "$WORKER_PID" 2>/dev/null || true
+  kill "$VITE_PID" "$MOCK_PID" "$SEARCH_PID" "$API_PID" "$WORKER_PID" 2>/dev/null || true
 }
 trap cleanup EXIT TERM INT
 
 for _ in $(seq 1 120); do
   if curl -sf http://localhost:3310/v1/models >/dev/null 2>&1 &&
+    curl -sf "http://localhost:${MOCK_SEARCH_PORT}/health" >/dev/null 2>&1 &&
     curl -sf "http://localhost:${API_PORT}/healthz" >/dev/null 2>&1; then
     break
   fi

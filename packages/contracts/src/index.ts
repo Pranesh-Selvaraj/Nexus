@@ -16,6 +16,7 @@ export * from './contracts/personas.js';
 export * from './contracts/prompts.js';
 export * from './contracts/providers.js';
 export * from './contracts/quizzes.js';
+export * from './contracts/research.js';
 export * from './contracts/retrieval.js';
 export * from './contracts/search.js';
 export * from './contracts/sharing.js';

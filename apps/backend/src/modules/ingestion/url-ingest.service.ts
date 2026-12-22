@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 
 import { and, eq, ne } from 'drizzle-orm';
 
-import type { IngestUrlResult } from '@nexus/contracts';
+import type { IngestUrlResult, SourceLane } from '@nexus/contracts';
 
 import { db } from '../../platform/db/index.js';
 import { assertWorkspaceAccess } from '../workspaces/access.service.js';
@@ -33,6 +33,11 @@ export async function ingestUrlForWorkspace(params: {
   userId: string;
   workspaceId: string;
   url: string;
+  /**
+   * Which evidence lane the document belongs to. Learner imports default to
+   * `learner`; only approved research proposals pass `researched`.
+   */
+  sourceLane?: SourceLane;
 }): Promise<UrlIngestResult> {
   await assertWorkspaceAccess(params.userId, params.workspaceId, 'editor');
   const [workspace] = await db
@@ -92,6 +97,7 @@ export async function ingestUrlForWorkspace(params: {
         fileType: 'md',
         contentHash,
         sourceUrl: content.sourceUrl,
+        sourceLane: params.sourceLane ?? 'learner',
         metadata: content.metadata,
         sizeBytes,
         status: 'processing',

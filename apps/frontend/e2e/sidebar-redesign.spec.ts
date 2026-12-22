@@ -7,7 +7,9 @@ test('sidebar: Nexus brand and quiet navigation rows', async ({ page }) => {
   await expect(sidebar).toBeVisible();
 
   // The Nexus mark + name sit at the top and return Home when clicked.
-  await expect(sidebar.getByRole('button', { name: 'Nexus' })).toBeVisible();
+  await expect(
+    sidebar.getByRole('button', { name: 'Nexus', exact: true }),
+  ).toBeVisible();
   await expect(sidebar).toContainText('Nexus');
 
   // Quick actions and destinations, top utility row, lists and account row.
@@ -47,5 +49,7 @@ test('sidebar: Nexus brand and quiet navigation rows', async ({ page }) => {
     .poll(async () => (await sidebar.boundingBox())?.width ?? 999)
     .toBeLessThanOrEqual(60);
   // The mark remains as the Home affordance on the compact rail.
-  await expect(sidebar.getByRole('button', { name: 'Nexus' })).toBeVisible();
+  await expect(
+    sidebar.getByRole('button', { name: 'Nexus', exact: true }),
+  ).toBeVisible();
 });

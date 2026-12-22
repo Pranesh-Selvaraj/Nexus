@@ -18,6 +18,7 @@ export function toDocumentDTO(
     needsReindex,
     metadata: doc.metadata ?? null,
     sourceUrl: doc.sourceUrl ?? null,
+    sourceLane: doc.sourceLane ?? 'learner',
     contentHash: doc.contentHash ?? null,
     createdAt: new Date(doc.createdAt).toISOString(),
     sizeBytes: doc.sizeBytes ?? 0,

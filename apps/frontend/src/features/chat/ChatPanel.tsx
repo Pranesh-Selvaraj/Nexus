@@ -7,6 +7,7 @@ import {
   VISION_MODES,
   type RetrievalDebug,
   type Source,
+  type SourceLane,
   type VisionMode,
 } from '@nexus/contracts';
 
@@ -113,6 +114,13 @@ export function ChatPanel({
   // Plain chat (#158): retrieval off, no source list, no citations. Remembered
   // per conversation so a reopened plain chat stays plain.
   const [grounded, setGrounded] = useState(true);
+  // Evidence lanes (phase 15b): all sources, My sources only, or Researched
+  // only. The server enforces the filter in retrieval, not just the prompt.
+  const [laneMode, setLaneMode] = useState<'all' | 'learner' | 'researched'>(
+    'all',
+  );
+  const laneFilter: { sourceLanes?: SourceLane[] } =
+    grounded && laneMode !== 'all' ? { sourceLanes: [laneMode] } : {};
   useEffect(() => {
     onGroundedChange?.(grounded);
   }, [grounded, onGroundedChange]);
@@ -486,7 +494,13 @@ export function ChatPanel({
     setInput('');
     viewState.current.setDraft('');
     compareAnswers.mutate(
-      { workspaceId, question, models, persona: persona ?? undefined },
+      {
+        workspaceId,
+        question,
+        models,
+        persona: persona ?? undefined,
+        ...laneFilter,
+      },
       {
         onSuccess: (result) =>
           setComparison({
@@ -925,6 +939,7 @@ export function ChatPanel({
       ...(grounded && scope.length > 0
         ? { documentIds: scope.map((document) => document.id) }
         : {}),
+      ...laneFilter,
     });
     setInput('');
     // The draft was sent, so this conversation has nothing to restore.
@@ -1002,6 +1017,7 @@ export function ChatPanel({
       ...(grounded && scope.length > 0
         ? { documentIds: scope.map((document) => document.id) }
         : {}),
+      ...laneFilter,
     });
     setMessages((prev) => {
       // Drop trailing assistant rows; the server replaces its stored answer.
@@ -2482,6 +2498,25 @@ export function ChatPanel({
                     <IconBook className="h-3.5 w-3.5" />
                     {grounded ? 'Sources on' : 'Plain chat'}
                   </button>
+
+                  {grounded && (
+                    <select
+                      aria-label="Evidence lanes"
+                      value={laneMode}
+                      onChange={(event) =>
+                        setLaneMode(
+                          event.target.value as
+                            'all' | 'learner' | 'researched',
+                        )
+                      }
+                      title="Choose which evidence lane answers may use"
+                      className="shrink-0 rounded-full border border-line bg-transparent px-2.5 py-1 text-[11px] text-zinc-400 outline-none transition-colors hover:bg-surface-hover focus:border-nexus-500"
+                    >
+                      <option value="all">All sources</option>
+                      <option value="learner">My sources only</option>
+                      <option value="researched">Researched only</option>
+                    </select>
+                  )}
 
                   <button
                     type="button"

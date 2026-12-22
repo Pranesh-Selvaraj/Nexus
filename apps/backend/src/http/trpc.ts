@@ -16,6 +16,7 @@ import { packRouter } from '../modules/pack/router.js';
 import { notificationsRouter } from '../modules/notifications/router.js';
 import { promptsRouter } from '../modules/prompts/router.js';
 import { quizRouter } from '../modules/study/quiz.router.js';
+import { researchRouter } from '../modules/research/router.js';
 import { calendarRouter } from '../modules/study/calendar.router.js';
 import { memoryRouter } from '../modules/memory/router.js';
 import { searchRouter } from '../modules/search/router.js';
@@ -70,6 +71,7 @@ export const appRouter = t.router({
   chat: chatRouter,
   study: studyRouter,
   tutor: tutorRouter,
+  research: researchRouter,
   evaluation: evaluationRouter,
   calendar: calendarRouter,
   quiz: quizRouter,

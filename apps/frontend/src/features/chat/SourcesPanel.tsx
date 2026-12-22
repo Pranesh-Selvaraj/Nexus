@@ -3,6 +3,7 @@ import { pct } from './utils';
 import { isImageFileType } from '@nexus/contracts';
 import { documentImageUrl } from '../../lib/document-format';
 import { citationHref } from './citations';
+import { LaneBadge } from '../research/LaneBadge';
 
 export function SourcesPanel({
   sources,
@@ -111,6 +112,7 @@ export function SourcesPanel({
                     <span className="min-w-0 flex-1 truncate">
                       {source.title}
                     </span>
+                    <LaneBadge lane={source.lane} />
                     {count > 1 && (
                       <span
                         title={`${count} matching passages; this row shows the best one`}

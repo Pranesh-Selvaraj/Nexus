@@ -1,4 +1,4 @@
-import type { Source } from '@nexus/contracts';
+import type { Source, SourceLane } from '@nexus/contracts';
 
 import { streamAnswer } from './llm.service.js';
 import { friendlyErrorMessage } from '../../platform/errors.js';
@@ -25,11 +25,13 @@ export async function compareAnswers(params: {
   question: string;
   models: readonly string[];
   persona?: string;
+  sourceLanes?: readonly SourceLane[];
 }): Promise<{ results: CompareColumn[]; sources: Source[]; query: string }> {
   const retrieval = await retrieveForChat({
     workspaceId: params.workspaceId,
     query: params.question,
     history: [],
+    ...(params.sourceLanes ? { sourceLanes: params.sourceLanes } : {}),
   });
 
   const settled = await Promise.allSettled(

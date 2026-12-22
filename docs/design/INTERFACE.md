@@ -31,10 +31,11 @@ Nexus should feel like a calm place to think, not a dashboard to operate. The in
 - **Notes** is a master-detail surface: the list sits on the rail gray; the editor is a centered white page. On a phone the list and editor swap (an explicit **← All notes** returns to the list), never squeezed side by side.
 - **Calendar** uses a 12-column month grid of white cells with soft borders, five white stat cards and a quiet day-detail rail. Category tabs and lens bars are segmented controls with a raised white active pill on gray.
 - **Chat** keeps the history column on the rail gray with a quiet **New chat** button; the active conversation is a white raised row. The composer is the only elevated surface in the workspace.
+- **The Sources rail stays honest about provenance.** A quiet **Research sources** disclosure holds the source scout: goal + optional level/timeframe, then each proposal shows its status, outline, candidates with access/licensing notes, and the explicit **Add selected** / **Dismiss** actions. Every source row carries a **My source** or **Researched** badge; the evidence drawer and source viewer repeat it so a citation never hides which lane it came from.
 
 ## 2. One surface, one accent
 
-- The chat composer is a single soft, rounded surface holding the textarea and every control: **Sources on**, **Temporary**, **Compare**, model and effort selectors, paperclip, image attach, dictation and send.
+- The chat composer is a single soft, rounded surface holding the textarea and every control: **Sources on**, the **Evidence lanes** selector (All sources / My sources only / Researched only), **Temporary**, **Compare**, model and effort selectors, paperclip, image attach, dictation and send.
 - Controls are compact pills or round icon buttons. They wrap onto additional lines when space is tight; never hide them in a clipped horizontal strip.
 - Use `bg-surface`, `border-line`, `text-zinc-*` roles and the single accent scale. In light mode that means one near-white canvas, white surfaces, hairline borders, muted secondary text, and the accent only for the primary action and active state.
 - Depth is a soft shadow under floating composer/popover surfaces; no glass-heavy effect, no competing accent colours.
