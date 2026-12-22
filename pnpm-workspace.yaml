@@ -33,3 +33,5 @@ overrides:
   katex: '>=0.18.2' # GHSA-238p-pmpm-9mq7 (rehype-katex)
   ws: '>=8.23.0' # GHSA-37g9-w4hg-h9qr (chat WebSocket server, openai's copy)
   argparse: '^2.0.1' # removes sprintf-js (GHSA-hp3w-g68c-fv3c); mammoth's CLI-only dep is unused
+  parse5: '>=8.1.1' # GHSA-wp8c-jm64-5g84 (rehype-katex -> hast-util-from-html)
+  cron-parser: '>=5.11.0' # GHSA-r9w7-75q6-r884 (bullmq)
