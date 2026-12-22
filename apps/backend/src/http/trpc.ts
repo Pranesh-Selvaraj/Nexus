@@ -23,6 +23,7 @@ import { settingsRouter } from '../modules/settings/router.js';
 import { shareRouter } from '../modules/workspaces/share.router.js';
 import { storageRouter } from '../modules/settings/storage.router.js';
 import { studyRouter } from '../modules/study/router.js';
+import { tutorRouter } from '../modules/tutor/router.js';
 import { visionRouter } from '../modules/vision/router.js';
 import { voiceRouter } from '../modules/voice/router.js';
 import { webhookRouter } from '../modules/webhooks/router.js';
@@ -68,6 +69,7 @@ export const appRouter = t.router({
   document: documentRouter,
   chat: chatRouter,
   study: studyRouter,
+  tutor: tutorRouter,
   evaluation: evaluationRouter,
   calendar: calendarRouter,
   quiz: quizRouter,

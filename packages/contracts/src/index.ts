@@ -20,6 +20,7 @@ export * from './contracts/retrieval.js';
 export * from './contracts/search.js';
 export * from './contracts/sharing.js';
 export * from './contracts/study.js';
+export * from './contracts/tutor.js';
 export * from './contracts/users.js';
 export * from './contracts/vision.js';
 export * from './contracts/voice.js';

@@ -13,6 +13,7 @@ import {
   workspaces,
 } from '../../platform/db/schema/index.js';
 import { ApiError } from '../../platform/errors.js';
+import { recordEvidenceBestEffort } from '../learner/evidence.service.js';
 import {
   emptySchedule,
   previewIntervals,
@@ -229,12 +230,15 @@ export async function submitCardReview(params: {
       set: stateValues,
     });
 
-  await db.insert(cardReviews).values({
-    cardId: row.id,
-    userId: params.userId,
-    rating: RATING_VALUE[params.rating],
-    durationMs: params.durationMs ?? null,
-  });
+  const [review] = await db
+    .insert(cardReviews)
+    .values({
+      cardId: row.id,
+      userId: params.userId,
+      rating: RATING_VALUE[params.rating],
+      durationMs: params.durationMs ?? null,
+    })
+    .returning({ id: cardReviews.id });
   await db.insert(progressEvents).values({
     userId: params.userId,
     workspaceId: row.workspaceId,
@@ -242,6 +246,18 @@ export async function submitCardReview(params: {
     subject: row.deckId,
     correct: params.rating !== 'again',
     durationMs: params.durationMs ?? null,
+  });
+  await recordEvidenceBestEffort({
+    userId: params.userId,
+    workspaceId: row.workspaceId,
+    kind: 'card_review',
+    sourceId: review?.id ?? null,
+    outcome: params.rating,
+    detail: {
+      cardId: row.id,
+      deckId: row.deckId,
+      durationMs: params.durationMs ?? null,
+    },
   });
 
   const remainingResult = await db.execute(

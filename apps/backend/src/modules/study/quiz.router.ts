@@ -32,6 +32,7 @@ import {
 import { protectedProcedure, t } from '../../platform/auth/context.js';
 import { assertWorkspaceAccessTrpc } from '../workspaces/access.trpc.js';
 import { assertWorkspaceAccess } from '../workspaces/access.service.js';
+import { recordEvidenceBestEffort } from '../learner/evidence.service.js';
 import { getOrCreateDefaultDeck } from './deck.service.js';
 import { emptySchedule } from './fsrs.service.js';
 import { generateQuizFromText, gradeShortAnswers } from './quiz.service.js';
@@ -314,27 +315,43 @@ export const quizRouter = t.router({
       const total = results.length;
       const score = total > 0 ? correctCount / total : 0;
 
-      await db.insert(quizAttempts).values({
-        quizId: quiz.id,
-        userId: ctx.user.id,
-        answers: input.answers,
-        // The verdicts, not just the raw answers: weak-spot aggregation must not
-        // re-grade a short answer whose model verdict is not reproducible.
-        results: results.map((entry) => ({
-          questionId: entry.questionId,
-          prompt: entry.prompt,
-          kind: entry.kind,
-          correct: entry.correct,
-        })),
-        score,
-        finishedAt: new Date(),
-      });
+      const [attempt] = await db
+        .insert(quizAttempts)
+        .values({
+          quizId: quiz.id,
+          userId: ctx.user.id,
+          answers: input.answers,
+          // The verdicts, not just the raw answers: weak-spot aggregation must not
+          // re-grade a short answer whose model verdict is not reproducible.
+          results: results.map((entry) => ({
+            questionId: entry.questionId,
+            prompt: entry.prompt,
+            kind: entry.kind,
+            correct: entry.correct,
+          })),
+          score,
+          finishedAt: new Date(),
+        })
+        .returning({ id: quizAttempts.id });
       await db.insert(progressEvents).values({
         userId: ctx.user.id,
         workspaceId: quiz.workspaceId,
         kind: 'quiz',
         subject: quiz.id,
         correct: score >= 0.5,
+      });
+      await recordEvidenceBestEffort({
+        userId: ctx.user.id,
+        workspaceId: quiz.workspaceId,
+        kind: 'quiz_attempt',
+        sourceId: attempt?.id ?? null,
+        outcome: score >= 0.5 ? 'recalled' : 'missed',
+        detail: {
+          quizId: quiz.id,
+          score,
+          correct: correctCount,
+          total,
+        },
       });
 
       // The mistake notebook: wrong answers become cards in the default deck.
@@ -373,6 +390,7 @@ export const quizRouter = t.router({
           kind: quizQuestions.kind,
           answer: quizQuestions.answer,
           explanation: quizQuestions.explanation,
+          workspaceId: quizzes.workspaceId,
         })
         .from(quizQuestions)
         .innerJoin(quizzes, eq(quizzes.id, quizQuestions.quizId))
@@ -406,6 +424,14 @@ export const quizRouter = t.router({
             : '';
       const correct =
         input.answer.trim().toLowerCase() === correctAnswer.toLowerCase();
+      await recordEvidenceBestEffort({
+        userId: ctx.user.id,
+        workspaceId: row.workspaceId,
+        kind: 'weak_check',
+        sourceId: input.questionId,
+        outcome: correct ? 'recalled' : 'missed',
+        detail: { kind: row.kind },
+      });
       return {
         correct,
         correctAnswer,

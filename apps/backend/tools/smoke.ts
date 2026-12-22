@@ -1154,6 +1154,105 @@ try {
     { days: history.length, today: historyToday },
   );
 
+  // Tutor core (phase 15a): pacing preferences, personal goals, snooze/resume,
+  // feedback evidence, and a today plan shaped from the learner's own work.
+  const tutorToday = await fetchJson('/trpc/tutor.today', { method: 'GET' });
+  const tutorTodayData = tutorToday.body?.result?.data;
+  print(
+    'tutor.today returns a paced plan with explained factors',
+    tutorTodayData?.sessionMinutes === 15 &&
+      Array.isArray(tutorTodayData?.items) &&
+      tutorTodayData.items.length <= 2 &&
+      tutorTodayData.items.every(
+        (item: any) =>
+          typeof item.reason === 'string' &&
+          Array.isArray(item.factors) &&
+          item.score ===
+            item.factors.reduce(
+              (sum: number, factor: any) => sum + factor.points,
+              0,
+            ),
+      ),
+    {
+      items: tutorTodayData?.items?.map((item: any) => item.workspaceName),
+      minutes: tutorTodayData?.sessionMinutes,
+    },
+  );
+  const tutorPacing = await fetchJson('/trpc/tutor.setSessionMinutes', {
+    method: 'POST',
+    body: JSON.stringify({ minutes: 25 }),
+  });
+  print(
+    'tutor.setSessionMinutes stores the learner pacing preference',
+    tutorPacing.body?.result?.data?.sessionMinutes === 25,
+    tutorPacing.body?.result?.data,
+  );
+  const tutorGoalSet = await fetchJson('/trpc/tutor.setGoal', {
+    method: 'POST',
+    body: JSON.stringify({
+      workspaceId: studyWsId,
+      goal: 'Remember the retrieval pipeline for the exam',
+    }),
+  });
+  const tutorGoalRead = await fetchJson(
+    `/trpc/tutor.goal?input=${encodeURIComponent(JSON.stringify({ workspaceId: studyWsId }))}`,
+    { method: 'GET' },
+  );
+  print(
+    'tutor goals are personal to the topic member',
+    tutorGoalSet.body?.result?.data?.goal ===
+      'Remember the retrieval pipeline for the exam' &&
+      tutorGoalRead.body?.result?.data?.goal ===
+        'Remember the retrieval pipeline for the exam',
+    tutorGoalRead.body?.result?.data,
+  );
+  const tutorSnooze = await fetchJson('/trpc/tutor.notNow', {
+    method: 'POST',
+    body: JSON.stringify({ workspaceId: studyWsId }),
+  });
+  const tutorSnoozeUntil = tutorSnooze.body?.result?.data?.pausedUntil;
+  const tutorResume = await fetchJson('/trpc/tutor.resume', {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+  print(
+    'tutor.notNow pauses a topic and tutor.resume clears the pause',
+    typeof tutorSnoozeUntil === 'string' &&
+      new Date(tutorSnoozeUntil).getTime() > Date.now() &&
+      tutorResume.body?.result?.data?.resumed === true,
+    tutorSnooze.body?.result?.data,
+  );
+  const tutorFeedback = await fetchJson('/trpc/tutor.feedback', {
+    method: 'POST',
+    body: JSON.stringify({
+      workspaceId: studyWsId,
+      feeling: 'too_hard',
+      cardsReviewed: 1,
+      questionsAnswered: 0,
+    }),
+  });
+  print(
+    'tutor.feedback records how a session felt',
+    tutorFeedback.body?.result?.data?.saved === true,
+    tutorFeedback.body?.result?.data,
+  );
+  const tutorAfterFeedback = await fetchJson('/trpc/tutor.today', {
+    method: 'GET',
+  });
+  print(
+    'tutor.today applies the 25-minute preference after feedback',
+    tutorAfterFeedback.body?.result?.data?.sessionMinutes === 25,
+    { minutes: tutorAfterFeedback.body?.result?.data?.sessionMinutes },
+  );
+  await fetchJson('/trpc/tutor.setSessionMinutes', {
+    method: 'POST',
+    body: JSON.stringify({ minutes: 15 }),
+  });
+  await fetchJson('/trpc/tutor.setGoal', {
+    method: 'POST',
+    body: JSON.stringify({ workspaceId: studyWsId, goal: null }),
+  });
+
   // Calendar read model (issue #138): three cards are scheduled and one review
   // was recorded, so the month view must report both, bucketed by local day.
   const todayIso = new Date().toISOString().slice(0, 10);
