@@ -1473,6 +1473,34 @@ surface can be: one textarea, a list, a delete.
 joins the Learning group with scope `account` (new SettingScope value, "this
 account" badge). Settings count stays 59 (the card is not a setting row).
 
+### 72. The tab names what is open; answer alerts are opt-in per device
+
+- **Document titles.** `platform/document-title.ts` keeps keyed, prioritised
+  claims: the shell claims a route title at priority 0 (`Topics · Nexus`), a
+  topic its name at 1, an open conversation its title at 2. Closing a claim
+  re-applies the next-highest one, so leaving a conversation lands on the
+  topic's title rather than the bare app name. App name changes re-apply the
+  current claim.
+- **Answer alerts** (`platform/answer-alerts.ts`) are per-device prefs stored
+  in `nexus.answerAlerts`, both off by default. When an answer finishes the
+  chat stream calls `playAnswerChime()` (a synthesised two-note sine envelope
+  through Web Audio, no asset to ship) and `notifyAnswerReady(...)`, which only
+  posts a `Notification` while `document.hidden` and permission is granted;
+  clicking it focuses the window. Every failure is swallowed — an alert must
+  never break a chat.
+- **Settings → Appearance → Answer alerts** renders the two switches with an
+  honest permission line (granted / default / denied / unsupported), requests
+  permission only when the browser switch is turned on, and offers **Play
+  preview**.
+
+**Why:** a tab strip of many tabs is only navigable when each title says what
+it is; and a long answer finishes after you switched away, which is exactly
+when a quiet chime or a notification is welcome — if you asked for it.
+
+**Consequences:** no migration, no new server setting (device prefs only).
+Unit tests cover title priority/fallback and the prefs guards; the new browser
+spec asserts route/topic titles and that both switches persist across a reload.
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

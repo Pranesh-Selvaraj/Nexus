@@ -13,6 +13,11 @@ import {
 import { Markdown, MarkdownFallback } from '../../components/LazyMarkdown';
 import { useToast } from '../../components/Toast';
 import { documentImageUrl } from '../../lib/document-format';
+import { useDocumentTitle } from '../../platform/document-title';
+import {
+  notifyAnswerReady,
+  playAnswerChime,
+} from '../../platform/answer-alerts';
 import { trpc } from '../../platform/trpc';
 import { ReadAloudPlayer } from '../voice/ReadAloudPlayer';
 import { MicControl } from '../voice/MicControl';
@@ -267,6 +272,16 @@ export function ChatPanel({
     workspace.data?.find((w) => w.id === workspaceId)?.name ?? 'workspace';
 
   const conversations = trpc.chat.listByWorkspace.useQuery({ workspaceId });
+  // The open conversation names the browser tab; closing it falls back to the
+  // topic's title (priority 1) because the claim is keyed and removed on unmount.
+  useDocumentTitle(
+    'conversation',
+    activeConversationId
+      ? (conversations.data?.find((c) => c.id === activeConversationId)
+          ?.title ?? 'Conversation')
+      : null,
+    2,
+  );
 
   const historyMessages = trpc.chat.messages.useQuery(
     { conversationId: activeConversationId ?? '' },
@@ -694,6 +709,7 @@ export function ChatPanel({
           const content = streamText.current;
           const sources = streamSources.current;
           const retrieval = streamRetrieval.current;
+          const asked = pendingRef.current?.message ?? '';
           resetStreamState();
           pendingRef.current = null;
           setPending(null);
@@ -729,6 +745,17 @@ export function ChatPanel({
           }
           void utils.document.listByWorkspace.invalidate({ workspaceId });
           void conversations.refetch();
+          // Alerts (per device, off by default): a chime when an answer
+          // finishes, and a browser notification if the tab is in the
+          // background. Both no-op silently when disabled or unsupported.
+          const alertTitle =
+            conversations.data?.find((c) => c.id === convId)?.title ??
+            workspaceName;
+          notifyAnswerReady({
+            title: `${alertTitle} — answer ready`,
+            body: content || asked,
+          });
+          playAnswerChime();
           drainQueue();
           break;
         }

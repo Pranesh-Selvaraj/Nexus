@@ -20,6 +20,7 @@ import {
 import { clearStudyIntent, hasStudyIntent } from '../study/study-intent';
 import { TopicSearchDialog } from './TopicSearchDialog';
 import { TopicActionsMenu } from '../shell/TopicActionsMenu';
+import { useDocumentTitle } from '../../platform/document-title';
 import { clearSource, peekSource } from './source-intent';
 import { DocumentList } from '../documents/DocumentList';
 import { UploadDropzone } from '../documents/UploadDropzone';
@@ -218,6 +219,7 @@ export function TopicPage({
   const [groundedChat, setGroundedChat] = useState(true);
   const workspaces = trpc.workspace.list.useQuery(undefined);
   const workspace = workspaces.data?.find((item) => item.id === workspaceId);
+  useDocumentTitle('topic', workspace?.name, 1);
   const voiceConfig = trpc.voice.config.useQuery(undefined);
 
   const retrievalStatus = trpc.document.retrievalStatus.useQuery(

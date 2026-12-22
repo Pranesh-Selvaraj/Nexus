@@ -16,6 +16,7 @@ import { onUnauthorized } from '../platform/session';
 import { trpc } from '../platform/trpc';
 import { Sidebar, type PortalPage } from '../features/shell/Sidebar';
 import { useSidebarCollapsed } from '../features/shell/useSidebarCollapsed';
+import { setAppName, useDocumentTitle } from '../platform/document-title';
 import { requestStudy } from '../features/study/study-intent';
 import { portalPageFor } from './routes';
 import { GlobalPalette } from '../features/shell/GlobalPalette';
@@ -95,9 +96,30 @@ export default function App() {
   const appName = publicConfig.data?.appName || 'Nexus';
   useEffect(() => {
     // Keep the runtime title identical to the static one in `index.html`; the
-    // em dash and the positioning line are part of the brand kit.
-    document.title = `${appName} · grounded learning workspace`;
+    // em dash and the positioning line are part of the brand kit. Views claim a
+    // more specific title through document-title.ts (topic, conversation).
+    setAppName(appName);
   }, [appName]);
+
+  // Route-level title for pages that do not claim their own; topics and
+  // conversations claim theirs at a higher priority.
+  const routeTitle =
+    route.name === 'topics'
+      ? 'Topics'
+      : route.name === 'notes'
+        ? 'Notes'
+        : route.name === 'calendar'
+          ? 'Calendar'
+          : route.name === 'settings'
+            ? 'Settings'
+            : route.name === 'share'
+              ? 'Shared topic'
+              : null;
+  useDocumentTitle(
+    'route',
+    gate.status === 'authenticated' ? routeTitle : null,
+    0,
+  );
 
   // `<html lang dir>` follows the interface language (issue #105). The packs are
   // discovered once; a language without a pack is never offered or applied.

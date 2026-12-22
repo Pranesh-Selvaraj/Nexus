@@ -32,6 +32,7 @@ import { PromptLibraryCard } from '../prompts/PromptLibraryCard';
 import { AccountsCard, SessionsCard } from './SessionsCard';
 import { DigestCard } from './DigestCard';
 import { MemoryCard } from './MemoryCard';
+import { AnswerAlertsCard } from './AnswerAlertsCard';
 import { EvaluationCard } from './EvaluationCard';
 import { SettingsCard, SettingsSection } from './SettingsSection';
 import {
@@ -1160,6 +1161,8 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                           ))}
                         </ul>
                       </SettingsCard>
+
+                      <AnswerAlertsCard />
 
                       {packs.length > 0 && (
                         <SettingsCard
