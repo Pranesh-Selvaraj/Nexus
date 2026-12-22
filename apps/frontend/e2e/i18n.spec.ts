@@ -37,8 +37,11 @@ test('i18n: an installed pack switches the document to RTL and survives a reload
   await page.getByRole('button', { name: 'العربية' }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
-  // The shell is translated, not just direction-flipped; keys the pack does not
-  // carry fall back to English, which is why the assertion is on a packed key.
+
+  // Settings is a standalone page with no app rail; open Home to see the
+  // translated shell. Keys the pack does not carry fall back to English, which
+  // is why the assertion is on a packed key.
+  await page.goto('/', { waitUntil: 'networkidle' });
   await expect(
     page.getByRole('button', { name: 'الرئيسية', exact: false }),
   ).toBeVisible();
@@ -51,9 +54,11 @@ test('i18n: an installed pack switches the document to RTL and survives a reload
 
   // Switching back restores the LTR layout and English labels. A reload resets
   // the section to Models & providers, so Appearance has to be picked again.
+  await page.goto('/settings', { waitUntil: 'networkidle' });
   await page.getByRole('button', { name: 'Appearance', exact: true }).click();
   await page.getByRole('button', { name: 'English' }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  await page.goto('/', { waitUntil: 'networkidle' });
   await expect(
     page.getByRole('button', { name: 'Home', exact: true }),
   ).toBeVisible();

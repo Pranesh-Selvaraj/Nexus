@@ -255,11 +255,7 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
    * setting removed from the backend does not leave a hole.
    */
   function fields(keys: readonly string[]): ReactNode {
-    return (
-      <div className="divide-y divide-line">
-        {keys.map((key) => renderField(key))}
-      </div>
-    );
+    return <div>{keys.map((key) => renderField(key))}</div>;
   }
 
   const grouped = useMemo(() => groupSettings(data), [data]);
@@ -403,16 +399,13 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 overflow-hidden">
-      <aside className="hidden w-[248px] shrink-0 flex-col border-e border-line bg-rail lg:flex">
-        <div className="shrink-0 space-y-2 px-3 py-3">
-          <p className="text-[13px] font-semibold text-zinc-100">
-            {t('settings.title')}
-          </p>
+    <div className="flex min-h-0 flex-1 overflow-hidden bg-zinc-950">
+      <aside className="hidden w-[245px] shrink-0 flex-col border-e border-line/60 bg-zinc-950 lg:flex">
+        <div className="shrink-0 space-y-2 px-4 pb-2 pt-3">
           {onBack && (
             <button
               onClick={onBack}
-              className="flex items-center gap-2 text-[12px] text-zinc-400 transition-colors hover:text-zinc-100"
+              className="flex items-center gap-2 text-xs text-zinc-500 transition-colors hover:text-zinc-100"
             >
               <IconArrowLeft className="h-3.5 w-3.5 rtl:-scale-x-100" />
               {t('settings.back')}
@@ -430,77 +423,36 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur">
-          <h1 className="sr-only">{t('settings.title')}</h1>
-          <div className="mx-auto flex w-full max-w-4xl flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center lg:px-8">
-            <div className="flex min-w-0 flex-col gap-1.5 sm:flex-1">
-              <nav
-                aria-label={t('settings.breadcrumb')}
-                className="flex min-w-0 items-center gap-1.5 text-xs"
-              >
-                <span className="shrink-0 text-zinc-500">
-                  {t('settings.title')}
-                </span>
-                <span aria-hidden className="text-zinc-700">
-                  /
-                </span>
-                <span
-                  aria-current="page"
-                  className="truncate font-medium text-zinc-200"
-                >
-                  {activeSection?.title ?? ''}
-                </span>
-              </nav>
-              {!wide && <div className="min-w-0">{searchBox}</div>}
-            </div>
-
-            <div className="flex items-center justify-end gap-2 sm:ms-auto">
-              {dirtyCount > 0 && (
-                <span className="hidden text-[11px] text-amber-300 sm:inline">
-                  {t('settings.unsaved', { count: dirtyCount })}
-                </span>
-              )}
-              <button
-                onClick={() => void saveAll()}
-                disabled={saving || dirtyCount === 0 || !canEditInstance}
-                className="rounded-lg bg-nexus-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-nexus-500 disabled:opacity-40"
-              >
-                {saving ? t('settings.saving') : t('settings.save')}
-              </button>
-              <button
-                onClick={() => {
-                  if (resetArmed) void resetAll();
-                  else setResetArmed(true);
-                }}
-                disabled={saving}
-                className={`rounded-lg border px-3 py-1.5 text-xs transition-colors disabled:opacity-40 ${
-                  resetArmed
-                    ? 'border-red-800 bg-red-950/40 text-red-300 hover:bg-red-950/60'
-                    : 'border-zinc-800 text-zinc-400 hover:bg-surface-hover'
-                }`}
-              >
-                {resetArmed ? t('settings.resetConfirm') : t('settings.reset')}
-              </button>
-            </div>
-          </div>
-          {(error || saved) && (
-            <div className="mx-auto w-full max-w-4xl px-4 pb-2 lg:px-8">
-              <p
-                role="status"
-                className={`rounded-lg px-3 py-1.5 text-[11px] ${
-                  error
-                    ? 'bg-red-950/40 text-red-300'
-                    : 'bg-emerald-950/40 text-emerald-300'
-                }`}
-              >
-                {error ?? saved}
-              </p>
-            </div>
+        <h1 className="sr-only">{t('settings.title')}</h1>
+        <header className="shrink-0 px-5 pt-3 sm:px-6 lg:px-5">
+          {onBack && (
+            <button
+              onClick={onBack}
+              className="mb-2 flex items-center gap-2 text-xs text-zinc-500 transition-colors hover:text-zinc-100 lg:hidden"
+            >
+              <IconArrowLeft className="h-3.5 w-3.5 rtl:-scale-x-100" />
+              {t('settings.back')}
+            </button>
           )}
+          <nav
+            aria-label={t('settings.breadcrumb')}
+            className="flex h-5 min-w-0 items-center gap-1.5 text-[13px]"
+          >
+            <span className="shrink-0 text-zinc-500">
+              {t('settings.title')}
+            </span>
+            <span aria-hidden className="text-zinc-600">
+              /
+            </span>
+            <span aria-current="page" className="truncate text-zinc-200">
+              {activeSection?.title ?? ''}
+            </span>
+          </nav>
+          {!wide && <div className="mt-2 min-w-0">{searchBox}</div>}
         </header>
 
-        <div className="border-b border-zinc-800/80 lg:hidden">
-          <div className="mx-auto w-full max-w-4xl">
+        <div className="lg:hidden">
+          <div className="mx-auto w-full max-w-[58rem]">
             <SettingsTabs
               items={navItems}
               active={activeSection?.section.id ?? active}
@@ -510,7 +462,7 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
         </div>
 
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-4xl space-y-8 px-4 py-5 lg:px-8 lg:py-6">
+          <div className="mx-auto w-full max-w-[58rem] space-y-8 px-4 pb-24 pt-6 sm:px-6 lg:px-0 lg:pt-10">
             {secretSetupMissing && (
               <div className="rounded-xl border border-amber-800/60 bg-amber-950/30 px-4 py-3 text-xs leading-relaxed text-amber-300">
                 <strong>API keys can't be saved from this panel yet:</strong>{' '}
@@ -954,103 +906,89 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
 
                   {section.id === 'appearance' && (
                     <>
-                      <SettingsCard
-                        title="Preview"
-                        description="Theme, accent and reading comfort applied to a sample answer in this browser."
-                      >
-                        <div className="p-5">
-                          <div className="chat-reading rounded-xl border border-line bg-surface p-4">
-                            <div className="chat-message flex items-start gap-2.5">
-                              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-nexus-600/15 text-[10px] font-semibold text-nexus-300">
-                                N
-                              </span>
-                              <div className="min-w-0">
-                                <p className="text-[12px] font-medium text-zinc-200">
-                                  Hybrid retrieval combines two signals.
-                                </p>
-                                <p className="markdown-body mt-1 text-[12px] leading-relaxed text-zinc-500">
-                                  Vector similarity finds meaning; keyword
-                                  search catches exact terms. The fused ranking
-                                  keeps every citation traceable.
-                                </p>
-                                <span className="mt-2 inline-flex items-center gap-1 rounded-full border border-nexus-600/40 bg-nexus-600/10 px-2 py-0.5 text-[10px] text-nexus-300">
-                                  Source 1 · 92%
-                                </span>
-                              </div>
-                            </div>
-                            <div className="mt-3 flex items-center gap-2 border-t border-line pt-3">
-                              <span className="rounded-lg bg-nexus-600 px-2.5 py-1 text-[11px] font-medium text-white">
-                                Primary action
-                              </span>
-                              <span className="rounded-lg border border-line px-2.5 py-1 text-[11px] text-zinc-400">
-                                Secondary
-                              </span>
-                            </div>
+                      <div>
+                        <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
+                          <div className="min-w-0">
+                            <p className="text-xs text-zinc-200">
+                              {t('settings.theme.title')}
+                            </p>
+                            <p className="-mt-0.5 text-[11px] leading-[1.45] text-zinc-500">
+                              {t('settings.theme.hint')}
+                            </p>
+                          </div>
+                          <div
+                            role="group"
+                            aria-label={t('settings.theme.title')}
+                            className="flex shrink-0 items-center gap-0.5 rounded-lg bg-surface-hover p-0.5"
+                          >
+                            {(
+                              ['system', 'light', 'dark'] as ThemePreference[]
+                            ).map((option) => (
+                              <button
+                                key={option}
+                                onClick={() => setTheme(option)}
+                                aria-pressed={theme === option}
+                                className={`rounded-md px-2.5 py-1 text-[11px] capitalize transition-colors ${
+                                  theme === option
+                                    ? 'bg-surface text-zinc-100 shadow-sm'
+                                    : 'text-zinc-500 hover:text-zinc-200'
+                                }`}
+                              >
+                                {t(`settings.theme.${option}`)}
+                              </button>
+                            ))}
                           </div>
                         </div>
-                      </SettingsCard>
 
-                      <SettingsCard
-                        title={t('settings.theme.title')}
-                        description={t('settings.theme.hint')}
-                      >
-                        <div className="flex flex-wrap items-center gap-2 px-5 py-4">
-                          {(
-                            ['dark', 'light', 'system'] as ThemePreference[]
-                          ).map((option) => (
-                            <button
-                              key={option}
-                              onClick={() => setTheme(option)}
-                              aria-pressed={theme === option}
-                              className={`rounded-lg border px-3 py-1.5 text-[12px] capitalize transition-colors ${
-                                theme === option
-                                  ? 'border-nexus-600/60 bg-nexus-600/15 text-nexus-200'
-                                  : 'border-line text-zinc-400 hover:bg-surface-hover'
-                              }`}
-                            >
-                              {t(`settings.theme.${option}`)}
-                            </button>
-                          ))}
+                        <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
+                          <div className="min-w-0">
+                            <p className="text-xs text-zinc-200">
+                              Accent colour
+                            </p>
+                            <p className="-mt-0.5 text-[11px] leading-[1.45] text-zinc-500">
+                              The primary colour for actions, links and the
+                              active state. Applies to this device.
+                            </p>
+                          </div>
+                          <div
+                            role="group"
+                            aria-label="Accent colour"
+                            className="flex shrink-0 flex-wrap items-center justify-end gap-1"
+                          >
+                            {ACCENT_OPTIONS.map((option) => (
+                              <button
+                                key={option.id}
+                                type="button"
+                                onClick={() =>
+                                  setAppearanceState(
+                                    setAppearance({ accent: option.id }),
+                                  )
+                                }
+                                aria-pressed={appearance.accent === option.id}
+                                title={option.label}
+                                aria-label={option.label}
+                                className={`flex h-7 w-7 items-center justify-center rounded-full transition-colors ${
+                                  appearance.accent === option.id
+                                    ? 'bg-surface-hover ring-1 ring-line'
+                                    : 'hover:bg-surface-hover'
+                                }`}
+                              >
+                                <span
+                                  aria-hidden
+                                  className="h-3.5 w-3.5 rounded-full ring-1 ring-inset ring-black/10"
+                                  style={{ backgroundColor: option.swatch }}
+                                />
+                              </button>
+                            ))}
+                          </div>
                         </div>
-                      </SettingsCard>
-
-                      <SettingsCard
-                        title="Accent colour"
-                        description="The primary colour for actions, links and the active state. Applies to this device."
-                      >
-                        <div className="flex flex-wrap items-center gap-2 px-5 py-4">
-                          {ACCENT_OPTIONS.map((option) => (
-                            <button
-                              key={option.id}
-                              type="button"
-                              onClick={() =>
-                                setAppearanceState(
-                                  setAppearance({ accent: option.id }),
-                                )
-                              }
-                              aria-pressed={appearance.accent === option.id}
-                              className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[12px] transition-colors ${
-                                appearance.accent === option.id
-                                  ? 'border-nexus-600/60 bg-nexus-600/15 text-nexus-200'
-                                  : 'border-line text-zinc-400 hover:bg-surface-hover'
-                              }`}
-                            >
-                              <span
-                                aria-hidden
-                                className="h-3.5 w-3.5 rounded-full ring-1 ring-inset ring-black/10"
-                                style={{ backgroundColor: option.swatch }}
-                              />
-                              {option.label}
-                            </button>
-                          ))}
-                        </div>
-                      </SettingsCard>
+                      </div>
 
                       <SettingsCard
                         title="Reading comfort"
                         description="Applies to this device. Text size, reading width, message spacing and motion are independent, so a phone and a wide monitor can each be comfortable."
                       >
-                        <div className="divide-y divide-line">
+                        <div>
                           {(
                             [
                               {
@@ -1091,15 +1029,15 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                           ).map((row) => (
                             <div
                               key={row.key}
-                              className="flex flex-wrap items-center justify-between gap-2 px-5 py-3"
+                              className="flex flex-wrap items-center justify-between gap-2 py-2.5"
                             >
-                              <span className="text-[12px] text-zinc-300">
+                              <span className="text-xs text-zinc-400">
                                 {row.label}
                               </span>
                               <div
                                 role="group"
                                 aria-label={row.label}
-                                className="flex items-center gap-0.5 rounded-lg border border-line p-0.5"
+                                className="flex items-center gap-0.5 rounded-lg bg-surface-hover p-0.5"
                               >
                                 {row.options.map(([value, label]) => (
                                   <button
@@ -1120,8 +1058,8 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                                     className={`rounded-md px-2.5 py-1 text-[11px] transition-colors ${
                                       appearance[row.key] ===
                                       (value as Appearance[typeof row.key])
-                                        ? 'bg-surface-hover text-zinc-100'
-                                        : 'text-zinc-500 hover:text-zinc-300'
+                                        ? 'bg-surface text-zinc-100 shadow-sm'
+                                        : 'text-zinc-500 hover:text-zinc-200'
                                     }`}
                                   >
                                     {label}
@@ -1130,7 +1068,7 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                               </div>
                             </div>
                           ))}
-                          <div className="flex justify-end px-5 py-2">
+                          <div className="flex justify-end py-1.5">
                             <button
                               type="button"
                               onClick={() =>
@@ -1150,13 +1088,13 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                         title={t('settings.shortcuts.title')}
                         description={t('settings.shortcuts.hint')}
                       >
-                        <ul className="divide-y divide-line">
+                        <ul>
                           {SHORTCUTS.map((shortcut) => (
                             <li
                               key={shortcut.id}
-                              className="flex items-center justify-between gap-3 px-5 py-2.5"
+                              className="flex items-center justify-between gap-3 py-1.5"
                             >
-                              <span className="text-[12px] text-zinc-300">
+                              <span className="text-xs text-zinc-400">
                                 {t(shortcut.labelKey)}
                               </span>
                               <span
@@ -1184,7 +1122,7 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                           title={t('settings.languageCard')}
                           description={t('settings.languageCardHint')}
                         >
-                          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                          <div className="flex flex-wrap items-center justify-between gap-3 py-3">
                             <p className="text-[11px] leading-relaxed text-zinc-500">
                               {packs.map((pack) => pack.name).join(' · ')}
                             </p>
@@ -1203,6 +1141,70 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                 </SettingsSection>
               ))}
           </div>
+        </div>
+      </div>
+
+      {/* Quiet floating action bar: Save stays in the bottom-right corner in
+          every section, like a document action rather than a toolbar. */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-end gap-1.5 px-3 pb-3 sm:px-4 sm:pb-4">
+        {(error || saved) && (
+          <p
+            role="status"
+            className={`pointer-events-auto max-w-sm rounded-lg px-3 py-1.5 text-[11px] shadow-float ${
+              error
+                ? 'bg-red-950/95 text-red-300 ring-1 ring-red-900/60'
+                : 'bg-surface text-emerald-300 ring-1 ring-line'
+            }`}
+          >
+            {error ?? saved}
+          </p>
+        )}
+        <div className="pointer-events-auto flex items-center gap-1">
+          {dirtyCount > 0 && (
+            <span className="me-1 text-[11px] text-zinc-500">
+              {t('settings.unsaved', { count: dirtyCount })}
+            </span>
+          )}
+          <button
+            onClick={() => {
+              if (resetArmed) void resetAll();
+              else setResetArmed(true);
+            }}
+            disabled={saving}
+            aria-label={t('settings.reset')}
+            title={t('settings.reset')}
+            className={`flex h-8 items-center justify-center rounded-lg text-xs transition-colors disabled:opacity-40 ${
+              resetArmed
+                ? 'bg-red-950/40 px-2.5 text-red-300 hover:bg-red-950/60'
+                : 'w-8 text-zinc-500 hover:bg-surface-hover hover:text-zinc-100'
+            }`}
+          >
+            {resetArmed ? (
+              t('settings.resetConfirm')
+            ) : (
+              <svg
+                viewBox="0 0 24 24"
+                className="h-3.5 w-3.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+              >
+                <path d="M4 4v5h5" />
+                <path d="M5.5 15a7 7 0 1 0 .8-7.7L4 9" />
+              </svg>
+            )}
+          </button>
+          <button
+            onClick={() => void saveAll()}
+            disabled={saving || dirtyCount === 0 || !canEditInstance}
+            aria-label={t('settings.save')}
+            className="h-8 rounded-lg bg-zinc-100 px-3 text-xs font-medium text-zinc-950 transition-opacity hover:opacity-90 disabled:opacity-40"
+          >
+            {saving ? t('settings.saving') : t('settings.saveShort')}
+          </button>
         </div>
       </div>
     </div>
@@ -1381,7 +1383,7 @@ interface FieldProps {
 }
 
 const INPUT_CLASS =
-  'w-full rounded-lg border border-line bg-surface-hover px-2.5 py-1.5 text-[13px] text-zinc-100 outline-none transition-colors placeholder:text-zinc-600 focus:border-nexus-500';
+  'w-full rounded-lg border border-line bg-surface-hover px-2.5 py-1 text-xs text-zinc-100 outline-none transition-colors placeholder:text-zinc-500 focus:border-nexus-500';
 
 /** Label + "env" provenance badge, shared by every control type. */
 function FieldLabel({ setting }: { setting: FieldProps['setting'] }) {
@@ -1389,7 +1391,7 @@ function FieldLabel({ setting }: { setting: FieldProps['setting'] }) {
     <>
       <p
         dir="auto"
-        className="flex items-center gap-2 text-[13px] font-medium text-zinc-200"
+        className="flex items-center gap-2 text-xs font-normal text-zinc-200"
       >
         {setting.def.label}
         {setting.source === 'env' && (
@@ -1400,7 +1402,7 @@ function FieldLabel({ setting }: { setting: FieldProps['setting'] }) {
       </p>
       <p
         dir="auto"
-        className="mt-0.5 text-[11px] leading-relaxed text-zinc-500"
+        className="-mt-0.5 text-[11px] leading-[1.45] text-zinc-500"
       >
         {setting.def.description}
       </p>
@@ -1461,11 +1463,11 @@ function Field({
 
   if (def.type === 'secret') {
     return (
-      <div className="flex flex-col gap-2 px-5 py-3.5 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
+      <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
         <div className="min-w-0">
           <FieldLabel setting={setting} />
         </div>
-        <div className="flex min-w-0 items-center gap-2 sm:w-[280px] sm:shrink-0">
+        <div className="flex min-w-0 items-center gap-2 sm:w-[260px] sm:shrink-0">
           {secretMode ? (
             <>
               <input
@@ -1522,7 +1524,7 @@ function Field({
 
   if (def.type === 'textarea') {
     return (
-      <div className="px-5 py-3.5">
+      <div className="py-3">
         <FieldLabel setting={setting} />
         <textarea
           value={draft}
@@ -1537,11 +1539,11 @@ function Field({
   }
 
   return (
-    <div className="flex flex-col gap-2 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+    <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
       <div className="min-w-0">
         <FieldLabel setting={setting} />
       </div>
-      <div className="sm:w-[280px] sm:shrink-0">
+      <div className="sm:w-[260px] sm:shrink-0">
         {def.type === 'slider' ? (
           <div className="flex items-center gap-2.5">
             <input

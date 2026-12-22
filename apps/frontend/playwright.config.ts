@@ -25,6 +25,18 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${port}`,
     trace: 'retain-on-failure',
+    // The product opens with the compact icon rail; the existing specs assume
+    // the expanded sidebar's labels and lists, so seed that device preference
+    // for the suite. A dedicated spec clears storage to assert the real default.
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: `http://localhost:${port}`,
+          localStorage: [{ name: 'nexus.sidebarCollapsed', value: '0' }],
+        },
+      ],
+    },
   },
   projects: [
     {

@@ -15,6 +15,7 @@ import {
 import { onUnauthorized } from '../platform/session';
 import { trpc } from '../platform/trpc';
 import { Sidebar, type PortalPage } from '../features/shell/Sidebar';
+import { AppTabs, type AppTab } from '../features/shell/AppTabs';
 import { useSidebarCollapsed } from '../features/shell/useSidebarCollapsed';
 import { setAppName, useDocumentTitle } from '../platform/document-title';
 import {
@@ -205,6 +206,10 @@ export default function App() {
         ? route.id
         : null;
 
+  const topicsForTabs = trpc.workspace.list.useQuery(undefined, {
+    enabled: gate.status === 'authenticated',
+  });
+
   const topicView =
     route.name === 'topic'
       ? {
@@ -221,6 +226,10 @@ export default function App() {
             conversationId: route.id,
           }
         : null;
+  const activeTopicName = topicView
+    ? (topicsForTabs.data?.find((topic) => topic.id === topicView.workspaceId)
+        ?.name ?? null)
+    : null;
 
   // Public capability link: the shared page renders outside the auth shell.
   if (route.name === 'share') {
@@ -276,6 +285,27 @@ export default function App() {
     setSidebarOpen(false);
   };
 
+  // One New topic action for the whole shell: on the gallery it opens the
+  // inline form in place; elsewhere it navigates there with the form ready.
+  const startNewTopic = () => {
+    setTopicsAutoCreate(true);
+    if (route.name === 'topics') {
+      window.dispatchEvent(new CustomEvent('nexus:new-topic'));
+    } else {
+      navigate({ name: 'topics' });
+    }
+    setSidebarOpen(false);
+  };
+
+  const appTab: AppTab =
+    route.name === 'home' ||
+    route.name === 'topics' ||
+    route.name === 'notes' ||
+    route.name === 'calendar' ||
+    route.name === 'settings'
+      ? route.name
+      : 'topic';
+
   const navProps = {
     appName,
     user: gate.user,
@@ -314,11 +344,7 @@ export default function App() {
       if (next) navigate(next);
       setSidebarOpen(false);
     },
-    onNewTopic: () => {
-      setTopicsAutoCreate(true);
-      navigate({ name: 'topics' });
-      setSidebarOpen(false);
-    },
+    onNewTopic: startNewTopic,
     onOpenSearch: () => {
       setPaletteOpen(true);
       setSidebarOpen(false);
@@ -338,16 +364,20 @@ export default function App() {
   };
 
   return (
-    <div className="flex h-full bg-zinc-950 text-zinc-100">
+    <div className="flex h-full overflow-hidden bg-zinc-950 text-zinc-100">
       {/* First in DOM order so one Tab reaches it, before the sidebar. */}
       <a href="#main-content" className="skip-to-content">
         Skip to content
       </a>
-      <div className="hidden h-full md:flex">
-        <Sidebar {...navProps} />
-      </div>
+      {/* Settings is its own two-pane page (settings rail + content), so the
+          app navigation steps aside while it is open. */}
+      {route.name !== 'settings' && (
+        <div className="hidden h-full md:flex">
+          <Sidebar {...navProps} />
+        </div>
+      )}
 
-      {sidebarOpen && (
+      {sidebarOpen && route.name !== 'settings' && (
         <div className="fixed inset-0 z-40 flex md:hidden">
           <div
             className="absolute inset-0 bg-black/60"
@@ -409,18 +439,33 @@ export default function App() {
         tabIndex={-1}
         className="flex min-w-0 flex-1 flex-col outline-none"
       >
-        <div className="flex items-center gap-2 border-b border-line bg-rail px-3 py-2 md:hidden">
-          <button
-            onClick={() => setSidebarOpen(true)}
-            className="rounded-lg border border-line p-1.5 text-zinc-300"
-            aria-label={t('nav.openMenu')}
-          >
-            <IconMenu className="h-4 w-4" />
-          </button>
-          <span className="flex items-center gap-2 text-[13px] font-semibold text-zinc-100">
-            {appName}
-          </span>
-        </div>
+        {route.name !== 'settings' && (
+          <>
+            <div className="flex h-10 shrink-0 items-center gap-2 px-3 md:hidden">
+              <button
+                onClick={() => setSidebarOpen(true)}
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-surface-hover hover:text-zinc-100"
+                aria-label={t('nav.openMenu')}
+              >
+                <IconMenu className="h-4 w-4" />
+              </button>
+              <span className="flex items-center gap-2 text-[13px] font-semibold text-zinc-100">
+                {appName}
+              </span>
+            </div>
+
+            <AppTabs
+              active={appTab}
+              topicId={topicView?.workspaceId ?? null}
+              topicName={activeTopicName}
+              onHome={() => navigate({ name: 'home' })}
+              onOpenTopic={(id) =>
+                navigate({ name: 'topic', id, tab: 'learn' })
+              }
+              onNewTopic={startNewTopic}
+            />
+          </>
+        )}
 
         <Suspense
           fallback={
@@ -463,10 +508,8 @@ export default function App() {
                 setTopicsAutoCreate(false);
                 navigate({ name: 'topics' });
               }}
-              onCreateTopic={() => {
-                setTopicsAutoCreate(true);
-                navigate({ name: 'topics' });
-              }}
+              onOpenConversation={openConversation}
+              onCreateTopic={startNewTopic}
               onOpenCalendar={() => navigate({ name: 'calendar' })}
             />
           )}

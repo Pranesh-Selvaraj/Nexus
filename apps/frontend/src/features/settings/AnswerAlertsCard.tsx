@@ -70,10 +70,10 @@ export function AnswerAlertsCard() {
       title="Answer alerts"
       description="For this device. Off by default; notifications only fire while this tab is in the background."
     >
-      <div className="divide-y divide-line">
-        <div className="flex items-start justify-between gap-4 px-5 py-3">
+      <div>
+        <div className="flex items-start justify-between gap-4 py-2.5">
           <div className="min-w-0">
-            <p className="text-[12px] text-zinc-200">
+            <p className="text-xs text-zinc-200">
               Browser notification when an answer finishes
             </p>
             <p className="mt-0.5 text-[11px] leading-relaxed text-zinc-500">
@@ -100,9 +100,9 @@ export function AnswerAlertsCard() {
             />
           </button>
         </div>
-        <div className="flex items-start justify-between gap-4 px-5 py-3">
+        <div className="flex items-start justify-between gap-4 py-2.5">
           <div className="min-w-0">
-            <p className="text-[12px] text-zinc-200">
+            <p className="text-xs text-zinc-200">
               Sound when an answer finishes
             </p>
             <p className="mt-0.5 text-[11px] leading-relaxed text-zinc-500">

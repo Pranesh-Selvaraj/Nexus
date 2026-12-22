@@ -32,10 +32,10 @@ export function SettingsNav({
   onSelect: (id: SectionId) => void;
 }) {
   return (
-    <div className="flex flex-col gap-4 px-2 py-3">
+    <div className="flex flex-col gap-3 px-2 pb-4 pt-2">
       {groups.map((group) => (
         <nav key={group.id} aria-label={group.title} className="space-y-0.5">
-          <p className="px-2 pb-1 text-[11px] font-medium text-zinc-500">
+          <p className="px-2.5 pb-1 text-[10px] font-normal text-zinc-500">
             {group.title}
           </p>
           {group.items.map((item) => {
@@ -46,20 +46,20 @@ export function SettingsNav({
                 type="button"
                 onClick={() => onSelect(item.id)}
                 aria-current={isActive ? 'true' : undefined}
-                className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-[7px] text-start text-[13px] transition-colors ${
+                className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-start text-xs transition-colors ${
                   isActive
                     ? 'bg-surface-hover text-zinc-100'
-                    : 'text-zinc-400 hover:bg-surface-hover hover:text-zinc-100'
+                    : 'text-zinc-500 hover:bg-surface-hover hover:text-zinc-100'
                 }`}
               >
-                <span className={isActive ? 'text-nexus-300' : 'text-zinc-500'}>
+                <span className={isActive ? 'text-zinc-300' : 'text-zinc-500'}>
                   <SectionIcon id={item.id} />
                 </span>
                 <span className="min-w-0 flex-1 truncate">{item.title}</span>
                 {item.count > 0 && (
                   <span
                     aria-hidden
-                    className="shrink-0 text-[10px] tabular-nums text-zinc-600"
+                    className="shrink-0 text-[10px] tabular-nums text-zinc-500"
                   >
                     {item.count}
                   </span>

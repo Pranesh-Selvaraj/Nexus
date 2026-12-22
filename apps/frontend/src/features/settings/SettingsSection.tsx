@@ -35,48 +35,38 @@ export function SettingsSection({
       className="scroll-mt-3"
     >
       <div className="mb-3 flex items-start justify-between gap-4">
-        <div className="flex min-w-0 items-start gap-2.5">
-          <span
-            aria-hidden
-            className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-surface-hover text-nexus-300 ring-1 ring-inset ring-line"
+        <div className="min-w-0">
+          <h2
+            id={`settings-${id}-title`}
+            className="text-sm font-medium text-zinc-100"
           >
-            <SectionIcon id={id} />
-          </span>
-          <div className="min-w-0">
-            <h2
-              id={`settings-${id}-title`}
-              className="text-sm font-semibold text-zinc-100"
-            >
-              {title}
-            </h2>
-            <p dir="auto" className="mt-0.5 text-xs text-zinc-500">
-              {description}
-              {scope && (
-                <span
-                  className={`ms-2 inline-block whitespace-nowrap rounded px-1.5 py-0.5 text-[9px] uppercase tracking-wide ${
-                    scope === 'personal'
-                      ? 'bg-surface-hover text-zinc-400'
-                      : 'bg-nexus-600/15 text-nexus-300'
-                  }`}
-                >
-                  {scope === 'personal'
-                    ? 'this device'
-                    : scope === 'account'
-                      ? 'this account'
-                      : 'this instance'}
-                </span>
-              )}
-              {readOnly && (
-                <span className="ms-2 text-[10px] text-amber-400/90">
-                  only the instance owner can change these
-                </span>
-              )}
-            </p>
-          </div>
+            {title}
+          </h2>
+          <p dir="auto" className="mt-0.5 text-xs leading-5 text-zinc-500">
+            {description}
+            {scope && (
+              <span
+                className={`ms-2 whitespace-nowrap text-[10px] uppercase tracking-wide ${
+                  scope === 'personal' ? 'text-zinc-500' : 'text-nexus-300'
+                }`}
+              >
+                {scope === 'personal'
+                  ? 'this device'
+                  : scope === 'account'
+                    ? 'this account'
+                    : 'this instance'}
+              </span>
+            )}
+            {readOnly && (
+              <span className="ms-2 text-[10px] text-amber-400/90">
+                only the instance owner can change these
+              </span>
+            )}
+          </p>
         </div>
         {aside && <div className="shrink-0">{aside}</div>}
       </div>
-      <div className="space-y-3">{children}</div>
+      <div className="space-y-5">{children}</div>
     </section>
   );
 }
@@ -94,20 +84,16 @@ export function SettingsCard({
   tone?: 'default' | 'muted';
 }) {
   return (
-    <div
-      className={`overflow-hidden rounded-xl border ${
-        tone === 'muted' ? 'border-line bg-surface' : 'border-line bg-surface'
-      }`}
-    >
+    <div className={tone === 'muted' ? 'opacity-90' : undefined}>
       {(title || description) && (
-        <div className="border-b border-line px-5 py-2.5">
+        <div className="pb-1">
           {title && (
-            <h3 className="text-xs font-semibold text-zinc-200">{title}</h3>
+            <h3 className="text-[13px] font-medium text-zinc-200">{title}</h3>
           )}
           {description && (
             <p
               dir="auto"
-              className="mt-0.5 text-[11px] leading-relaxed text-zinc-500"
+              className="mt-0.5 text-[11px] leading-[1.45] text-zinc-500"
             >
               {description}
             </p>

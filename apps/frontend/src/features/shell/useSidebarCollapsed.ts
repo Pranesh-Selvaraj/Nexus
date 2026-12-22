@@ -7,9 +7,10 @@ let collapsed = read();
 
 function read(): boolean {
   try {
-    return localStorage.getItem(STORAGE_KEY) === '1';
+    // The compact 56 px rail is the default; an explicit expand stores '0'.
+    return localStorage.getItem(STORAGE_KEY) !== '0';
   } catch {
-    return false;
+    return true;
   }
 }
 

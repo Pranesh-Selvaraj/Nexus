@@ -12,14 +12,18 @@ Nexus should feel like a calm place to think, not a dashboard to operate. The in
 
 ## 1. A calm front door
 
-- Home opens with a time-of-day greeting and one centered **Ask anything about your sources…** composer. Pick a topic that has sources, type a question and press Enter: the topic's chat opens with the question in its composer, focused and editable — never sent automatically.
-- Three quiet suggestion chips sit under an empty composer; choosing one fills the composer and focuses it for editing. The Home header carries only a quiet **+ New topic** action — the brand lives in the rail, not as a second hero.
+- Home is one viewport tall. Centered vertically is the Nexus lockup (56 px tall), then the 24 px/32 px regular time-of-day greeting with a one-line tagline, then a 752 px **Ask anything about your sources…** composer (24 px radius, 0.8 white, 1 px hairline border, soft 6/24 px shadow) and a left-aligned **Suggested** list (12 px label; title 14 px + 12 px hint). Pick a topic that has sources, type a question and press Enter: the topic's chat opens with the question in its composer, focused and editable — never sent automatically.
+- Choosing a suggestion fills the composer and focuses it. The top strip's round plus is the only **New topic** action in the page — the brand appears once in the hero, not as a second header lockup.
 - When no topic has a source, the composer becomes an honest empty state with a link to Topics. When no provider is ready, asking is unavailable and the owner sees the setup notice.
-- The study dashboard (Today's plan as a white hairline card, daily goal, week strip, threads, recent sources) stays below the composer. The composer must not displace it.
+- A quiet **Scroll for your dashboard** cue sits at the bottom of the stage. One downward wheel tick, one Down or PageDown key at the top (not while typing), or a click advances straight to the dashboard. The top strip stays fixed.
+- The dashboard is a full-height pane below the stage: Today's plan as a white hairline card, daily goal, week strip, threads, recent chats and recently added sources. The hero never pushes it out of existence — it reveals it.
 
 ## 1a. Shell and secondary pages
 
-- The sidebar has one quiet row for **New topic** and one for **Search** (with its keyboard hint); Search opens the command palette. Destinations are plain icon-and-label rows with a soft rounded active state. Sections below a hairline list topics and recent chats.
+- The rail defaults to compact (56 px, icons only, tooltips via aria-label/title), so the main column spans nearly the full viewport. Expanding it reveals the full sidebar with quiet **New topic** and **Search** rows and the topic/chat lists.
+- A 40 px borderless top strip holds the active page pill (14 px, 28 px tall, 8 px radius, soft gray fill), a Home pill beside it whenever you are elsewhere, and a round **New topic** action at the far right.
+- The settings page replaces this shell completely: its own 245 px rail (Back, search, compact categories), 58rem content at the exact measured inset, and no app sidebar or top strip.
+- The expanded sidebar has one quiet row for **New topic** and one for **Search** (with its keyboard hint); Search opens the command palette. Destinations are plain icon-and-label rows with a soft rounded active state. Sections below a hairline list topics and recent chats.
 - **Topics** is a centered gallery: a quiet title and description, a pill search field, quiet import, one pill primary action, and white cards with a hairline footer row. Pack cards share the same surface.
 - **Notes** is a master-detail surface: the list sits on the rail gray; the editor is a centered white page. On a phone the list and editor swap (an explicit **← All notes** returns to the list), never squeezed side by side.
 - **Calendar** uses a 12-column month grid of white cells with soft borders, five white stat cards and a quiet day-detail rail. Category tabs and lens bars are segmented controls with a raised white active pill on gray.
@@ -34,10 +38,11 @@ Nexus should feel like a calm place to think, not a dashboard to operate. The in
 
 ## 3. Settings that answer "where am I?" and "did it save?"
 
-- A searchable category rail on wide screens, grouped by the question each group answers; chips on narrow screens.
-- Active section as a **Settings / Section** breadcrumb in the header.
-- The header sits outside the scrolling section pane, so **Save changes**, **Reset all**, the unsaved-change count and save feedback remain visible while a long section scrolls.
-- One page heading per screen. Sections are cards or label-and-description rows, not a maze of nested panels.
+- Settings is a standalone page, not a page inside the app shell. Its 245 px rail starts with **Back**, a rounded search field and compact 12 px categories with 10 px group labels. The content column is 58rem wide and starts where the 13 px `Settings / Section` breadcrumb begins (20 px inset on desktop).
+- Rows are flat: a 12 px label, an 11 px muted description beneath it, and the control aligned right in a 260 px slot. Groups are separated by whitespace, not borders. Segmented controls are a soft gray track with a raised white active pill; switches are 38×22 px.
+- Theme, Accent colour, Reading comfort and Keyboard shortcuts are rows inside the Appearance tab, not boxed cards. Accent choices are colour dots.
+- **Save** (dark ink pill in light, white pill in dark) and a reset icon float in the bottom-right corner of the viewport, with unsaved count and save/error feedback just above them. They never overlap the 58rem content column and never scroll away.
+- On narrow screens the rail collapses to a Back button, search, and scrollable category chips.
 
 ## 4. Restraint and reach
 

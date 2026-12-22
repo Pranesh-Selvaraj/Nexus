@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 
 import type { WorkspaceArchive } from '@nexus/contracts';
@@ -42,6 +42,14 @@ export function TopicsPage({ onOpenTopic, autoCreate = false }: Props) {
   const [menuAnchor, setMenuAnchor] = useState<{ x: number; y: number } | null>(
     null,
   );
+
+  // The shell's top-bar New topic button opens the inline form in place when
+  // this page is already open.
+  useEffect(() => {
+    const open = () => setCreating(true);
+    window.addEventListener('nexus:new-topic', open);
+    return () => window.removeEventListener('nexus:new-topic', open);
+  }, []);
 
   const installPack = trpc.pack.install.useMutation({
     onSuccess: async (workspace) => {
@@ -167,12 +175,6 @@ export function TopicsPage({ onOpenTopic, autoCreate = false }: Props) {
               className="hidden"
               onChange={(event) => void importArchive(event.target.files?.[0])}
             />
-            <button
-              onClick={() => setCreating(true)}
-              className="rounded-full bg-nexus-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-nexus-500"
-            >
-              + New topic
-            </button>
           </div>
         </header>
 

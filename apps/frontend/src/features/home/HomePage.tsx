@@ -10,7 +10,8 @@ import {
 import { useTranslation } from '../../i18n';
 import { ProviderSetup } from '../onboarding/ProviderSetup';
 import { trpc } from '../../platform/trpc';
-import { IconArrowUp } from '../../components/Icons';
+import { IconArrowUp, IconChevronDown } from '../../components/Icons';
+import { NexusLockup } from '../../components/NexusLockup';
 import { useToast } from '../../components/Toast';
 import { toIsoDate, upcomingDays } from '../study/calendar-grid';
 
@@ -20,6 +21,8 @@ interface Props {
   /** Open a topic's chat with this question filled in, not sent. */
   onAskQuestion: (topicId: string, question: string) => void;
   onOpenTopic: (topicId: string) => void;
+  /** Open a recent conversation from the dashboard revealed below the hero. */
+  onOpenConversation: (conversationId: string) => void;
   /** Open a topic's Practice dashboard, where "Study now" lives. */
   onStudyTopic: (topicId: string) => void;
   /** Start exactly the session the tutor plan promised. */
@@ -51,6 +54,7 @@ export function HomePage({
   user,
   onAskQuestion,
   onOpenTopic,
+  onOpenConversation,
   onStudyTopic,
   onStartTutorSession,
   onOpenTopics,
@@ -62,6 +66,7 @@ export function HomePage({
   const utils = trpc.useUtils();
   const overview = trpc.dashboard.overview.useQuery(undefined);
   const data = overview.data;
+  const recentChats = trpc.chat.recent.useQuery(undefined);
   const plan = trpc.tutor.today.useQuery(undefined);
   const planData = plan.data;
   const primary: TutorPlanItem | undefined = planData?.items[0];
@@ -169,6 +174,8 @@ export function HomePage({
   const [question, setQuestion] = useState('');
   const [chosenTopicId, setChosenTopicId] = useState<string | null>(null);
   const askRef = useRef<HTMLTextAreaElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const dashboardRef = useRef<HTMLElement>(null);
   const greetingWord = t(
     today.getHours() < 12
       ? 'home.greetingMorning'
@@ -199,6 +206,63 @@ export function HomePage({
     setQuestion('');
   }
 
+  // The Home stage is one viewport tall. The first downward wheel or Down /
+  // PageDown key at the top advances straight to the learning dashboard below
+  // instead of nudging the page a few pixels. Inputs keep their own keys.
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const scrollToDashboard = () => {
+      const target = dashboardRef.current;
+      if (!target) return;
+      const top =
+        target.getBoundingClientRect().top -
+        scroller.getBoundingClientRect().top +
+        scroller.scrollTop;
+      const reduced =
+        typeof matchMedia === 'function' &&
+        matchMedia('(prefers-reduced-motion: reduce)').matches;
+      scroller.scrollTo({ top, behavior: reduced ? 'auto' : 'smooth' });
+    };
+    const atTop = () => scroller.scrollTop <= 2;
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey || !atTop() || event.deltaY <= 0) return;
+      event.preventDefault();
+      scrollToDashboard();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.shiftKey
+      ) {
+        return;
+      }
+      if (event.key !== 'ArrowDown' && event.key !== 'PageDown') return;
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+      if (!atTop()) return;
+      event.preventDefault();
+      scrollToDashboard();
+    };
+    scroller.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      scroller.removeEventListener('wheel', onWheel);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
+
   // ⌘⇧S from anywhere on Home: start the planned session, or fall back to the
   // thread with the most waiting, or continue the most recent topic.
   useEffect(() => {
@@ -224,174 +288,228 @@ export function HomePage({
   ]);
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto max-w-6xl px-5 py-8 md:px-8">
-        <header className="flex items-center justify-end">
-          <button
-            onClick={onCreateTopic}
-            className="rounded-full px-3 py-1.5 text-xs font-medium text-zinc-500 transition-colors hover:bg-surface-hover hover:text-zinc-100"
-          >
-            + {t('home.newTopic')}
-          </button>
-        </header>
-
-        {needsSetup && (
-          <section
-            aria-label="Provider setup"
-            className="mt-6 rounded-xl border border-amber-800/60 bg-amber-950/25 px-4 py-3"
-          >
-            <p className="text-[13px] font-medium text-amber-200">
-              Nexus is not connected to a provider yet
-            </p>
-            <p className="mt-1 max-w-2xl text-[12px] leading-relaxed text-amber-200/80">
-              Answers and source indexing both need an endpoint. It takes three
-              steps: choose a provider, paste its key (a local server needs
-              none), then verify.
-            </p>
-            <button
-              type="button"
-              onClick={() => setSetupOpen(true)}
-              className="mt-2 rounded-lg bg-amber-500 px-3 py-1.5 text-[12px] font-semibold text-amber-950 transition-colors hover:bg-amber-400"
-            >
-              Set up a provider
-            </button>
-          </section>
-        )}
-
-        {setupOpen && (
-          <ProviderSetup
-            onClose={() => {
-              setSetupOpen(false);
-              void connections.refetch();
-            }}
-          />
-        )}
-
-        {/* Greeting + one composer, the calm front door to a topic's chat. */}
-        <div className="mx-auto mt-5 max-w-3xl text-center sm:mt-8">
-          <h1 className="text-[1.75rem] font-semibold tracking-tight text-zinc-100 sm:text-[2.15rem]">
-            {greeting}
-          </h1>
-          <p className="mt-1.5 text-sm text-zinc-500">{t('home.title')}</p>
-        </div>
-
-        {providerMissing ? (
-          !needsSetup && (
+    <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+      <section className="relative flex min-h-full flex-col items-center justify-center px-4 pb-16 pt-6">
+        <div className="flex w-full max-w-[47rem] flex-col items-center">
+          {needsSetup && (
             <section
-              aria-label={t('home.askTitle')}
-              className="mx-auto mt-6 max-w-3xl rounded-[1.75rem] border border-dashed border-line bg-surface/40 px-6 py-5 text-center"
+              aria-label="Provider setup"
+              className="mb-6 w-full rounded-2xl border border-amber-800/60 bg-amber-950/25 px-4 py-3 text-start"
             >
-              <p className="text-sm text-zinc-400">{t('home.askNoProvider')}</p>
-            </section>
-          )
-        ) : data ? (
-          askTopics.length > 0 ? (
-            <form
-              className="mx-auto mt-6 w-full max-w-3xl"
-              onSubmit={(event) => {
-                event.preventDefault();
-                submitQuestion();
-              }}
-            >
-              <div className="rounded-[1.75rem] border border-line bg-surface/80 p-2 shadow-[0_18px_50px_-32px_rgba(10,8,18,0.45)] backdrop-blur-sm">
-                <label htmlFor="home-ask" className="sr-only">
-                  {t('home.askLabel')}
-                </label>
-                <textarea
-                  id="home-ask"
-                  ref={askRef}
-                  rows={2}
-                  value={question}
-                  onChange={(event) => setQuestion(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (
-                      event.key === 'Enter' &&
-                      !event.shiftKey &&
-                      !event.nativeEvent.isComposing
-                    ) {
-                      event.preventDefault();
-                      submitQuestion();
-                    }
-                  }}
-                  placeholder={t('home.askPlaceholder')}
-                  className="w-full resize-none bg-transparent px-4 pt-3 text-[15px] leading-relaxed text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
-                />
-                <div className="flex flex-wrap items-center justify-between gap-2 px-2 pb-1">
-                  <label className="flex min-w-0 items-center gap-2 text-[11px] text-zinc-500">
-                    <span className="shrink-0">{t('home.askIn')}</span>
-                    <select
-                      aria-label={t('home.askIn')}
-                      value={askTopicId}
-                      onChange={(event) => setChosenTopicId(event.target.value)}
-                      className="max-w-[15rem] truncate rounded-xl border border-line bg-surface px-2.5 py-1.5 text-xs text-zinc-300 focus:border-nexus-500 focus:outline-none"
-                    >
-                      {askTopics.map((topic) => (
-                        <option key={topic.id} value={topic.id}>
-                          {topic.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <button
-                    type="submit"
-                    disabled={!question.trim() || !askTopicId}
-                    aria-label={t('home.askSend')}
-                    title={t('home.askSend')}
-                    className="flex h-9 w-9 items-center justify-center rounded-full bg-nexus-600 text-white transition-colors hover:bg-nexus-500 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    <IconArrowUp className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-              {!question && (
-                <div className="mt-2.5 flex flex-wrap justify-center gap-1">
-                  {[
-                    t('home.suggestSummary'),
-                    t('home.suggestExplain'),
-                    t('home.suggestPractice'),
-                  ].map((suggestion) => (
-                    <button
-                      key={suggestion}
-                      type="button"
-                      onClick={() => {
-                        setQuestion(suggestion);
-                        requestAnimationFrame(() => askRef.current?.focus());
-                      }}
-                      className="rounded-full px-3 py-1.5 text-xs text-zinc-500 transition-colors hover:bg-surface-hover hover:text-zinc-200"
-                    >
-                      {suggestion}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </form>
-          ) : (
-            <section
-              aria-label={t('home.askTitle')}
-              className="mx-auto mt-6 max-w-3xl rounded-[1.75rem] border border-dashed border-line bg-surface/40 px-6 py-6 text-center"
-            >
-              <p className="text-sm text-zinc-400">
-                {(data.topics.length ?? 0) === 0
-                  ? t('home.askNoTopics')
-                  : t('home.askNoSources')}
+              <p className="text-[13px] font-medium text-amber-300">
+                Nexus is not connected to a provider yet
+              </p>
+              <p className="mt-1 max-w-2xl text-[12px] leading-relaxed text-amber-300/80">
+                Answers and source indexing both need an endpoint. It takes
+                three steps: choose a provider, paste its key (a local server
+                needs none), then verify.
               </p>
               <button
                 type="button"
-                onClick={
-                  (data.topics.length ?? 0) === 0 ? onCreateTopic : onOpenTopics
-                }
-                className="mt-3 rounded-xl border border-line px-4 py-2 text-xs font-medium text-zinc-300 transition-colors hover:bg-surface-hover hover:text-zinc-100"
+                onClick={() => setSetupOpen(true)}
+                className="mt-2 rounded-lg bg-amber-500 px-3 py-1.5 text-[12px] font-semibold text-amber-950 transition-colors hover:bg-amber-400"
               >
-                {(data.topics.length ?? 0) === 0
-                  ? t('home.createTopic')
-                  : t('home.openTopics')}
+                Set up a provider
               </button>
             </section>
-          )
-        ) : null}
+          )}
 
+          {setupOpen && (
+            <ProviderSetup
+              onClose={() => {
+                setSetupOpen(false);
+                void connections.refetch();
+              }}
+            />
+          )}
+
+          {/* The centered hero: Nexus lockup, greeting, then the one composer. */}
+          <NexusLockup
+            title="Nexus"
+            className="mb-6 h-11 w-auto text-zinc-100 sm:mb-7 sm:h-14"
+          />
+          <div className="mb-5 text-center">
+            <h1 className="text-2xl font-normal leading-8 tracking-tight text-zinc-200">
+              {greeting}
+            </h1>
+            <p className="mt-0.5 text-sm text-zinc-500">{t('home.title')}</p>
+          </div>
+
+          {providerMissing ? (
+            !needsSetup && (
+              <section
+                aria-label={t('home.askTitle')}
+                className="w-full rounded-3xl border border-dashed border-line bg-surface/40 px-6 py-5 text-center"
+              >
+                <p className="text-sm text-zinc-400">
+                  {t('home.askNoProvider')}
+                </p>
+              </section>
+            )
+          ) : data ? (
+            askTopics.length > 0 ? (
+              <form
+                className="w-full"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  submitQuestion();
+                }}
+              >
+                <div className="rounded-3xl border border-line bg-surface/80 p-2 shadow-[0_6px_24px_-4px_rgba(0,0,0,0.1)] backdrop-blur-sm">
+                  <label htmlFor="home-ask" className="sr-only">
+                    {t('home.askLabel')}
+                  </label>
+                  <textarea
+                    id="home-ask"
+                    ref={askRef}
+                    rows={1}
+                    value={question}
+                    onChange={(event) => setQuestion(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (
+                        event.key === 'Enter' &&
+                        !event.shiftKey &&
+                        !event.nativeEvent.isComposing
+                      ) {
+                        event.preventDefault();
+                        submitQuestion();
+                      }
+                    }}
+                    placeholder={t('home.askPlaceholder')}
+                    className="max-h-40 w-full resize-none bg-transparent px-4 pb-0.5 pt-2.5 text-[15px] leading-6 text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-2 pb-0.5">
+                    <label className="flex min-w-0 items-center gap-1.5 text-[11px] text-zinc-500">
+                      <span className="shrink-0">{t('home.askIn')}</span>
+                      <select
+                        aria-label={t('home.askIn')}
+                        value={askTopicId}
+                        onChange={(event) =>
+                          setChosenTopicId(event.target.value)
+                        }
+                        className="max-w-[15rem] truncate rounded-lg bg-transparent px-1.5 py-1 text-xs text-zinc-300 transition-colors hover:bg-surface-hover focus:bg-surface-hover focus:outline-none"
+                      >
+                        {askTopics.map((topic) => (
+                          <option key={topic.id} value={topic.id}>
+                            {topic.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button
+                      type="submit"
+                      disabled={!question.trim() || !askTopicId}
+                      aria-label={t('home.askSend')}
+                      title={t('home.askSend')}
+                      className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-100 text-zinc-950 transition-[opacity,background-color] hover:opacity-90 disabled:cursor-not-allowed disabled:bg-surface-hover disabled:text-zinc-500"
+                    >
+                      <IconArrowUp className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+                {!question && (
+                  <div className="mx-auto mt-4 w-full max-w-[39.5rem] text-start">
+                    <p className="mb-1 text-xs text-zinc-500">
+                      {t('home.suggested')}
+                    </p>
+                    <div className="flex flex-col">
+                      {[
+                        {
+                          title: t('home.suggestSummary'),
+                          hint: t('home.suggestSummaryHint'),
+                        },
+                        {
+                          title: t('home.suggestExplain'),
+                          hint: t('home.suggestExplainHint'),
+                        },
+                        {
+                          title: t('home.suggestPractice'),
+                          hint: t('home.suggestPracticeHint'),
+                        },
+                      ].map((suggestion) => (
+                        <button
+                          key={suggestion.title}
+                          type="button"
+                          onClick={() => {
+                            setQuestion(suggestion.title);
+                            requestAnimationFrame(() =>
+                              askRef.current?.focus(),
+                            );
+                          }}
+                          className="-mx-2 rounded-lg px-2 py-2 text-start transition-colors hover:bg-surface-hover"
+                        >
+                          <span className="block text-sm leading-5 text-zinc-200">
+                            {suggestion.title}
+                          </span>
+                          <span className="block text-xs leading-5 text-zinc-500">
+                            {suggestion.hint}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </form>
+            ) : (
+              <section
+                aria-label={t('home.askTitle')}
+                className="w-full rounded-3xl border border-dashed border-line bg-surface/40 px-6 py-6 text-center"
+              >
+                <p className="text-sm text-zinc-400">
+                  {(data.topics.length ?? 0) === 0
+                    ? t('home.askNoTopics')
+                    : t('home.askNoSources')}
+                </p>
+                <button
+                  type="button"
+                  onClick={
+                    (data.topics.length ?? 0) === 0
+                      ? onCreateTopic
+                      : onOpenTopics
+                  }
+                  className="mt-3 rounded-xl border border-line px-4 py-2 text-xs font-medium text-zinc-300 transition-colors hover:bg-surface-hover hover:text-zinc-100"
+                >
+                  {(data.topics.length ?? 0) === 0
+                    ? t('home.createTopic')
+                    : t('home.openTopics')}
+                </button>
+              </section>
+            )
+          ) : null}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            const target = dashboardRef.current;
+            const scroller = scrollRef.current;
+            if (!target || !scroller) return;
+            const top =
+              target.getBoundingClientRect().top -
+              scroller.getBoundingClientRect().top +
+              scroller.scrollTop;
+            const reduced =
+              typeof matchMedia === 'function' &&
+              matchMedia('(prefers-reduced-motion: reduce)').matches;
+            scroller.scrollTo({
+              top,
+              behavior: reduced ? 'auto' : 'smooth',
+            });
+          }}
+          className="absolute bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-zinc-500 transition-colors hover:bg-surface-hover hover:text-zinc-200"
+        >
+          {t('home.scrollDashboard')}
+          <IconChevronDown className="h-3.5 w-3.5" />
+        </button>
+      </section>
+
+      <section
+        ref={dashboardRef}
+        id="home-dashboard"
+        className="mx-auto min-h-full w-full max-w-6xl px-5 pb-12 pt-2 md:px-8"
+      >
         {/* Today: the tutor's concrete plan, with the reason and controls. */}
-        <section className="mt-8" aria-label={t('home.today')}>
+        <section className="mt-0" aria-label={t('home.today')}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
               {t('home.planTitle')}
@@ -883,6 +1001,37 @@ export function HomePage({
           </section>
         )}
 
+        {(recentChats.data?.length ?? 0) > 0 && (
+          <section className="mt-9" aria-label={t('home.recentChats')}>
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+              {t('home.recentChats')}
+            </h2>
+            <ul className="mt-2 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+              {(recentChats.data ?? []).slice(0, 6).map((chat) => (
+                <li key={chat.id}>
+                  <button
+                    type="button"
+                    onClick={() => onOpenConversation(chat.id)}
+                    className="flex w-full items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-surface-hover"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm text-zinc-200">
+                        {chat.title}
+                      </span>
+                      <span className="block truncate text-[11px] text-zinc-500">
+                        {chat.workspaceName} · {relativeTime(chat.updatedAt)}
+                      </span>
+                    </span>
+                    <span aria-hidden className="text-zinc-500">
+                      →
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {(data?.recentDocuments.length ?? 0) > 0 && (
           <section className="mt-8 pb-8">
             <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
@@ -922,7 +1071,7 @@ export function HomePage({
             </ul>
           </section>
         )}
-      </div>
+      </section>
     </div>
   );
 }
