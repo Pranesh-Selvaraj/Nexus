@@ -291,12 +291,12 @@ export function MicControl({
         aria-label={label}
         aria-pressed={listening}
         title={label}
-        className={`relative rounded-lg border p-2 transition-colors disabled:opacity-40 ${
+        className={`relative rounded-full border p-2 transition-colors disabled:opacity-40 ${
           listening
             ? 'border-red-500/60 bg-red-950/50 text-red-300'
             : error
-              ? 'border-red-900/60 text-red-400 hover:bg-zinc-800'
-              : 'border-zinc-600 text-zinc-300 hover:bg-zinc-800'
+              ? 'border-red-900/60 text-red-400 hover:bg-surface-hover'
+              : 'border-line text-zinc-400 hover:bg-surface-hover hover:text-zinc-200'
         }`}
       >
         {transcribing ? (

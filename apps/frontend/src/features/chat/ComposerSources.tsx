@@ -122,10 +122,10 @@ export function ComposerSources({
         aria-label="Add a source"
         aria-expanded={open}
         title="Add a file or web page to this topic"
-        className={`rounded-lg border p-2 transition-colors disabled:opacity-40 ${
+        className={`rounded-full border p-2 transition-colors disabled:opacity-40 ${
           open
-            ? 'border-nexus-500 bg-nexus-600/20 text-nexus-200'
-            : 'border-zinc-600 text-zinc-300 hover:bg-zinc-800'
+            ? 'border-nexus-500 bg-nexus-600/15 text-nexus-200'
+            : 'border-line text-zinc-400 hover:bg-surface-hover hover:text-zinc-200'
         }`}
       >
         <PaperclipIcon className="h-4 w-4" />

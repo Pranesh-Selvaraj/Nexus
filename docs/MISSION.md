@@ -189,7 +189,7 @@ By now the evidence ledger and evaluation harness hold real outcomes. Strategy s
 
 The daily-use interface polish and the accumulated `v0.4.22` release remain tracked independently and do not block the tutor core:
 
-- **Interface polish (#224):** light-theme polish and a unified chat composer (#225), Home greeting and a start-a-chat composer (#226), settings breadcrumb and sticky save/reset header (#227).
+- **Interface polish (#224):** all three children are implemented and awaiting release — light-theme consistency and a unified chat composer (#225), Home greeting and a start-a-chat composer (#226), settings breadcrumb and sticky save/reset header (#227). The interface direction is recorded in [docs/design/INTERFACE.md](design/INTERFACE.md).
 - **Release (`v0.4.22`, #228):** promote the Unreleased changelog section verbatim as the release body, verify the full gate on the release commit, sweep README / MISSION / HISTORY / ADRs / `.env.example`, update delivered issues, create the annotated tag only when asked, and confirm the published release page matches the changelog.
 
 ## Non-goals

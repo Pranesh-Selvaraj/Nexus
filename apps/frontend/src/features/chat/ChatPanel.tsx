@@ -2396,7 +2396,7 @@ export function ChatPanel({
                   </div>
                 </div>
               )}
-              <div className="relative rounded-xl border border-zinc-800 bg-zinc-900/60 p-2 focus-within:border-nexus-500">
+              <div className="relative rounded-[1.75rem] border border-line bg-surface/85 p-2.5 shadow-[0_16px_44px_-30px_rgba(10,8,18,0.45)] backdrop-blur-sm transition-colors focus-within:border-nexus-500">
                 {modelPickerOpen && (
                   <div
                     role="listbox"
@@ -2451,7 +2451,7 @@ export function ChatPanel({
                   </div>
                 )}
 
-                <div className="scrollbar-none flex flex-nowrap items-center gap-1.5 overflow-x-auto px-1 pb-1.5">
+                <div className="flex flex-wrap items-center gap-1.5 px-1 pb-2">
                   <button
                     type="button"
                     onClick={() => setGrounded((on) => !on)}
@@ -2461,10 +2461,10 @@ export function ChatPanel({
                         ? "Answers are grounded in this topic's sources. Turn off for a plain chat."
                         : 'Plain chat: no retrieval, no citations. Turn on to ground answers in your sources.'
                     }
-                    className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] whitespace-nowrap transition-colors ${
+                    className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] whitespace-nowrap transition-colors ${
                       grounded
-                        ? 'border-zinc-800 text-zinc-400 hover:bg-surface-hover'
-                        : 'border-nexus-500 bg-nexus-600/20 text-nexus-200'
+                        ? 'border-line text-zinc-400 hover:bg-surface-hover'
+                        : 'border-nexus-500 bg-nexus-600/15 text-nexus-200'
                     }`}
                   >
                     <IconBook className="h-3.5 w-3.5" />
@@ -2479,10 +2479,10 @@ export function ChatPanel({
                     }}
                     aria-pressed={temporary}
                     title="Temporary chat: nothing is saved"
-                    className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] whitespace-nowrap transition-colors ${
+                    className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] whitespace-nowrap transition-colors ${
                       temporary
                         ? 'border-amber-700/60 bg-amber-950/40 text-amber-300'
-                        : 'border-zinc-800 text-zinc-400 hover:bg-surface-hover'
+                        : 'border-line text-zinc-400 hover:bg-surface-hover'
                     }`}
                   >
                     <IconEyeOff className="h-3.5 w-3.5" />
@@ -2497,10 +2497,10 @@ export function ChatPanel({
                       aria-label="Compare models"
                       aria-haspopup="listbox"
                       aria-expanded={compareOpen}
-                      className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] whitespace-nowrap transition-colors ${
+                      className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] whitespace-nowrap transition-colors ${
                         compareModels.length >= 2
-                          ? 'border-nexus-600 bg-nexus-600/20 text-nexus-200'
-                          : 'border-zinc-800 text-zinc-400 hover:bg-surface-hover'
+                          ? 'border-nexus-600 bg-nexus-600/15 text-nexus-200'
+                          : 'border-line text-zinc-400 hover:bg-surface-hover'
                       }`}
                     >
                       Compare
@@ -2578,7 +2578,7 @@ export function ChatPanel({
                       aria-haspopup="listbox"
                       aria-expanded={modelPickerOpen}
                       title={model || selectedCapability?.id || 'default model'}
-                      className="flex max-w-[16rem] items-center gap-1.5 rounded-lg border border-zinc-800 px-2 py-1 text-[11px] whitespace-nowrap text-zinc-300 transition-colors hover:bg-surface-hover"
+                      className="flex max-w-[16rem] items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] whitespace-nowrap text-zinc-400 transition-colors hover:bg-surface-hover"
                     >
                       <IconCpu className="h-3.5 w-3.5 text-zinc-500" />
                       <span className="hidden truncate font-mono sm:inline">
@@ -2592,7 +2592,7 @@ export function ChatPanel({
                     <div
                       role="group"
                       aria-label="Reasoning effort"
-                      className="flex shrink-0 items-center gap-0.5 rounded-lg border border-zinc-800 p-0.5"
+                      className="flex shrink-0 items-center gap-0.5 rounded-full border border-line p-0.5"
                     >
                       {effortValues.map((value) => (
                         <button
@@ -2685,7 +2685,7 @@ export function ChatPanel({
                     </button>
                   </div>
                 )}
-                <div className="relative flex items-end gap-2 rounded-lg border border-zinc-800 bg-zinc-900 p-1.5">
+                <div className="relative flex items-end gap-2 px-0.5 pb-0.5">
                   {promptVariables && (
                     <PromptVariables
                       name={promptVariables.command.label}
@@ -2779,7 +2779,7 @@ export function ChatPanel({
                           : 'Ask about the documents…'
                         : 'Ask anything — this chat does not read your sources'
                     }
-                    className="max-h-40 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-zinc-600"
+                    className="min-h-11 max-h-40 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm leading-relaxed outline-none placeholder:text-zinc-500"
                   />
                   {grounded && (
                     <ComposerSources
@@ -2799,10 +2799,10 @@ export function ChatPanel({
                       aria-label="Attach an image"
                       aria-expanded={imagePickerOpen}
                       title="Attach an image from this workspace"
-                      className={`rounded-lg border p-2 transition-colors disabled:opacity-40 ${
+                      className={`rounded-full border p-2 transition-colors disabled:opacity-40 ${
                         attachedImages.length > 0
-                          ? 'border-nexus-500 bg-nexus-600/20 text-nexus-200'
-                          : 'border-zinc-600 text-zinc-300 hover:bg-zinc-800'
+                          ? 'border-nexus-500 bg-nexus-600/15 text-nexus-200'
+                          : 'border-line text-zinc-400 hover:bg-surface-hover hover:text-zinc-200'
                       }`}
                     >
                       <ImageIcon className="h-4 w-4" />
@@ -2823,7 +2823,7 @@ export function ChatPanel({
                       onClick={stopGeneration}
                       aria-label="Stop generating"
                       title="Stop generating"
-                      className="rounded-lg border border-zinc-600 p-2 text-zinc-300 transition-colors hover:bg-zinc-800"
+                      className="rounded-full border border-line p-2 text-zinc-400 transition-colors hover:bg-surface-hover hover:text-zinc-200"
                     >
                       <StopIcon className="h-4 w-4" />
                     </button>
@@ -2833,7 +2833,7 @@ export function ChatPanel({
                       disabled={!input.trim()}
                       aria-label={streaming ? 'Queue message' : 'Send message'}
                       title={streaming ? 'Queue for after this answer' : 'Send'}
-                      className="rounded-lg bg-nexus-600 p-2 text-white transition-colors hover:bg-nexus-500 disabled:opacity-40"
+                      className="rounded-full bg-nexus-600 p-2 text-white transition-colors hover:bg-nexus-500 disabled:opacity-40"
                     >
                       <SendIcon className="h-4 w-4" />
                     </button>

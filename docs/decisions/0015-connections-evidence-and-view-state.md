@@ -1465,8 +1465,8 @@ scope every row to the caller.
   opposite of a surprise "it remembered something I didn't say" box.
 
 **Why:** a learning harness should know the learner's goal without repeating it
-in every topic, and Open WebUI-style personalization showed how small the
-surface can be: one textarea, a list, a delete.
+in every topic, and a small, explicit personalization surface is enough: one
+textarea, a list, a delete.
 
 **Consequences:** new contract `memory.ts`, backend module
 `modules/memory`, router registered in `trpc.ts`. Section `personalization`
