@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  matchesFilter,
   moveIndex,
   normalizePath,
   paletteItems,
+  PALETTE_FILTERS,
   PALETTE_PAGES,
   type PaletteTopic,
 } from './global-palette';
@@ -180,5 +182,105 @@ describe('normalizePath', () => {
     expect(normalizePath('/topics/')).toBe('/topics');
     expect(normalizePath('  ')).toBe('/');
     expect(normalizePath('/')).toBe('/');
+  });
+});
+
+describe('palette filters and previews', () => {
+  const richTopics: PaletteTopic[] = [
+    {
+      id: 't1',
+      name: 'Attention & Transformers',
+      description: 'How attention replaced recurrence.',
+      kind: 'technology',
+      documentCount: 4,
+      role: 'owner',
+    },
+  ];
+
+  it('builds a preview with description and counts for a topic', () => {
+    const [topic] = paletteItems(richTopics, 'attention');
+    expect(topic?.preview?.title).toBe('Attention & Transformers');
+    expect(topic?.preview?.body).toBe('How attention replaced recurrence.');
+    expect(topic?.preview?.meta).toEqual(['technology', '4 sources', 'owner']);
+  });
+
+  it('gives pages and actions a preview too', () => {
+    const page = paletteItems([], 'calendar')[0];
+    expect(page?.preview?.title).toBe('Calendar');
+    expect(page?.preview?.subtitle).toBe('/calendar');
+    expect(page?.preview?.body).toBeTruthy();
+    const action = paletteItems([], 'connections')[1];
+    expect(action?.preview?.subtitle).toBe('Action');
+  });
+
+  it('filters by kind group and nothing else', () => {
+    const all = paletteItems(richTopics, '', {
+      conversations: [
+        {
+          id: 'c1',
+          title: 'A chat',
+          workspaceName: 'Attention & Transformers',
+        },
+      ],
+      sources: [
+        {
+          workspaceId: 't1',
+          workspaceName: 'Attention & Transformers',
+          documentId: 'd1',
+          chunkId: 'k1',
+          title: 'paper.pdf',
+          page: 2,
+          snippet: 'attention is all you need',
+        },
+      ],
+      notes: [
+        {
+          workspaceId: 't1',
+          workspaceName: 'Attention & Transformers',
+          noteId: 'n1',
+          title: 'My note',
+          snippet: 'note body',
+        },
+      ],
+    });
+    // With a query, everything is drawn from the matching sets; filters narrow.
+    const query = 'attention';
+    const matching = paletteItems(richTopics, query, {
+      conversations: [
+        { id: 'c1', title: 'Attention chat', workspaceName: 'Attention' },
+      ],
+      sources: [
+        {
+          workspaceId: 't1',
+          workspaceName: 'Attention',
+          documentId: 'd1',
+          chunkId: 'k1',
+          title: 'paper.pdf',
+          page: 2,
+          snippet: 'attention is all you need',
+        },
+      ],
+      notes: [
+        {
+          workspaceId: 't1',
+          workspaceName: 'Attention',
+          noteId: 'n1',
+          title: 'Attention note',
+          snippet: 'attention',
+        },
+      ],
+    });
+    const kinds = (filter: (typeof PALETTE_FILTERS)[number]['id']) => [
+      ...new Set(
+        matching.filter((i) => matchesFilter(i, filter)).map((i) => i.kind),
+      ),
+    ];
+    expect(kinds('all')).toEqual(['topic', 'conversation', 'source', 'note']);
+    expect(kinds('navigate')).toEqual([]);
+    expect(kinds('topic')).toEqual(['topic']);
+    expect(kinds('conversation')).toEqual(['conversation']);
+    expect(kinds('source')).toEqual(['source']);
+    expect(kinds('note')).toEqual(['note']);
+    expect(all.length).toBeGreaterThan(0);
   });
 });

@@ -9,6 +9,10 @@
 export interface PaletteTopic {
   id: string;
   name: string;
+  description?: string | null;
+  kind?: string;
+  documentCount?: number;
+  role?: string;
 }
 
 /** A conversation is a real destination: `/conversations/:id`. */
@@ -23,12 +27,25 @@ export interface PaletteConversation {
 export type PaletteItemKind =
   'page' | 'topic' | 'conversation' | 'message' | 'source' | 'note' | 'action';
 
+/**
+ * What the preview pane shows for the selected result. Kept beside the item so
+ * a hit carries its own context instead of the pane guessing from the label.
+ */
+export interface PalettePreview {
+  title?: string;
+  subtitle?: string;
+  /** Chips: kind, source count, role, page, tags. */
+  meta?: string[];
+  body?: string;
+}
+
 export interface PaletteItem {
   id: string;
   kind: PaletteItemKind;
   label: string;
   /** Secondary text: route, topic count, or what the action does. */
   hint: string;
+  preview?: PalettePreview;
   /** Where selecting it goes, for page/topic items. */
   path?: string;
   /** Action id for items the shell resolves itself. */
@@ -168,6 +185,19 @@ export function paletteItems(
     label: topic.name,
     hint: 'Open topic',
     path: `/topics/${topic.id}`,
+    preview: {
+      title: topic.name,
+      meta: [
+        ...(topic.kind ? [topic.kind] : []),
+        ...(topic.documentCount !== undefined
+          ? [
+              `${topic.documentCount} source${topic.documentCount === 1 ? '' : 's'}`,
+            ]
+          : []),
+        ...(topic.role ? [topic.role] : []),
+      ],
+      body: topic.description?.trim() || 'No description yet.',
+    },
   }));
   const conversationItems: PaletteItem[] = (options.conversations ?? []).map(
     (conversation) => ({
@@ -178,13 +208,32 @@ export function paletteItems(
         ? `${conversation.workspaceName} · #${conversation.tags.join(' #')}`
         : conversation.workspaceName,
       path: `/conversations/${conversation.id}`,
+      preview: {
+        title: conversation.title,
+        subtitle: conversation.workspaceName,
+        meta: conversation.tags?.length
+          ? conversation.tags.map((tag) => `#${tag}`)
+          : undefined,
+      },
     }),
   );
+
+  const withPreview = (item: PaletteItem): PaletteItem =>
+    item.preview
+      ? item
+      : {
+          ...item,
+          preview: {
+            title: item.label,
+            subtitle: item.kind === 'page' ? item.path : 'Action',
+            body: item.hint,
+          },
+        };
 
   if (needle === '') {
     const limit = options.recentTopics ?? 5;
     return [
-      ...PALETTE_PAGES,
+      ...PALETTE_PAGES.map(withPreview),
       ...topicItems.slice(0, limit),
       ...conversationItems.slice(0, limit),
     ];
@@ -202,6 +251,11 @@ export function paletteItems(
       label: message.snippet || message.conversationTitle,
       hint: message.workspaceName,
       path: `/conversations/${message.conversationId}`,
+      preview: {
+        title: message.conversationTitle,
+        subtitle: message.workspaceName,
+        body: message.snippet,
+      },
     }),
   );
 
@@ -214,6 +268,12 @@ export function paletteItems(
         ? source.workspaceName
         : `${source.workspaceName} · p. ${source.page}`,
     path: `/topics/${source.workspaceId}`,
+    preview: {
+      title: source.title,
+      subtitle: source.workspaceName,
+      meta: source.page == null ? undefined : [`page ${source.page}`],
+      body: source.snippet,
+    },
     source: {
       workspaceId: source.workspaceId,
       documentId: source.documentId,
@@ -226,10 +286,15 @@ export function paletteItems(
     label: note.title,
     hint: `${note.workspaceName} · note`,
     path: `/topics/${note.workspaceId}/practice/notes`,
+    preview: {
+      title: note.title,
+      subtitle: `${note.workspaceName} · note`,
+      body: note.snippet,
+    },
   }));
 
   return [
-    ...PALETTE_PAGES.filter(matches),
+    ...PALETTE_PAGES.filter(matches).map(withPreview),
     ...topicItems.filter(matches),
     ...conversationItems.filter(matches),
     ...messageItems,
@@ -253,4 +318,30 @@ export function normalizePath(path: string): string {
   const trimmed = path.trim();
   if (trimmed === '') return '/';
   return trimmed.replace(/\/+$/, '') || '/';
+}
+
+/** Type filter in the palette header ("Everything" by default). */
+export type PaletteFilter =
+  'all' | 'navigate' | 'topic' | 'conversation' | 'message' | 'source' | 'note';
+
+export const PALETTE_FILTERS: readonly { id: PaletteFilter; label: string }[] =
+  [
+    { id: 'all', label: 'Everything' },
+    { id: 'navigate', label: 'Pages & actions' },
+    { id: 'topic', label: 'Topics' },
+    { id: 'conversation', label: 'Chats' },
+    { id: 'message', label: 'Messages' },
+    { id: 'source', label: 'Sources' },
+    { id: 'note', label: 'Notes' },
+  ];
+
+export function matchesFilter(
+  item: PaletteItem,
+  filter: PaletteFilter,
+): boolean {
+  if (filter === 'all') return true;
+  if (filter === 'navigate') {
+    return item.kind === 'page' || item.kind === 'action';
+  }
+  return item.kind === filter;
 }

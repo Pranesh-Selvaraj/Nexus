@@ -1409,6 +1409,35 @@ wants.
 suggestions and a prefilled composer; the a11y evidence flow now includes the
 section (zero violations).
 
+### 70. The palette previews the highlighted result and filters by kind
+
+The ⌘K palette was a single list. It is now a two-pane dialog: results on the
+left, a live preview of the highlighted item on the right, a filter row
+(`Everything`, `Pages & actions`, `Topics`, `Chats`, `Messages`, `Sources`,
+`Notes`) and a footer with the key hints.
+
+- `PaletteItem.preview` carries what the pane shows, built where the item is
+  built: topics attach their kind, source count, role and description;
+  conversations their topic and tags and (fetched on demand, only while
+  highlighted) the **latest answer**; sources their document title, page and
+  snippet; notes their topic and body; pages and actions their route/hint.
+- Filtering is a pure `matchesFilter(item, filter)` helper in
+  `global-palette.ts`, unit-tested; the active row resets when the filter or
+  query changes, the index clamps when a narrower list is shorter, and clicking
+  a filter returns focus to the search field so typing continues.
+- Grouping and roles are unchanged (role=listbox of groups/options, group
+  headings aria-hidden); the preview is `role="region" aria-label="Preview"`,
+  hidden below `sm` where the list gets the full width.
+
+**Why:** search is the fastest path through a workspace of topics, chats,
+sources and notes; showing the passage, last answer or description before you
+commit turns "where is it?" into "is this the one?".
+
+**Consequences:** the palette tests use options/groups as before; a new browser
+test opens the palette, checks the preview text for a created topic, narrows to
+Notes (empty status) then Topics, and asserts focus returns to the input. The
+a11y palette check now includes the preview pane (zero violations).
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

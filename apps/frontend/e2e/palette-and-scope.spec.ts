@@ -426,3 +426,41 @@ test('? opens the shortcut list and the palette offers New topic', async ({
   await expect(page).toHaveURL(/\/topics$/);
   await expect(page.getByPlaceholder(/Linear algebra/)).toBeVisible();
 });
+
+test('mod+K previews the selected result and filters by kind', async ({
+  page,
+}) => {
+  const api = apiBase();
+  const name = `Palette preview E2E ${Date.now()}`;
+  await page.request.post(`${api}/trpc/workspace.create`, {
+    data: {
+      name,
+      description: 'A topic made to be previewed',
+      kind: 'science',
+    },
+  });
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.keyboard.press('Control+k');
+  const palette = page.getByRole('dialog', { name: 'Search Nexus' });
+  await page.getByRole('textbox', { name: 'Search Nexus' }).fill(name);
+  const option = palette.getByRole('option').filter({ hasText: name }).first();
+  await expect(option).toBeVisible();
+
+  // The right pane previews the highlighted result.
+  const preview = palette.getByRole('region', { name: 'Preview' });
+  await expect(preview).toContainText(name);
+  await expect(preview).toContainText('A topic made to be previewed');
+  await expect(preview).toContainText('science');
+
+  // Filters narrow the results to one kind; an empty kind says so.
+  const filters = palette.getByRole('group', { name: 'Filter results' });
+  await filters.getByRole('button', { name: 'Notes', exact: true }).click();
+  await expect(palette.getByRole('option')).toHaveCount(0);
+  await expect(palette.getByRole('status')).toBeVisible();
+  await filters.getByRole('button', { name: 'Topics', exact: true }).click();
+  await expect(option).toBeVisible();
+  // Typing still works after clicking a filter: focus returns to the field.
+  await expect(
+    page.getByRole('textbox', { name: 'Search Nexus' }),
+  ).toBeFocused();
+});
