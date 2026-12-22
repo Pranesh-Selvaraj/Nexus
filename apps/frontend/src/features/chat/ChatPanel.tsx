@@ -2220,6 +2220,10 @@ export function ChatPanel({
                           onClick={() => {
                             // Prefill, do not send: the learner can edit first.
                             setInput(suggestion);
+                            // Persist the draft too, so a late view-state
+                            // restore (conversation/history settling) cannot
+                            // wipe the prefilled question back to empty.
+                            viewState.current.setDraft(suggestion);
                             composerRef.current?.focus();
                           }}
                           className="block w-full px-3.5 py-2.5 text-start text-[13px] leading-relaxed text-zinc-300 transition-colors hover:bg-surface-hover hover:text-zinc-100"

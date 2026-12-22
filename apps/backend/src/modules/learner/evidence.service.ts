@@ -7,7 +7,8 @@ export type EvidenceKind =
   | 'weak_check'
   | 'session_feedback'
   | 'proactive_prompt'
-  | 'plan_started';
+  | 'plan_started'
+  | 'teach_back';
 
 export interface RecordEvidenceInput {
   userId: string;

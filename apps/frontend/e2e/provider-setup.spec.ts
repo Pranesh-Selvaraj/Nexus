@@ -23,7 +23,12 @@ test('a provider can be set up from the connections panel, with a verified probe
     .click();
   await expect(wizard.getByText('Step 2 of 3')).toBeVisible();
 
-  await wizard.getByLabel('API base URL').fill('http://localhost:3310/v1');
+  // The suite's mock provider runs on its own port (default 3319) so a dev
+  // stack on 3310 can never answer for the tests with stale stub behaviour.
+  const mockOpenAiPort = process.env.MOCK_OPENAI_PORT ?? '3319';
+  await wizard
+    .getByLabel('API base URL')
+    .fill(`http://localhost:${mockOpenAiPort}/v1`);
   await wizard.getByLabel('Chat model').fill('stub-chat-model');
 
   // The draft endpoint is probed before it is saved.

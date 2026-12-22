@@ -10,7 +10,10 @@ ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 # selectors ("Learn" matching every card on Home). CI passes its own URL.
 export DATABASE_URL="${DATABASE_URL:-postgres://nexus:nexus@localhost:5432/nexus_e2e}"
 export REDIS_URL="${REDIS_URL:-redis://localhost:6379}"
-export OPENAI_BASE_URL="${OPENAI_BASE_URL:-http://localhost:3310/v1}"
+# Dedicated mock-provider port so a dev stack on 3310 can never answer for the
+# suite with an older stub build.
+export MOCK_OPENAI_PORT="${MOCK_OPENAI_PORT:-3319}"
+export OPENAI_BASE_URL="${OPENAI_BASE_URL:-http://localhost:${MOCK_OPENAI_PORT}/v1}"
 # Force keyless mode even if a .env provides a key - the stub must be used.
 export OPENAI_API_KEY=""
 export UPLOAD_DIR="${UPLOAD_DIR:-/tmp/nexus-e2e-uploads}"
@@ -73,7 +76,7 @@ cleanup() {
 trap cleanup EXIT TERM INT
 
 for _ in $(seq 1 120); do
-  if curl -sf http://localhost:3310/v1/models >/dev/null 2>&1 &&
+  if curl -sf "http://localhost:${MOCK_OPENAI_PORT}/v1/models" >/dev/null 2>&1 &&
     curl -sf "http://localhost:${MOCK_SEARCH_PORT}/health" >/dev/null 2>&1 &&
     curl -sf "http://localhost:${API_PORT}/healthz" >/dev/null 2>&1; then
     break

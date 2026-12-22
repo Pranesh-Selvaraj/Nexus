@@ -347,9 +347,12 @@ const server = createServer(async (req, res) => {
         return;
       }
 
-      // Follow-up suggestions under an answer (backend prompt asks for
-      // "follow-up questions" as JSON).
-      if (!body.stream && /follow-up questions/i.test(promptText)) {
+      // Follow-up suggestions under an answer (backend prompt asks the model
+      // to "suggest short follow-up questions" as JSON).
+      if (
+        !body.stream &&
+        /suggest short follow-up questions/i.test(promptText)
+      ) {
         json(res, {
           id: 'chatcmpl-stub-followups',
           object: 'chat.completion',
@@ -446,6 +449,75 @@ const server = createServer(async (req, res) => {
             },
           ],
           usage: { prompt_tokens: 20, completion_tokens: 10, total_tokens: 30 },
+        });
+        return;
+      }
+
+      // Deterministic teach-back grading (the system prompt names the
+      // teach-back grader and asks for a structured evaluation object).
+      if (!body.stream && /teach-back grader/i.test(promptText)) {
+        json(res, {
+          id: 'chatcmpl-stub-teachback',
+          object: 'chat.completion',
+          created: Math.floor(Date.now() / 1000),
+          model,
+          choices: [
+            {
+              index: 0,
+              message: {
+                role: 'assistant',
+                content: JSON.stringify({
+                  summary:
+                    'You captured the core idea of hybrid retrieval; the fusion step and the role of each signal need more detail.',
+                  covered: [
+                    {
+                      point:
+                        'Hybrid retrieval combines vector and keyword search',
+                      evidence:
+                        'Your explanation says it uses both vector similarity and keyword search.',
+                      citationNumbers: [1],
+                    },
+                  ],
+                  gaps: [
+                    {
+                      point: 'Reciprocal rank fusion',
+                      whyItMatters:
+                        'It explains how the two ranked lists become one ranking.',
+                      hint: 'Mention that RRF combines ranks from both lists using a smoothing constant.',
+                      citationNumbers: [1],
+                    },
+                    {
+                      point: 'Why both signals are kept',
+                      whyItMatters:
+                        'Vector search finds paraphrases while keyword search finds exact terms.',
+                      hint: 'Name one case where each signal succeeds.',
+                      citationNumbers: [1],
+                    },
+                  ],
+                  misconceptions: [
+                    {
+                      claim: 'Keyword search alone is enough',
+                      correction:
+                        'Both arms contribute and are fused into one ranking.',
+                      citationNumbers: [1],
+                    },
+                  ],
+                  followUpQuestions: [
+                    'How does reciprocal rank fusion combine the two ranked lists?',
+                    'When does keyword search succeed where vector search does not?',
+                  ],
+                  generalKnowledge:
+                    'General knowledge (not from your sources): hybrid ranking is common in search engines.',
+                }),
+              },
+              finish_reason: 'stop',
+            },
+          ],
+          usage: {
+            prompt_tokens: 40,
+            completion_tokens: 90,
+            total_tokens: 130,
+          },
         });
         return;
       }

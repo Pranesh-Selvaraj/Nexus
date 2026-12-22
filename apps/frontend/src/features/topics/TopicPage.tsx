@@ -44,7 +44,13 @@ import { trpc } from '../../platform/trpc';
 
 type Tab = 'learn' | 'practice' | 'voice' | 'language';
 type StudyTab =
-  'dashboard' | 'review' | 'decks' | 'quizzes' | 'artifacts' | 'notes';
+  | 'dashboard'
+  | 'review'
+  | 'decks'
+  | 'quizzes'
+  | 'teachback'
+  | 'artifacts'
+  | 'notes';
 
 interface Props {
   workspaceId: string;

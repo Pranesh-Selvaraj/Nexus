@@ -12,7 +12,13 @@
 export type TopicTab = 'learn' | 'practice' | 'voice' | 'language';
 
 export type StudyTab =
-  'dashboard' | 'review' | 'decks' | 'quizzes' | 'artifacts' | 'notes';
+  | 'dashboard'
+  | 'review'
+  | 'decks'
+  | 'quizzes'
+  | 'teachback'
+  | 'artifacts'
+  | 'notes';
 
 export type Route =
   | { name: 'home' }
@@ -44,6 +50,7 @@ const STUDY_TABS: readonly StudyTab[] = [
   'review',
   'decks',
   'quizzes',
+  'teachback',
   'artifacts',
   'notes',
 ];

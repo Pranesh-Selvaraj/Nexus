@@ -16,4 +16,5 @@ export * from './learner.js';
 export * from './notifications.js';
 export * from './memory.js';
 export * from './research.js';
+export * from './teachback.js';
 export * from './api-usage.js';

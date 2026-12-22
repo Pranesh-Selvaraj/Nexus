@@ -102,9 +102,6 @@ export function LoginPage({ onAuthed }: Props) {
         <h1 className="text-[22px] font-semibold leading-tight tracking-tight text-zinc-100">
           {registering ? t('login.headingRegister') : t('login.headingSignIn')}
         </h1>
-        <p className="mt-1 text-sm text-zinc-500">
-          {registering ? t('login.subtitleRegister') : t('login.subtitle')}
-        </p>
       </div>
 
       {config.registrationEnabled && (

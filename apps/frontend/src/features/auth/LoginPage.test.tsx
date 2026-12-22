@@ -36,14 +36,18 @@ describe('LoginPage', () => {
     ).toBeVisible();
     expect(screen.getByRole('tab', { name: 'Sign in' })).toBeVisible();
     // The full Nexus lockup is the centered brand above the form in both modes;
-    // the heading no longer repeats “Sign in to Nexus”.
+    // the heading no longer says “Sign in to Nexus”.
     expect(screen.getByRole('img', { name: 'Nexus' })).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    expect(
+      screen.getByRole('heading', { name: 'Sign in to your learning portal' }),
+    ).toBeVisible();
     expect(screen.queryByText(/Sign in to Nexus/i)).toBeNull();
     await userEvent.click(screen.getByRole('tab', { name: 'Create account' }));
     expect(screen.getByRole('img', { name: 'Nexus' })).toBeVisible();
     expect(
-      screen.getByRole('heading', { name: 'Create your account' }),
+      screen.getByRole('heading', {
+        name: 'Create an account to start learning',
+      }),
     ).toBeVisible();
   });
 

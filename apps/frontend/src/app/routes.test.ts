@@ -42,6 +42,9 @@ describe('parsePath', () => {
     expect(parsePath('/topics/abc/practice/notes')).toMatchObject({
       studyTab: 'notes',
     });
+    expect(parsePath('/topics/abc/practice/teachback')).toMatchObject({
+      studyTab: 'teachback',
+    });
     // A sub-view only means something inside practice.
     expect(parsePath('/topics/abc/learn/review')).toMatchObject({
       tab: 'learn',

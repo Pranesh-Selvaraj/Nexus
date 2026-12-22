@@ -83,6 +83,7 @@ export const topicGoals = pgTable(
  * - session_feedback: how a tutor session felt (`sourceId` null)
  * - proactive_prompt: a non-blocking tutor suggestion was delivered
  * - plan_started: the learner pressed Start on a tutor plan
+ * - teach_back: a teach-back explanation was graded against sources
  *
  * `workspaceId` cascades with the topic: deleting a topic deletes the evidence
  * about it, because the evidence names the topic's cards and questions.

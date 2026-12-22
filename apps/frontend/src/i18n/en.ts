@@ -43,10 +43,8 @@ export const en = {
     searchEverything: 'Search everything',
   },
   login: {
-    headingSignIn: 'Sign in',
-    headingRegister: 'Create your account',
-    subtitle: 'Sign in to your learning portal',
-    subtitleRegister: 'Create an account to start learning',
+    headingSignIn: 'Sign in to your learning portal',
+    headingRegister: 'Create an account to start learning',
     signIn: 'Sign in',
     createAccount: 'Create account',
     nameOptional: 'Your name',

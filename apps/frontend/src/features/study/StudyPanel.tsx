@@ -10,6 +10,7 @@ import { Dashboard } from './Dashboard';
 import { Decks } from './Decks';
 import { Notes } from './Notes';
 import { Quizzes, QuizRunner } from './Quizzes';
+import { TeachBack } from './TeachBack';
 import { MixedSession } from './MixedSession';
 import { ReviewSession } from './ReviewSession';
 import type { TutorSessionSpec } from './study-intent';
@@ -27,13 +28,21 @@ interface Props {
   onOpenHome?: () => void;
 }
 
-type Tab = 'dashboard' | 'review' | 'decks' | 'quizzes' | 'artifacts' | 'notes';
+type Tab =
+  | 'dashboard'
+  | 'review'
+  | 'decks'
+  | 'quizzes'
+  | 'teachback'
+  | 'artifacts'
+  | 'notes';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'dashboard', label: 'Dashboard' },
   { id: 'review', label: 'Review' },
   { id: 'decks', label: 'Decks' },
   { id: 'quizzes', label: 'Quizzes' },
+  { id: 'teachback', label: 'Teach-back' },
   { id: 'artifacts', label: 'Artifacts' },
   { id: 'notes', label: 'Notes' },
 ];
@@ -286,6 +295,7 @@ export function StudyPanel({
                     onStart={setActiveQuizId}
                   />
                 ))}
+              {tab === 'teachback' && <TeachBack workspaceId={workspaceId} />}
               {tab === 'artifacts' && <Artifacts workspaceId={workspaceId} />}
               {tab === 'notes' && <Notes workspaceId={workspaceId} />}
             </>
