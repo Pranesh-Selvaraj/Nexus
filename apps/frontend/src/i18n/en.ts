@@ -229,6 +229,7 @@ export const en = {
   },
   settings: {
     title: 'Settings',
+    breadcrumb: 'Breadcrumb',
     subtitle: 'Everything that shapes how Nexus answers, stores and speaks.',
     back: 'Back to app',
     search: 'Search settings',

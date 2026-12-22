@@ -406,9 +406,9 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
     <div className="flex min-h-0 flex-1 overflow-hidden">
       <aside className="hidden w-[248px] shrink-0 flex-col border-e border-line bg-rail lg:flex">
         <div className="shrink-0 space-y-2 px-3 py-3">
-          <h1 className="text-[13px] font-semibold text-zinc-100">
+          <p className="text-[13px] font-semibold text-zinc-100">
             {t('settings.title')}
-          </h1>
+          </p>
           {onBack && (
             <button
               onClick={onBack}
@@ -430,13 +430,28 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="z-20 border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur">
+        <header className="sticky top-0 z-20 border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur">
+          <h1 className="sr-only">{t('settings.title')}</h1>
           <div className="mx-auto flex w-full max-w-4xl flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center lg:px-8">
-            <div className="flex min-w-0 items-center gap-2 sm:flex-1">
-              <h1 className="shrink-0 text-sm font-semibold text-zinc-100 lg:hidden">
-                {t('settings.title')}
-              </h1>
-              <div className="min-w-0 flex-1">{wide ? null : searchBox}</div>
+            <div className="flex min-w-0 flex-col gap-1.5 sm:flex-1">
+              <nav
+                aria-label={t('settings.breadcrumb')}
+                className="flex min-w-0 items-center gap-1.5 text-xs"
+              >
+                <span className="shrink-0 text-zinc-500">
+                  {t('settings.title')}
+                </span>
+                <span aria-hidden className="text-zinc-700">
+                  /
+                </span>
+                <span
+                  aria-current="page"
+                  className="truncate font-medium text-zinc-200"
+                >
+                  {activeSection?.title ?? ''}
+                </span>
+              </nav>
+              {!wide && <div className="min-w-0">{searchBox}</div>}
             </div>
 
             <div className="flex items-center justify-end gap-2 sm:ms-auto">
