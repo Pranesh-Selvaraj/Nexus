@@ -44,6 +44,7 @@ import {
   toCardDTO,
 } from './review.service.js';
 import { generateCardsFromText } from './study.service.js';
+import { consumeModelBudgetTrpc } from '../usage/budget.service.js';
 
 async function assertWorkspaceOwnership(
   userId: string,
@@ -565,6 +566,7 @@ export const studyRouter = t.router({
           const sourceText = input.documentId
             ? await loadDocumentText(input.workspaceId, input.documentId)
             : (input.text ?? '');
+          await consumeModelBudgetTrpc(ctx.user.id, 1);
 
           const generated = await generateCardsFromText(
             sourceText,

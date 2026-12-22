@@ -59,6 +59,10 @@ import {
   type AnswerHistory,
 } from './answer-history.js';
 import { retrieveForChat, validateCitations } from '../retrieval/service.js';
+import {
+  consumeModelBudgetTrpc,
+  tryConsumeModelBudget,
+} from '../usage/budget.service.js';
 import { chatTtft, chatTokens } from '../../platform/observability/metrics.js';
 import { getSetting, getSettingNumber } from '../settings/settings.service.js';
 import {
@@ -530,6 +534,10 @@ export const chatRouter = t.router({
         .reverse()
         .find((row) => row.role === 'user');
       if (!question) return { items: [] };
+      // Follow-ups are optional model work: skip them rather than fail the
+      // answer's UI when the daily model-call budget is spent.
+      if ((await getSetting('chat.followUps')) !== 'true') return { items: [] };
+      if (!(await tryConsumeModelBudget(ctx.user.id, 1))) return { items: [] };
       const items = await generateFollowUps({
         question: question.content,
         answer: answer.content,
@@ -763,6 +771,7 @@ export const chatRouter = t.router({
           message: 'Comparing needs at least two different models',
         });
       }
+      await consumeModelBudgetTrpc(ctx.user.id, models.length);
       return compareAnswers({
         workspaceId: input.workspaceId,
         userId: ctx.user.id,
@@ -1068,6 +1077,10 @@ export const chatRouter = t.router({
                 });
               }
             }
+
+            // One paid model answer per turn; check the account's daily
+            // budget before creating a conversation or doing retrieval work.
+            await consumeModelBudgetTrpc(ctx.user.id, 1);
 
             // Start (or reuse) a conversation. Temporary chats persist nothing
             // at all: `conversation` stays null and every write below is gated.

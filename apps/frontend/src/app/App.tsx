@@ -495,6 +495,14 @@ export default function App() {
                   studyTab: 'dashboard',
                 });
               }}
+              onOpenPracticeTopic={(id) =>
+                navigate({
+                  name: 'topic',
+                  id,
+                  tab: 'practice',
+                  studyTab: 'dashboard',
+                })
+              }
               onStartTutorSession={(id, spec: TutorSessionSpec) => {
                 requestTutorStudy(id, spec);
                 navigate({

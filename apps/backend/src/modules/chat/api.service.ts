@@ -13,6 +13,7 @@ import {
   retrievalDuration,
 } from '../../platform/observability/metrics.js';
 import { retrieveForChat, validateCitations } from '../retrieval/service.js';
+import { consumeModelBudget } from '../usage/budget.service.js';
 
 /** 404 rather than 403 so a key cannot probe other users' workspace ids. */
 export async function assertWorkspaceOwner(
@@ -64,6 +65,7 @@ export async function answerQuestion(params: {
   sessionId?: string;
 }): Promise<AskResult> {
   await assertWorkspaceOwner(params.workspaceId, params.userId);
+  await consumeModelBudget(params.userId, 1);
 
   const requestStartedAt = performance.now();
   const retrieval = await retrieveForChat({

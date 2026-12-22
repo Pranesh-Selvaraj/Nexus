@@ -14,6 +14,7 @@ import { artifacts, workspaces } from '../../platform/db/schema/index.js';
 import { protectedProcedure, t } from '../../platform/auth/context.js';
 import { assertWorkspaceAccessTrpc } from '../workspaces/access.trpc.js';
 import { ARTIFACT_META, generateArtifact } from './artifact.service.js';
+import { consumeModelBudgetTrpc } from '../usage/budget.service.js';
 import { loadDocumentText } from '../documents/source-text.service.js';
 
 async function assertWorkspaceOwnership(
@@ -62,6 +63,7 @@ export const artifactsRouter = t.router({
       const sourceText = input.documentId
         ? await loadDocumentText(input.workspaceId, input.documentId)
         : (input.text ?? '');
+      await consumeModelBudgetTrpc(ctx.user.id, 1);
 
       const contentMd = await generateArtifact(input.kind, sourceText);
       if (!contentMd) {

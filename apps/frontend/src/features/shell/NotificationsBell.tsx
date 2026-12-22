@@ -27,7 +27,9 @@ function timeAgo(iso: string): string {
 
 /** A small glyph per notification kind, so the list is scannable. */
 function KindIcon({ kind }: { kind: NotificationDTO['kind'] }) {
-  if (kind === 'document') return <IconBook className="h-3.5 w-3.5" />;
+  if (kind === 'document' || kind === 'tutor') {
+    return <IconBook className="h-3.5 w-3.5" />;
+  }
   if (kind === 'membership') return <IconUsers className="h-3.5 w-3.5" />;
   if (kind === 'comment') return <IconNotes className="h-3.5 w-3.5" />;
   return <IconBell className="h-3.5 w-3.5" />;

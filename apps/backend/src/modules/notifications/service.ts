@@ -10,7 +10,8 @@ import {
 } from '../../platform/db/schema/index.js';
 import { sanitizeForLog } from '../../shared/multer.js';
 
-export type NotificationKind = 'comment' | 'document' | 'membership' | 'system';
+export type NotificationKind =
+  'comment' | 'document' | 'membership' | 'system' | 'tutor';
 
 function toDTO(row: {
   id: string;

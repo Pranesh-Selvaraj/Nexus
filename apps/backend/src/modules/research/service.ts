@@ -10,6 +10,7 @@ import { db } from '../../platform/db/index.js';
 import { researchProposals } from '../../platform/db/schema/index.js';
 import { ApiError } from '../../platform/errors.js';
 import { ingestUrlForWorkspace } from '../ingestion/url-ingest.service.js';
+import { consumeResearchBudget } from '../usage/budget.service.js';
 import { assertWorkspaceAccess } from '../workspaces/access.service.js';
 import {
   buildOutline,
@@ -90,6 +91,9 @@ export async function proposeResearch(params: {
   const goal = params.goal.trim();
   const level = params.level?.trim() || null;
   const timeframe = params.timeframe?.trim() || null;
+  // One proposal counts against the account's daily research budget, whether
+  // or not the search later returns usable pages.
+  await consumeResearchBudget(params.userId);
 
   const query = [goal, level, timeframe].filter(Boolean).join(' ');
   const results = await searchWeb(query, {

@@ -109,3 +109,79 @@ export const tutorFeedbackInputSchema = z.object({
   questionsAnswered: z.number().int().min(0).max(100).default(0),
 });
 export type TutorFeedbackInput = z.infer<typeof tutorFeedbackInputSchema>;
+
+/**
+ * Proactive presence preferences (phase 15c). Per learner, like session length:
+ * a quiet in-app/bell suggestion is prepared on a schedule but never starts a
+ * session or opens a modal. Quiet hours are minutes from local midnight in the
+ * learner's IANA timezone; equal start and end turn quiet hours off.
+ */
+export const PROACTIVE_DEFAULTS = {
+  enabled: true,
+  dailyCap: 1,
+  quietStartMinute: 22 * 60,
+  quietEndMinute: 8 * 60,
+  timezone: 'UTC',
+} as const;
+
+export const tutorProactiveSettingsSchema = z.object({
+  enabled: z.boolean(),
+  /** Maximum proactive prompts per local day (1–3). */
+  dailyCap: z.number().int().min(1).max(3),
+  quietStartMinute: z.number().int().min(0).max(1439),
+  quietEndMinute: z.number().int().min(0).max(1439),
+  /** IANA timezone used to interpret quiet hours and the daily cap. */
+  timezone: z.string().min(1).max(80),
+});
+export type TutorProactiveSettings = z.infer<
+  typeof tutorProactiveSettingsSchema
+>;
+
+export const tutorProactiveSkipReasonSchema = z.enum([
+  'disabled',
+  'quiet_hours',
+  'daily_cap',
+  'cooldown',
+  'snoozed',
+  'no_plan',
+]);
+export type TutorProactiveSkipReason = z.infer<
+  typeof tutorProactiveSkipReasonSchema
+>;
+
+export const tutorProactiveCheckResultSchema = z.object({
+  delivered: z.boolean(),
+  reason: z.enum([
+    'delivered',
+    'disabled',
+    'quiet_hours',
+    'daily_cap',
+    'cooldown',
+    'snoozed',
+    'no_plan',
+  ]),
+  /** The topic a delivered suggestion points at. */
+  workspaceId: z.string().uuid().nullable().optional(),
+  title: z.string().nullable().optional(),
+});
+export type TutorProactiveCheckResult = z.infer<
+  typeof tutorProactiveCheckResultSchema
+>;
+
+export const tutorPlanStartedInputSchema = z.object({
+  workspaceId: z.string().uuid(),
+  cards: z.number().int().min(0).max(100),
+  questions: z.number().int().min(0).max(100),
+  minutes: z.number().int().min(1).max(120),
+});
+export type TutorPlanStartedInput = z.infer<typeof tutorPlanStartedInputSchema>;
+
+/** Local outcome counts (no third-party analytics). */
+export const tutorOutcomesSchema = z.object({
+  days: z.number().int().positive(),
+  promptsDelivered: z.number().int().nonnegative(),
+  plansStarted: z.number().int().nonnegative(),
+  sessionsCompleted: z.number().int().nonnegative(),
+  nextDayReturns: z.number().int().nonnegative(),
+});
+export type TutorOutcomes = z.infer<typeof tutorOutcomesSchema>;

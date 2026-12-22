@@ -15,12 +15,18 @@ export interface WebhookJobData {
 /** Repeatable maintenance job names (same queue, branched in the worker). */
 export const MAINTENANCE_JOB = 'purge-expired-sessions';
 export const DIGEST_JOB = 'notification-digests';
+export const PROACTIVE_JOB = 'proactive-tutor';
 
 const MAINTENANCE_CRON = '0 3 * * *'; // daily at 03:00 server time
 // Hourly, early in the hour: the cadence decision (daily/weekly) lives in the
 // digest itself, so a user's "daily" means 24 hours after the last delivery,
 // not "whenever the server happened to boot".
 const DIGEST_CRON = '5 * * * *';
+// Proactive checks run hourly; each learner's quiet hours, daily cap, cooldown
+// and snoozes decide whether a suggestion is actually delivered. Operators can
+// override the cron, and `PROACTIVE_SCHEDULE=false` turns the schedule off
+// (the e2e stack uses that so tests drive the same check explicitly).
+const PROACTIVE_CRON = process.env.PROACTIVE_CRON?.trim() || '10 * * * *';
 
 export const redisConnection = new Redis(
   process.env.REDIS_URL ?? 'redis://localhost:6379',
@@ -89,6 +95,14 @@ export async function scheduleMaintenance(): Promise<void> {
     removeOnComplete: true,
     removeOnFail: true,
   });
+  if (process.env.PROACTIVE_SCHEDULE !== 'false') {
+    await embeddingQueue.add(PROACTIVE_JOB, {} as EmbeddingJobData, {
+      repeat: { pattern: PROACTIVE_CRON },
+      jobId: PROACTIVE_JOB,
+      removeOnComplete: true,
+      removeOnFail: true,
+    });
+  }
 }
 
 export const webhookQueue = new Queue<WebhookJobData>('webhook', {

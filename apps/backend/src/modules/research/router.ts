@@ -29,11 +29,13 @@ async function asTrpc<T>(run: () => Promise<T>): Promise<T> {
             ? 'NOT_FOUND'
             : err.status === 403
               ? 'FORBIDDEN'
-              : err.status === 503
-                ? 'SERVICE_UNAVAILABLE'
-                : err.status === 502 || err.status === 504
-                  ? 'BAD_GATEWAY'
-                  : 'BAD_REQUEST',
+              : err.status === 429
+                ? 'TOO_MANY_REQUESTS'
+                : err.status === 503
+                  ? 'SERVICE_UNAVAILABLE'
+                  : err.status === 502 || err.status === 504
+                    ? 'BAD_GATEWAY'
+                    : 'BAD_REQUEST',
         message: err.message,
       });
     }

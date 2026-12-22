@@ -31,6 +31,7 @@ import {
   mineAndStore,
   updateVocabulary,
 } from './vocabulary.service.js';
+import { consumeModelBudgetTrpc } from '../usage/budget.service.js';
 
 /** Every endpoint below exists only for a language topic. */
 async function assertLanguageTopic(
@@ -95,6 +96,7 @@ export const languageRouter = t.router({
           input.workspaceId,
           'editor',
         );
+        await consumeModelBudgetTrpc(ctx.user.id, 1);
         return mineAndStore(input);
       }),
 

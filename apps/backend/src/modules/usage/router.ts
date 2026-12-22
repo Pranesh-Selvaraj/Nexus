@@ -1,6 +1,7 @@
 import { and, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import {
   usageRangeInputSchema,
+  type UsageBudgets,
   type UsageByUser,
   type UsageSummary,
 } from '@nexus/contracts';
@@ -20,6 +21,7 @@ import {
 } from '../../platform/auth/context.js';
 import { workspaceAccessPredicate } from '../workspaces/access.service.js';
 import { getSettingNumber } from '../settings/settings.service.js';
+import { getBudgetStatus } from './budget.service.js';
 
 /**
  * Token usage and estimated spend (issue #83).
@@ -60,6 +62,11 @@ async function safeZone(candidate: string | undefined): Promise<string> {
 }
 
 export const usageRouter = t.router({
+  /** Today's model-call and research-proposal budget counters for the caller. */
+  budgets: protectedProcedure.query(async ({ ctx }): Promise<UsageBudgets> =>
+    getBudgetStatus(ctx.user.id),
+  ),
+
   /**
    * Usage per account (owner only).
    *

@@ -28,6 +28,8 @@ interface Props {
   onOpenConversation: (conversationId: string) => void;
   /** Open a topic's Practice dashboard, where "Study now" lives. */
   onStudyTopic: (topicId: string) => void;
+  /** Open a topic's Practice dashboard without starting a session. */
+  onOpenPracticeTopic: (topicId: string) => void;
   /** Start exactly the session the tutor plan promised. */
   onStartTutorSession: (
     topicId: string,
@@ -59,6 +61,7 @@ export function HomePage({
   onOpenTopic,
   onOpenConversation,
   onStudyTopic,
+  onOpenPracticeTopic,
   onStartTutorSession,
   onOpenTopics,
   onCreateTopic,
@@ -97,8 +100,29 @@ export function HomePage({
     },
     onError: (error) => toast.push({ kind: 'error', message: error.message }),
   });
+  const planStarted = trpc.tutor.planStarted.useMutation();
+  const notifications = trpc.notifications.list.useQuery(undefined, {
+    refetchInterval: 60_000,
+  });
+  const markPromptRead = trpc.notifications.markRead.useMutation({
+    onSuccess: () => void utils.notifications.list.invalidate(),
+  });
+  const [dismissedPromptId, setDismissedPromptId] = useState<string | null>(
+    null,
+  );
+  const tutorPrompt =
+    notifications.data?.items.find(
+      (item) =>
+        item.kind === 'tutor' && !item.read && item.id !== dismissedPromptId,
+    ) ?? null;
 
   function startTutorSession(item: TutorPlanItem): void {
+    planStarted.mutate({
+      workspaceId: item.workspaceId,
+      cards: item.cards,
+      questions: item.questions,
+      minutes: item.minutes,
+    });
     onStartTutorSession(item.workspaceId, {
       cards: item.cards,
       questions: item.questions,
@@ -629,6 +653,53 @@ export function HomePage({
         id="home-dashboard"
         className="mx-auto min-h-full w-full max-w-6xl px-5 pb-12 pt-2 md:px-8"
       >
+        {tutorPrompt && (
+          <section
+            aria-label={t('home.proactiveLabel')}
+            className="mb-4 flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-nexus-700/40 bg-nexus-600/5 px-4 py-3"
+          >
+            <div className="min-w-0">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-nexus-300">
+                {t('home.proactiveLabel')}
+              </p>
+              <p className="mt-0.5 text-sm font-medium text-zinc-100">
+                {tutorPrompt.title}
+              </p>
+              {tutorPrompt.body && (
+                <p className="mt-0.5 text-xs leading-relaxed text-zinc-400">
+                  {tutorPrompt.body}
+                </p>
+              )}
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  markPromptRead.mutate({ ids: [tutorPrompt.id] });
+                  const match = /^\/topics\/([^/]+)\/practice/.exec(
+                    tutorPrompt.href ?? '',
+                  );
+                  if (match?.[1]) onOpenPracticeTopic(match[1]);
+                  else onOpenTopic(match?.[1] ?? tutorPrompt.href ?? '');
+                }}
+                className="rounded-lg bg-nexus-600 px-3 py-1 text-[11px] font-medium text-white transition-colors hover:bg-nexus-500"
+              >
+                {t('home.proactiveOpen')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDismissedPromptId(tutorPrompt.id);
+                  markPromptRead.mutate({ ids: [tutorPrompt.id] });
+                }}
+                className="rounded-lg px-2 py-1 text-[11px] text-zinc-400 transition-colors hover:bg-surface-hover hover:text-zinc-200"
+              >
+                {t('home.proactiveDismiss')}
+              </button>
+            </div>
+          </section>
+        )}
+
         {/* Today: the tutor's concrete plan, with the reason and controls. */}
         <section className="mt-0" aria-label={t('home.today')}>
           <div className="flex flex-wrap items-center justify-between gap-2">

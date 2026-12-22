@@ -25,6 +25,9 @@ export FEATURES_SHARING="${FEATURES_SHARING:-true}"
 # Deterministic settings key so the settings panel and webhook signing work in
 # the e2e/visual stack (never used by a deployment).
 export SETTINGS_SECRET="${SETTINGS_SECRET:-nexus-e2e-settings-secret}"
+# The proactive-tutor worker check is driven explicitly by the e2e spec through
+# tutor.proactiveCheck, so no scheduled run can race an assertion.
+export PROACTIVE_SCHEDULE="false"
 # Deterministic web-search stub for the source scout (phase 15b). It serves
 # both the search endpoint and the local article pages it proposes.
 export MOCK_SEARCH_PORT="${MOCK_SEARCH_PORT:-3311}"
@@ -50,8 +53,22 @@ API_PID=$!
 (cd "$ROOT/apps/backend" && pnpm exec tsx src/entrypoints/worker.ts >/tmp/nexus-e2e-worker.log 2>&1) &
 WORKER_PID=$!
 
+# Kill the whole child tree: pnpm wraps node/tsx in another process, so killing
+# only the subshell PID left servers holding their ports between runs.
+signal_tree() {
+  local signal="$1" pid="$2" child
+  [ -z "$pid" ] && return 0
+  for child in $(pgrep -P "$pid" 2>/dev/null || true); do
+    signal_tree "$signal" "$child"
+  done
+  kill "-$signal" "$pid" 2>/dev/null || true
+}
 cleanup() {
-  kill "$VITE_PID" "$MOCK_PID" "$SEARCH_PID" "$API_PID" "$WORKER_PID" 2>/dev/null || true
+  local pids=("$VITE_PID" "$MOCK_PID" "$SEARCH_PID" "$API_PID" "$WORKER_PID")
+  local pid
+  for pid in "${pids[@]}"; do signal_tree TERM "$pid"; done
+  sleep 0.3
+  for pid in "${pids[@]}"; do signal_tree KILL "$pid"; done
 }
 trap cleanup EXIT TERM INT
 

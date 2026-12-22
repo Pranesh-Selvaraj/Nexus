@@ -2,7 +2,12 @@ import { db } from '../../platform/db/index.js';
 import { learningEvidence } from '../../platform/db/schema/index.js';
 
 export type EvidenceKind =
-  'card_review' | 'quiz_attempt' | 'weak_check' | 'session_feedback';
+  | 'card_review'
+  | 'quiz_attempt'
+  | 'weak_check'
+  | 'session_feedback'
+  | 'proactive_prompt'
+  | 'plan_started';
 
 export interface RecordEvidenceInput {
   userId: string;

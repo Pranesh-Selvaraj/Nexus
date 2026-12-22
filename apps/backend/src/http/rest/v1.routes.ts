@@ -45,6 +45,7 @@ import {
 import { ingestUrlForWorkspace } from '../../modules/ingestion/url-ingest.service.js';
 import { streamAnswer } from '../../modules/chat/llm.service.js';
 import { recordApiUsage } from '../../modules/usage/api-usage.service.js';
+import { consumeModelBudget } from '../../modules/usage/budget.service.js';
 import {
   retrieveForChat,
   validateCitations,
@@ -431,6 +432,7 @@ export function apiV1Router(): Router {
       }
       const userId = identityOf(req).userId;
       await assertWorkspaceOwner(topicId, userId);
+      await consumeModelBudget(userId, 1);
 
       const retrieval = await retrieveForChat({
         workspaceId: topicId,

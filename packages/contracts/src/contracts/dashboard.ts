@@ -127,3 +127,20 @@ export const usageByUserSchema = z.object({
   lastActiveAt: z.string().nullable(),
 });
 export type UsageByUser = z.infer<typeof usageByUserSchema>;
+
+/**
+ * Today's per-account action budgets (phase 15c). `limit` of 0 means the
+ * limit is turned off; `used` still reports what has been counted.
+ */
+export const dailyBudgetBucketSchema = z.object({
+  used: z.number().int().nonnegative(),
+  limit: z.number().int().nonnegative(),
+});
+export type DailyBudgetBucket = z.infer<typeof dailyBudgetBucketSchema>;
+
+export const usageBudgetsSchema = z.object({
+  day: z.string(),
+  modelCalls: dailyBudgetBucketSchema,
+  researchProposals: dailyBudgetBucketSchema,
+});
+export type UsageBudgets = z.infer<typeof usageBudgetsSchema>;

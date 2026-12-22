@@ -1,12 +1,16 @@
 import { and, eq } from 'drizzle-orm';
 
 import {
+  PROACTIVE_DEFAULTS,
   TUTOR_SESSION_MINUTES,
+  type TutorProactiveSettings,
   type TutorSessionMinutes,
 } from '@nexus/contracts';
 
 import { db } from '../../platform/db/index.js';
 import { learnerProfiles, topicGoals } from '../../platform/db/schema/index.js';
+import { ApiError } from '../../platform/errors.js';
+import { isValidTimeZone } from '../tutor/cadence.js';
 
 export const DEFAULT_SESSION_MINUTES: TutorSessionMinutes = 15;
 
@@ -41,6 +45,64 @@ export async function setSessionMinutes(
       set: { sessionMinutes: minutes, updatedAt: now },
     });
   return minutes;
+}
+
+/** The caller's proactive cadence preferences; missing row means defaults. */
+export async function getProactiveSettings(
+  userId: string,
+): Promise<TutorProactiveSettings> {
+  const [row] = await db
+    .select({
+      enabled: learnerProfiles.proactiveEnabled,
+      dailyCap: learnerProfiles.proactiveDailyCap,
+      quietStartMinute: learnerProfiles.quietStartMinute,
+      quietEndMinute: learnerProfiles.quietEndMinute,
+      timezone: learnerProfiles.timezone,
+    })
+    .from(learnerProfiles)
+    .where(eq(learnerProfiles.userId, userId))
+    .limit(1);
+  if (!row) return { ...PROACTIVE_DEFAULTS };
+  return {
+    enabled: row.enabled,
+    dailyCap: Math.min(3, Math.max(1, row.dailyCap)),
+    quietStartMinute: Math.min(1439, Math.max(0, row.quietStartMinute)),
+    quietEndMinute: Math.min(1439, Math.max(0, row.quietEndMinute)),
+    timezone: isValidTimeZone(row.timezone) ? row.timezone : 'UTC',
+  };
+}
+
+export async function setProactiveSettings(
+  userId: string,
+  settings: TutorProactiveSettings,
+): Promise<TutorProactiveSettings> {
+  if (!isValidTimeZone(settings.timezone)) {
+    throw new ApiError(`Unknown time zone: ${settings.timezone}`, 400);
+  }
+  const now = new Date();
+  await db
+    .insert(learnerProfiles)
+    .values({
+      userId,
+      proactiveEnabled: settings.enabled,
+      proactiveDailyCap: settings.dailyCap,
+      quietStartMinute: settings.quietStartMinute,
+      quietEndMinute: settings.quietEndMinute,
+      timezone: settings.timezone,
+      updatedAt: now,
+    })
+    .onConflictDoUpdate({
+      target: learnerProfiles.userId,
+      set: {
+        proactiveEnabled: settings.enabled,
+        proactiveDailyCap: settings.dailyCap,
+        quietStartMinute: settings.quietStartMinute,
+        quietEndMinute: settings.quietEndMinute,
+        timezone: settings.timezone,
+        updatedAt: now,
+      },
+    });
+  return settings;
 }
 
 /** This member's goal for one topic, or null when they have not set one. */

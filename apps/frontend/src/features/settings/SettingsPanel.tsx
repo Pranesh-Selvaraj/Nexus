@@ -32,6 +32,8 @@ import { ConnectionsPanel } from './ConnectionsPanel';
 import { PromptLibraryCard } from '../prompts/PromptLibraryCard';
 import { AccountsCard, SessionsCard } from './SessionsCard';
 import { DigestCard } from './DigestCard';
+import { ProactiveCard } from './ProactiveCard';
+import { BudgetUsageLine } from './BudgetUsageLine';
 import { MemoryCard } from './MemoryCard';
 import { AnswerAlertsCard } from './AnswerAlertsCard';
 import { EvaluationCard } from './EvaluationCard';
@@ -805,6 +807,24 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
 
                   {section.id === 'tutor' && (
                     <SettingsCard
+                      title="Proactive study prompts"
+                      description="The worker recalculates your plan on a schedule and may put a quiet suggestion in the bell and on Home when a plan is ready. Respects quiet hours, the local-day cap, a two-hour cooldown and Not now pauses; never a modal and never an auto-started session."
+                    >
+                      <ProactiveCard />
+                    </SettingsCard>
+                  )}
+
+                  {section.id === 'tutor' && (
+                    <SettingsCard
+                      title="Study rhythm"
+                      description="Daily review goal and whether one missed day inside a streak run is bridged once."
+                    >
+                      {fields(['study.dailyGoal', 'study.streakGrace'])}
+                    </SettingsCard>
+                  )}
+
+                  {section.id === 'tutor' && (
+                    <SettingsCard
                       title="Prompt library"
                       description="Saved instructions that appear as / commands in the composer. Use {{variable}} where the composer should ask you for a value."
                     >
@@ -1015,6 +1035,16 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                     <>
                       <SettingsCard>
                         <UsageCard />
+                      </SettingsCard>
+                      <SettingsCard
+                        title="Daily budgets"
+                        description="Safety ceilings per account per UTC day for paid actions. 0 turns a limit off; usage is still counted locally."
+                      >
+                        {fields([
+                          'usage.modelCallsPerDay',
+                          'usage.researchProposalsPerDay',
+                        ])}
+                        <BudgetUsageLine />
                       </SettingsCard>
                       <SettingsCard
                         title={t('settings.usagePrices.title')}

@@ -35,7 +35,15 @@ import { assertWorkspaceAccess } from '../workspaces/access.service.js';
 import { recordEvidenceBestEffort } from '../learner/evidence.service.js';
 import { getOrCreateDefaultDeck } from './deck.service.js';
 import { emptySchedule } from './fsrs.service.js';
-import { generateQuizFromText, gradeShortAnswers } from './quiz.service.js';
+import {
+  generateQuizFromText,
+  gradeShortAnswers,
+  heuristicShortGrade,
+} from './quiz.service.js';
+import {
+  consumeModelBudgetTrpc,
+  tryConsumeModelBudget,
+} from '../usage/budget.service.js';
 import { loadDocumentText } from '../documents/source-text.service.js';
 
 async function assertWorkspaceOwnership(
@@ -164,6 +172,7 @@ export const quizRouter = t.router({
       const sourceText = input.documentId
         ? await loadDocumentText(input.workspaceId, input.documentId)
         : (input.text ?? '');
+      await consumeModelBudgetTrpc(ctx.user.id, 1);
 
       const generated = await generateQuizFromText(
         sourceText,
@@ -254,7 +263,19 @@ export const quizRouter = t.router({
           expected: typeof question.answer === 'string' ? question.answer : '',
           answer: answerByQuestion.get(question.id) ?? '',
         }));
-      const shortGrades = await gradeShortAnswers(shortItems);
+      // Short answers are model-graded when budget allows; otherwise the
+      // deterministic keyword grade keeps the attempt moving.
+      const canGradeWithModel =
+        shortItems.length === 0 ||
+        (await tryConsumeModelBudget(ctx.user.id, 1));
+      const shortGrades =
+        shortItems.length === 0
+          ? []
+          : canGradeWithModel
+            ? await gradeShortAnswers(shortItems)
+            : shortItems.map((item) =>
+                heuristicShortGrade(item.expected, item.answer),
+              );
       const shortGradeByPrompt = new Map(
         shortItems.map((item, index) => [item.prompt, shortGrades[index]]),
       );

@@ -103,6 +103,7 @@ export const visionRouter = t.router({
           question: input.question,
           title: doc.title,
           ocrText,
+          userId: ctx.user.id,
         });
         return toAnalyzeResult({
           documentId: doc.id,

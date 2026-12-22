@@ -32,6 +32,7 @@ import {
   getSettingBoolean,
   getSettingNumber,
 } from '../settings/settings.service.js';
+import { consumeModelBudget } from '../usage/budget.service.js';
 
 export const SUPPORTED_IMAGE_MIME = new Set([
   'image/png',
@@ -240,6 +241,8 @@ export interface AnalyzeImageOptions {
   title?: string;
   /** Skip the cache (used by ingestion, which wants a fresh description). */
   noCache?: boolean;
+  /** Present for learner-initiated analyses; charges the model-call budget. */
+  userId?: string;
 }
 
 /** One vision request: image + mode instruction -> markdown analysis. */
@@ -263,6 +266,11 @@ export async function analyzeImage(
     if (hit && Date.now() - hit.at < CACHE_TTL_MS) {
       return { analysis: hit.analysis, model: provider.model, cached: true };
     }
+  }
+
+  if (options.userId) {
+    // Cache misses are the only path that reaches the vision provider.
+    await consumeModelBudget(options.userId, 1);
   }
 
   const client = await chatClient(provider);

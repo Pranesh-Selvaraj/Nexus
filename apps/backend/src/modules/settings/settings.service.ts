@@ -390,6 +390,30 @@ export const SETTING_DEFS: SettingDef[] = [
     group: 'usage',
   },
   {
+    key: 'usage.modelCallsPerDay',
+    label: 'Model-call budget (per account per day)',
+    description:
+      'Caps paid model actions for one account each UTC day: chat answers, model comparisons, follow-ups, image analysis, vocabulary mining and study generation. 0 turns the limit off; usage is still counted.',
+    type: 'number',
+    env: 'MODEL_CALLS_PER_DAY',
+    default: 2000,
+    min: 0,
+    max: 100000,
+    group: 'usage',
+  },
+  {
+    key: 'usage.researchProposalsPerDay',
+    label: 'Research budget (proposals per account per day)',
+    description:
+      'Caps how many source-scout proposals one account can request each UTC day. Proposing never ingests or refreshes a source. 0 turns the limit off; usage is still counted.',
+    type: 'number',
+    env: 'RESEARCH_PROPOSALS_PER_DAY',
+    default: 100,
+    min: 0,
+    max: 1000,
+    group: 'usage',
+  },
+  {
     key: 'features.sharing',
     label: 'Collaboration & sharing',
     description:

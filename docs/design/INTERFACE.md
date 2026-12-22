@@ -46,6 +46,8 @@ Nexus should feel like a calm place to think, not a dashboard to operate. The in
 - Rows are flat: a 12 px label, an 11 px muted description beneath it, and the control aligned right in a 260 px slot. Groups are separated by whitespace, not borders. Segmented controls are a soft gray track with a raised white active pill; switches are 38×22 px.
 - Theme, Accent colour, Reading comfort and Keyboard shortcuts are rows inside the Appearance tab, not boxed cards. Accent choices are colour dots.
 - **Save** (dark ink pill in light, white pill in dark) and a reset icon float in the bottom-right corner of the viewport, with unsaved count and save/error feedback just above them. They never overlap the 58rem content column and never scroll away.
+- **Tutor & prompts** includes **Proactive study prompts**: an optimistic enabled switch, a 1–3 daily cap, quiet-hour start/end time inputs, a **Check for a suggestion now** button with an inline outcome reason and a one-line local outcome summary. **Usage & cost** includes a **Daily budgets** card with the per-account model-call and research-proposal limits and today's counters. Neither uses a modal.
+- A delivered proactive suggestion appears as a quiet, dismissible **Tutor suggestion** card above the Home dashboard (Open lands on the topic's Practice dashboard without starting a session; Dismiss marks it read) and as a `tutor` row in the bell.
 - On narrow screens the rail collapses to a Back button, search, and scrollable category chips.
 
 ## 4. Restraint and reach

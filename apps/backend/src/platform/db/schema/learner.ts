@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   index,
   integer,
   jsonb,
@@ -31,6 +32,18 @@ export const learnerProfiles = pgTable('learner_profiles', {
     .references(() => users.id, { onDelete: 'cascade' }),
   /** How long a planned session should run; one of 5, 10, 15, 25, 40. */
   sessionMinutes: integer('session_minutes').notNull().default(15),
+  /** Phase 15c: quiet in-app suggestions, enabled by default. */
+  proactiveEnabled: boolean('proactive_enabled').notNull().default(true),
+  /** Maximum proactive prompts per local day (1–3). */
+  proactiveDailyCap: integer('proactive_daily_cap').notNull().default(1),
+  /** Minutes from midnight (0–1439) in `timezone`; equal values disable quiet hours. */
+  quietStartMinute: integer('quiet_start_minute')
+    .notNull()
+    .default(22 * 60),
+  quietEndMinute: integer('quiet_end_minute')
+    .notNull()
+    .default(8 * 60),
+  timezone: text('timezone').notNull().default('UTC'),
   createdAt: timestamp('created_at', { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -68,6 +81,8 @@ export const topicGoals = pgTable(
  * - quiz_attempt: one submitted quiz (`sourceId` = attempt id)
  * - weak_check: one checked weak-spot question (`sourceId` = question id)
  * - session_feedback: how a tutor session felt (`sourceId` null)
+ * - proactive_prompt: a non-blocking tutor suggestion was delivered
+ * - plan_started: the learner pressed Start on a tutor plan
  *
  * `workspaceId` cascades with the topic: deleting a topic deletes the evidence
  * about it, because the evidence names the topic's cards and questions.

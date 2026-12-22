@@ -88,6 +88,8 @@ const KEYS: Array<[string, string]> = [
   // usage
   ['usage.pricePromptPer1k', 'usage'],
   ['usage.priceCompletionPer1k', 'usage'],
+  ['usage.modelCallsPerDay', 'usage'],
+  ['usage.researchProposalsPerDay', 'usage'],
 ];
 
 describe('settings sections', () => {
@@ -98,8 +100,8 @@ describe('settings sections', () => {
     expect(misplaced).toEqual([]);
   });
 
-  it('covers every key the backend registers (59 settings)', () => {
-    expect(KEYS).toHaveLength(59);
+  it('covers every key the backend registers (61 settings)', () => {
+    expect(KEYS).toHaveLength(61);
     expect(new Set(KEYS.map(([key]) => key)).size).toBe(KEYS.length);
   });
 

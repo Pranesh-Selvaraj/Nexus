@@ -77,7 +77,7 @@ export const en = {
     unread: 'Unread',
     emptyTitle: 'You are all caught up',
     emptyHint:
-      'Comments on your topics and sources that fail to index land here.',
+      'Comments, study suggestions and sources that fail to index land here.',
     open: 'Open notification',
   },
   invite: {
@@ -117,6 +117,9 @@ export const en = {
     planEmpty: 'A blank weave — nothing is set up yet.',
     planEmptyHint: 'Create a topic, add a source or two, and ask it something.',
     planTitle: 'Today’s plan',
+    proactiveLabel: 'Tutor suggestion',
+    proactiveOpen: 'Open',
+    proactiveDismiss: 'Dismiss',
     planLoading: 'Choosing your next step…',
     planError: 'Could not build your plan right now.',
     planRetry: 'Try again',
