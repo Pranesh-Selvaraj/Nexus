@@ -6,7 +6,7 @@ This document is the long-form statement of why Nexus exists, what it is trying 
 
 ## The mission
 
-**Help people turn anything they can read, watch, listen to or photograph into knowledge they can use, remember and build on — with an AI tutor that stays grounded in their sources and a practice loop that makes retention measurable.**
+**Help people turn anything they can read, watch, listen to or photograph into knowledge they can use, remember and build on — with an AI tutor whose answers are grounded in sources the learner can inspect, and a practice loop that makes retention measurable.**
 
 The unit of the product is not a document, a chat or a flashcard. It is a **topic the learner is trying to master**, and everything in Nexus exists to move that topic from "I have the material" to "I can explain and use it".
 
@@ -24,23 +24,34 @@ The unit of the product is not a document, a chat or a flashcard. It is a **topi
 "Ultimate" here is a direction, not a claim. The ambition is for Nexus to be the single place where a motivated learner can:
 
 1. **Bring any source** — a book, a course, slides, a lecture recording, a web page, a YouTube talk, a photographed diagram, a paper, their own notes — and have it understood, structured and searchable in minutes.
-2. **Understand it with a tutor that can only use their material** — asking questions that cite the exact passage, image or timestamp, and getting an honest "not in your sources" when the material does not contain the answer.
-3. **Practise deliberately** — flashcards, quizzes, dictation, pronunciation, teach-back and generative exercises built from the same sources, not from generic content.
+2. **Understand it with a grounded tutor** — asking questions that cite the exact passage, image or timestamp. Answers come from the learner's material; when the learner asks Nexus to research, web sources are a visibly separate, cited lane. The two lanes never mix silently, and when evidence is insufficient the tutor says so instead of inventing an answer.
+3. **Practise deliberately** — flashcards, quizzes, dictation, pronunciation, teach-back, real-world tasks and generative exercises built from the same sources, not from generic content.
 4. **Retain it** — spaced repetition scheduling every card at the moment it is about to be forgotten, with progress that reflects real retention rather than streaks.
 5. **See the learning curve** — a dashboard that shows what is due, what is weak, what was reviewed, and where the learner is on a real proficiency scale.
-6. **Own everything** — self-hosted, exportable, scriptable through a scoped API/MCP, and usable offline when the network is gone.
+6. **Be taught, not just supported** — Nexus decides what to practise next, when to suggest it, how long the session should be and which medium explains it best, and every suggestion can say why.
+7. **Keep improving** — every session leaves evidence about what helped; the learner model and the choice of teaching strategy get better because of it, measured against learning outcomes rather than time spent.
+8. **Own everything** — self-hosted, exportable, scriptable through a scoped API/MCP, and usable offline when the network is gone.
+9. **Talk to it naturally** — the harness evolves into a full voice-controlled tutor: the learner can direct plans, sources, sessions and settings by speaking.
 
 The measure of success is not "more features". It is **more learning per hour spent**: does the learner reach a correct, sourced answer faster; do they remember it a week later; can they apply it in a new situation; and can they do all of that without surrendering their data?
 
+### The next evolution: from tools to a tutor that takes the lead
+
+Today Nexus is a strong set of learning tools that waits for the learner to choose one. The next evolution is a tutor that runs the learning loop itself: understand the goal, gather and vet sources, work out what the learner knows, choose the next best activity and medium, deliver it at the right moment, measure what happened, and adapt.
+
+That is a bigger step than adding more activities, so it is constrained by the same principles as the rest of the product. Proactivity cannot become interruption; a wider source base cannot blur provenance; personalisation cannot become surveillance; and a voice interface cannot bypass the permissions or confirmations every other surface respects.
+
 ## Product principles
 
-1. **Grounded before generative.** Answers must be built from retrieved sources and cite them. When sources are insufficient, the correct behaviour is to say so and point at what might help — never to fill the gap with confident invention.
+1. **Grounded before generative, with two visible lanes.** Answers must be built from retrieved evidence and cite it. **My sources** (what the learner uploaded or imported) and **Researched sources** (what Nexus found on the web) are always distinguishable: a web result never appears as the learner's material, and "my sources only" is enforced in retrieval, not just requested in a prompt. When evidence is insufficient, the correct behaviour is to say so and point at what might help — never to fill the gap with confident invention.
 2. **Active over passive.** Every reading surface should lead to a retrieval action: a question, a card, a quiz, a dictation, a teach-back. Features that only display content are incomplete until they connect to practice.
 3. **One topic, many inputs.** The learner should not care whether knowledge came from a PDF, a lecture, a web page or a painting. A topic unifies formats, provenance and practice.
 4. **Practice is first-class.** Flashcards, quizzes, drills and review are not add-ons to chat; they are the mechanism by which understanding becomes retention.
 5. **Explainable by default.** Retrieval shows its candidates and scores, answers show token usage and timings, documents show how they were parsed, and progress shows its inputs. A learner should be able to ask "why did the system say that?" and get an answer.
 6. **Own your data, own your stack.** Self-hosting is a product feature: export everything, run without a vendor, use any OpenAI-compatible provider, and keep the API open enough that leaving is always possible.
 7. **Respect attention and accessibility.** No dark patterns, no engagement streaks that reward presence over learning, keyboard and mobile parity, and a design that works for long reading sessions.
+8. **Autonomy is explicit and reversible.** The default is to prepare and suggest. Nexus asks before adding web sources, spending significantly or speaking proactively. The learner sets session length, can pause a suggestion with **Not now**, and can turn proactivity down or off.
+9. **Improvement is measured, not asserted.** Nexus improves its model of the learner and its choice of teaching strategy through recorded evidence and evaluation. It does not silently train model weights on private learning data.
 
 ## How learning science maps to the product
 
@@ -66,6 +77,20 @@ Nexus is not a cognitive-science experiment, but its mechanisms are chosen delib
 6. **Measure.** Quiz accuracy, review history, CEFR estimates and activity per topic show whether the material is sticking.
 7. **Keep or leave.** Export the topic as a zip or JSON, share a read-only link, invite members with roles, or query everything through the API, MCP server or CLI.
 
+## The tutor loop
+
+The learner loop above is what Nexus supports today. The next evolution turns it into a loop the tutor can run on the learner's behalf:
+
+1. **Orient.** Keep the learner's goal, available time, session length and pacing preferences in view; the learner can change any of them.
+2. **Gather.** Use the learner's sources and, when asked, research the web and propose material for approval. Sources carry their lane, provenance and freshness.
+3. **Diagnose.** Update a model of what the learner knows from reviews, quiz attempts, weak spots, checks, goals and session feedback. Signals are read live from the owning tables; every new activity appends to the evidence ledger.
+4. **Decide.** Rank the next best move from due work, persistent gaps, recent misses, goal and available time. The LLM may phrase or teach; it does not hide the ordering. **Why this?** shows the factors and their weights.
+5. **Act.** Run an adaptive session, explanation or activity in the medium that fits — cards, questions, conversation, images, audio, a real-world task.
+6. **Measure and adapt.** Record what happened and how it felt, then recalculate the next plan. Session feedback adjusts load; strategy evaluation governs longer-term changes.
+7. **Keep the learner in control.** Default to prepare-and-suggest. Ask before adding web sources or spending significantly, respect quiet hours and frequency caps, and make **Not now** and turning proactivity down first-class actions.
+
+The first tutor-core slice (phase 15a, in progress) adds the learner profile, per-topic goals, the evidence ledger, a deterministic next-move plan with its reasons, a plan session with feedback, and pause/resume. Source research, richer activities, generated media, full voice control and strategy adaptation follow in the milestones under [Next steps](#next-steps).
+
 ## Feature map: what each part is for
 
 | Area                                                                                                           | What it does                                                                        | Learning mechanism                                                                                            |
@@ -81,6 +106,11 @@ Nexus is not a cognitive-science experiment, but its mechanisms are chosen delib
 | CEFR and progress                                                                                              | Per-skill estimates and activity history                                            | Metacognition and goal tracking; makes the learning curve visible                                             |
 | Domain packs                                                                                                   | A persona, plan, starter questions and deck for a domain                            | Reduces cold-start friction; gives a scaffolded curriculum from the first minute                              |
 | Dashboard and topics                                                                                           | Cross-topic due work, reviews, recent sources, suggested next steps                 | Planning, interleaving and habit; answers "what should I do now?"                                             |
+| Tutor core (Milestone 1, in progress)                                                                          | Learner profile, goals, evidence ledger, explained next-move plan, session feedback | Metacognition and adaptive difficulty; turns "what should I do now?" from a manual scan into a reasoned plan  |
+| Real activities (Milestone 2)                                                                                  | Teach-back, roleplay, writing feedback, real-world missions, projects, simulations  | Generation, elaboration and transfer; practice that goes beyond recognition                                   |
+| Media studio (Milestone 3)                                                                                     | Grounded diagrams, whiteboards, illustrated explanations, slides, audio lessons     | Dual coding and multiple representations; the best medium for the idea, always cited                          |
+| Full voice control (Milestone 4)                                                                               | Natural full-duplex voice, barge-in, spoken briefings, control of plans and sources | Low-friction conversation practice and hands-free tutoring                                                    |
+| Adaptive mastery (Milestone 5)                                                                                 | Evaluation-driven strategy selection and calibration from accumulated evidence      | Self-improving teaching that is measured against retention and transfer, not engagement metrics               |
 | Offline PWA                                                                                                    | Cached shell and speech, offline review queue                                       | Practice continues when the network does not; reduces friction                                                |
 | Sharing and roles                                                                                              | Read-only capability links; memberships with reader/editor/owner                    | Learning is social; a study group can share sources and progress safely                                       |
 | REST API, MCP, CLI, webhooks                                                                                   | Scoped programmatic access to search, ask, upload, review                           | Automates the loop and lets other tools (notes, editors, agents) feed it                                      |
@@ -116,9 +146,51 @@ These are success criteria, not promises or dates. They exist so the roadmap can
 
 Shipped today (see the README and CHANGELOG for detail): ingestion across documents, books, web, YouTube, audio/video and images/OCR; grounded chat with citations and an inspector; vision chat; personas; flashcards with FSRS; quizzes; dictation, pronunciation, vocabulary and CEFR; domain packs; the learning-portal dashboard and topics; offline review; memberships and roles; read-only share links; REST API, MCP, CLI and webhooks; S3 storage, backups, exports; HNSW retrieval and the load-test envelope.
 
-Ambition tracked as issues (not current behaviour): comments and an audit log (#102), email invitations (#103), per-member study state (#104), i18n/RTL (#105), deep links and a library mode (#106), user-authored/versioned packs (#107), S3 migration and orphan cleanup (#108), Helm/TLS deployment (#109), OpenTelemetry/Sentry reporting (#86), teach-back grading, and teach-back grading (#111).
+In progress on phase 15a (not yet released): the learner profile (session length), per-topic goals, the evidence ledger, the explained next-move plan on Home, a plan session with one-tap feedback and pause/resume. Everything else in the milestones below is ambition tracked in GitHub Issues, not current behaviour.
 
 The roadmap lives in GitHub Issues. It is criteria-driven; there are no dates or duration estimates.
+
+## Next steps
+
+The order below is dependency order, not a schedule. Each milestone ends when its exit criteria are met and is tracked in GitHub Issues so this plan and the tracker cannot drift apart.
+
+### Milestone 1 — Tutor core (in progress, #232)
+
+Nexus stops waiting to be told what to do. This milestone is split into three phase-sized slices:
+
+- **15a — Learner brain and next-move plan (in progress, #230).** Learner profile, per-topic goals, append-only evidence ledger (reviews, quiz attempts, weak-spot checks, session feedback), a deterministic planner that explains its score, Today's plan on Home with session length, **Why this?**, **Not now** and **Resume now**, a plan session that runs the promised counts and records how it felt, and a private topic goal on the Practice dashboard. Existing study state is read live so topics do not need a cold start.
+- **15b — Source scout and two evidence lanes (#229).** Give a goal, level and timeframe; Nexus researches the web, proposes sources and an outline with access/licensing notes, and adds only what the learner approves. Documents carry their lane; retrieval, answers, citations and the evidence drawer distinguish **My sources** from **Researched sources**. Web content stays untrusted evidence; no silent ingestion or refresh.
+- **15c — Timing and proactive presence (#231).** A worker schedule recalculates plans and delivers in-app prompts and bell notifications within quiet hours, frequency caps and snooze; never a blocking modal. Per-action research and model-call budgets. No email, push or voice interruption in this milestone, and no auto-starting sessions.
+
+Exit criteria for Milestone 1:
+
+- A new learner can create an empty topic with a goal, have Nexus propose sources, approve them, receive a short plan with visible reasons, complete an adaptive session, and see the next plan change because of what happened.
+- "My sources only" never retrieves researched material; every citation and evidence card names its lane; research is never added or refreshed without approval.
+- The default stays prepare-and-suggest: no web source, significant spend or spoken output happens without permission; **Not now** and resume behave as labelled; no blocking popups.
+- Real outcomes are measured locally (plan acceptance, session completion, recall, next-day return after a prompt); no third-party analytics and no engagement metric treated as a goal.
+
+### Milestone 2 — Real activities
+
+Beyond recall and language drills: teach-back grading (#111), Socratic dialogue, roleplay, writing feedback, real-world missions, projects and simulations. Every completed activity emits evidence the learner model can use, is grounded in a chosen evidence lane, and gives immediate feedback.
+
+### Milestone 3 — Visual explanations and media
+
+Ground the best medium in the same evidence: generated diagrams and whiteboards, illustrated explanations, slides, audio lessons and later video. Provider-agnostic adapters, citations attached to generated media, exportable and accessible. Text no longer has to carry every idea.
+
+### Milestone 4 — Full voice control
+
+Nexus becomes a full voice-controlled learning harness: natural full-duplex conversation, interruption/barge-in, wake/session handling, spoken briefings and practice, and voice control over plans, sources, sessions and settings. It respects the same permissions, confirmations and autonomy settings as every other surface. The delivery platform is decided when this milestone starts.
+
+### Milestone 5 — Adaptive mastery
+
+By now the evidence ledger and evaluation harness hold real outcomes. Strategy selection and calibration use them to improve teaching choices — within explicit limits, never by silently training model weights on private data. Evaluation and outcome metrics begin in Milestone 1 rather than waiting for this milestone.
+
+### Supporting work before the next release
+
+The daily-use interface polish and the accumulated `v0.4.22` release remain tracked independently and do not block the tutor core:
+
+- **Interface polish (#224):** light-theme polish and a unified chat composer (#225), Home greeting and a start-a-chat composer (#226), settings breadcrumb and sticky save/reset header (#227).
+- **Release (`v0.4.22`, #228):** promote the Unreleased changelog section verbatim as the release body, verify the full gate on the release commit, sweep README / MISSION / HISTORY / ADRs / `.env.example`, update delivered issues, create the annotated tag only when asked, and confirm the published release page matches the changelog.
 
 ## Non-goals
 
@@ -129,11 +201,12 @@ Nexus is not trying to be:
 - **A surveillance product.** Learning analytics exist to help the learner, not to profile them; no third-party tracking is required.
 - **A DRM or paywall system.** It assumes the learner has the right to use the material they ingest.
 - **A replacement for a teacher.** It is a tutor and practice environment; human guidance, feedback and community remain valuable.
-- **A generic chatbot.** Answers are deliberately constrained to the learner's sources and to learning tasks.
+- **A generic chatbot.** Answers are deliberately grounded in cited evidence and learning tasks, with the learner's sources and researched sources kept visibly separate.
 
 ## How the architecture serves the mission
 
-- **Retrieval is the boundary.** The model only sees retrieved chunks (with citations), which is what makes "grounded" enforceable rather than aspirational. Chunk provenance, hybrid search and the inspector exist for trust and debuggability.
+- **Retrieval is the boundary.** The model only sees retrieved chunks (with citations), which is what makes "grounded" enforceable rather than aspirational. Chunk provenance, hybrid search and the inspector exist for trust and debuggability. When researched sources arrive, their lane travels with the chunk so retrieval can be filtered and every citation can say where it came from.
+- **The learner model sits above the tools.** Study, language, quiz and tutor modules emit evidence instead of each keeping a private opinion of the learner. The planner reads that evidence live, returns its factors, and never asks a model to invent the ordering. This keeps "why this?" checkable and lets future strategies change the decision without rewriting the activities.
 - **Asynchronous ingestion keeps the loop fast.** Parsing, OCR, transcription and embedding run in a queue, so a large upload does not block asking questions about what is already indexed.
 - **Everything is a topic.** Documents, conversations, decks, quizzes, notes and packs hang off one workspace, so practice, chat and progress share the same scope and permissions.
 - **Self-hosting is not an afterthought.** Local or S3 storage, any OpenAI-compatible provider, optional local models and Whisper, Postgres + pgvector and Redis only — the stack is deliberately small enough for one person to run.

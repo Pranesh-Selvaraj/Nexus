@@ -48,11 +48,11 @@ The full statement of why Nexus exists — its mission, the learning-science bas
 
 **Mission:** help people turn anything they can read, watch, listen to or photograph into knowledge they can use, remember and build on — with an AI tutor that stays grounded in their sources and a practice loop that makes retention measurable.
 
-The ambition is to be the **ultimate learning portal**: a single place where any source becomes structured, searchable material; a tutor answers only from that material and shows its evidence; the same material becomes deliberate practice; spaced repetition schedules what is about to be forgotten; and the dashboard shows what is due and what was reviewed across every topic — all running on infrastructure the learner controls and with every document, conversation and card exportable.
+The ambition is to be the **ultimate learning portal**: a single place where any source becomes structured, searchable material; a grounded tutor shows its evidence and keeps the learner's own sources separate from sources it researches; the same material becomes deliberate practice; spaced repetition schedules what is about to be forgotten; a next-move plan decides what to study now and why; and the dashboard shows what is due and what was reviewed across every topic — all running on infrastructure the learner controls and with every document, conversation and card exportable. Later milestones add richer activities, generated media, adaptive strategy selection and full voice control.
 
 That ambition is constrained by principles, not feature count:
 
-- **Grounded before generative** — cite the source or state the gap; never invent.
+- **Grounded before generative** — cite the evidence or state the gap; never invent. Web sources researched by Nexus stay in a visibly separate lane from the learner's own sources.
 - **Active over passive** — every reading surface leads to a question, card, quiz or drill.
 - **One topic, many inputs** — formats and provenance are unified by the subject being learned.
 - **Practice is first-class** — chat alone does not make knowledge stick.
@@ -84,7 +84,7 @@ Read the full document for the problem statement, the learning-science mapping (
 
 Nexus opens as a learning portal rather than an empty chat — the product expression of the [mission](docs/MISSION.md):
 
-- **Home** answers "what now?" instead of reporting on you: one sentence with the plan (how many cards are due, across how many topics, and roughly how long it takes), a single primary action, then a seven-day strip with a dot on days that have work, the topics themselves as a thread list with due/quiet beads, and the most recently added sources.
+- **Home** answers "what now?" with today's tutor plan: the topic to start with, how many weak-spot questions and due cards fit, the estimated minutes, a one-sentence reason and a **Start session** button that runs exactly those counts. **Why this?** shows the scored signals, **Not now** pauses that suggestion for two hours, and **Session length** (5, 10, 15, 25 or 40 minutes) changes how much the plan fits. A plan session ends with one-tap feedback that adjusts the next session's load. Below the plan are the daily goal and streak, the seven-day strip, the topic thread list and recently added sources. See [ADR 0020](docs/decisions/0020-tutor-core.md).
 - **Topics** is the gallery of everything you are learning. Create a topic per subject (a language, a course, an exam, art history, a codebase...) and pick its kind, which decides which modes it gets; import a previous workspace backup from the same page. Each card shows source count, due work and whether you own it. The rail keeps a flat list of your topics — no folders to file them into — with your recent conversations (and a `plain` marker on any chat that does not read your sources) underneath.
 
 ### Domain packs
@@ -572,7 +572,7 @@ Every finished answer has a **Quiz me** action: it sends the answer's text to th
 
 ### The navigation rail
 
-The rail is one column with one brand, one primary action and two lists. Top: the braid mark and the app name (one click home) and the collapse toggle. Under it a full-width **New topic** button, styled as a quiet outlined button rather than a second accent call-to-action — the page's own primary action stays the loudest thing on screen, and on Home the only accent button is **Study now**. Then Home, Topics, Notes and Calendar. The **Your topics** and **Chats** sections share one header style and one interaction rule: a row's `⋯` menu appears on hover, focus or while open (right-click works too), so a ten-topic list is not a column of dots. The **Your topics** header no longer carries a second `+`: the nav's **Topics** item already opens the gallery. The footer is a single band with the account menu and the notification bell side by side, pinned to the bottom in both the expanded and the collapsed rail (a missing `mt-auto` had let it float up under the nav when collapsed).
+The rail is one column with one brand, one primary action and two lists. Top: the braid mark and the app name (one click home) and the collapse toggle. Under it a full-width **New topic** button, styled as a quiet outlined button rather than a second accent call-to-action — the page's own primary action stays the loudest thing on screen, and on Home the accent button is **Start session** (or the fallback **Study now** / **Continue** when no plan exists). Then Home, Topics, Notes and Calendar. The **Your topics** and **Chats** sections share one header style and one interaction rule: a row's `⋯` menu appears on hover, focus or while open (right-click works too), so a ten-topic list is not a column of dots. The **Your topics** header no longer carries a second `+`: the nav's **Topics** item already opens the gallery. The footer is a single band with the account menu and the notification bell side by side, pinned to the bottom in both the expanded and the collapsed rail (a missing `mt-auto` had let it float up under the nav when collapsed).
 
 The rail's width is a per-device preference: **drag the right edge** (208–380 px, default 248), or focus the separator and use ←/→ (Shift for bigger steps) or Home to reset; double-click also resets. The width is remembered in `nexus.sidebarWidth`, and the phone drawer clamps it to 280 px. Widening the rail is what lets long conversation titles show whole instead of truncated.
 
@@ -594,9 +594,13 @@ On the topic page the same menu replaces the four buttons the header used to car
 
 The menu is portalled and positioned against the viewport, so a rail row near the top and the account menu at the bottom both open where they should instead of being clipped by a scroll container.
 
-### A cross-topic "Today" on Home
+### A tutor-led "Today" on Home
 
-Home opens with one sentence across every topic: how many cards are due, how many weak-spot questions there are, and across how many threads (with a rough time when cards are waiting). The primary button names the thread with the most waiting — weak spots weigh double, because they are the material a topic keeps getting wrong — and opens that topic's Practice dashboard. Each thread row in the list carries a `N due` chip and a `N weak` chip, so the list itself says where the work is.
+Home opens with a plan, not a dashboard to interpret. A deterministic planner reads the caller's due cards, checkable weak-spot questions, cards rated Again in the last seven days, per-topic goal and most recent session feedback (within 14 days). It fits weak spots and cards into the chosen session length, ranks up to two topics and returns the factors and points behind the ordering. Everything can be inspected: **Why this?** lists the factors, and the plan never invents work from a goal alone.
+
+**Start session** carries the plan's exact card and question counts into Practice, runs that tutor session, and ends with a one-tap feeling (too hard / just right / too easy / not useful). The latest feedback shortens or lengthens the next session for that topic; it does not rewrite the weights. **Not now** pauses one topic for two hours, **Resume now** clears pauses, and if every topic with work is paused Home says when suggestions return — never a blocking popup. When no plan fits (for example a topic with only short-answer weak spots), Home falls back to the direct **Study now** action.
+
+Each thread row still carries `N due` and `N weak` chips. A topic's **Learning goal** lives on its Practice dashboard, is private to that member even in a shared topic, and can be saved or cleared; it adds priority when a plan exists and never creates work by itself. A learner's session-length preference applies across topics and is stored in `learner_profiles`.
 
 ### Search inside a topic
 
@@ -610,7 +614,7 @@ The **Search** button in a topic's header opens a dialog that finds a term in th
 
 - **One focus ring everywhere.** Buttons, links, tabs, menu items and radios draw a 2 px accent-coloured ring on keyboard focus (`:focus-visible`), so the cursor never disappears. Components with their own stronger ring keep it.
 - **Skip to content** is the first Tab stop on every page and jumps to the main region.
-- **`⌘/Ctrl+Shift+S` starts studying** — on Home it opens the suggested thread's session, in Practice it starts the session for the topic you are in. `⌘,` settings, `⌘K` palette and `⌘B` sidebar are listed with it in Settings → Appearance → Keyboard shortcuts, generated from the same table the handler uses.
+- **`⌘/Ctrl+Shift+S` starts studying** — on Home it starts today's planned session (falling back to the topic with the most waiting or the most recent topic), in Practice it starts the session for the topic you are in. `⌘,` settings, `⌘K` palette and `⌘B` sidebar are listed with it in Settings → Appearance → Keyboard shortcuts, generated from the same table the handler uses.
 - **`?` shows every shortcut** in a dialog on any page (it never fires while you are typing in a field). The list comes from that same table, so a shortcut cannot exist without appearing there. The palette's **Do** group also offers **New topic** (opens the gallery with the create form ready), **Study now** and **Keyboard shortcuts**.
 - **The browser tab names what is open.** A topic shows its name (`Attention & Transformers · Nexus`), an open conversation its title, other pages their name (`Topics · Nexus`, `Settings · Nexus`), and the shell base title when nothing is claimed. Priorities are keyed, so closing a conversation falls back to the topic rather than the app name.
 - **Answer alerts are opt-in and per device** (Settings → Appearance → Answer alerts). A short two-note chime (with a **Play preview** button) fires when an answer finishes; a browser notification fires only if the tab is in the background and the browser has granted permission — turning the switch on asks for it, and a denied permission is explained instead of hidden. Both switches are off by default and remembered in `nexus.answerAlerts`.
@@ -637,7 +641,7 @@ When a topic has both due cards and weak spots, **Study now** runs them **interl
 
 ### Study now
 
-Home's **Study now: <thread>** and the **Study** button on any thread row that has work start the session directly — the topic opens on Practice and the mixed review (or weak-spot quiz, or card review) begins without stopping at the dashboard first. The dashboard's own **Study now** does the same thing from inside the topic.
+Home's **Start session** starts the planned tutor session directly, and the **Study** button on any thread row with work keeps the direct path — the topic opens on Practice and the mixed review (or weak-spot quiz, or card review) begins without stopping at the dashboard first. The dashboard's own **Study now** does the same thing from inside the topic.
 
 Practice → Dashboard has a **Study now** button when there is anything to do: it runs your **weak-spot questions first** (a practice quiz built from the prompts you keep missing) and then hands over to the **Review** tab for the due cards. With no weak spots it is just the review. The dashboard shows the weak-spot count next to the card stats, and **Review cards (N)** stays as the cards-only path.
 
