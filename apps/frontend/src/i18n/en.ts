@@ -43,8 +43,8 @@ export const en = {
     searchEverything: 'Search everything',
   },
   login: {
-    headingSignIn: 'Sign in to Nexus',
-    headingRegister: 'Create your Nexus account',
+    headingSignIn: 'Sign in',
+    headingRegister: 'Create your account',
     subtitle: 'Sign in to your learning portal',
     subtitleRegister: 'Create an account to start learning',
     signIn: 'Sign in',
