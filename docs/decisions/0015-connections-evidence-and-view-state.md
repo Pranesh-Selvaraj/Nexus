@@ -1501,6 +1501,37 @@ when a quiet chime or a notification is welcome — if you asked for it.
 Unit tests cover title priority/fallback and the prefs guards; the new browser
 spec asserts route/topic titles and that both switches persist across a reload.
 
+### 73. Open conversations as tabs above the chat
+
+A tab strip sits above the chat header showing the conversations open in this
+topic (most recently opened on the right, capped at 8), plus a `+` that starts a
+new chat. The History column keeps listing everything; tabs are the handful in
+active rotation.
+
+- **Tab state is per topic, per device.** `features/chat/chat-tabs.ts` keeps a
+  list of conversation ids in `nexus.chatTabs.<topicId>` with pure helpers
+  (`parseChatTabs`, `addChatTab`, `closeChatTab`) unit-tested for dedupe, the
+  eight-tab cap and junk input. Opening a conversation (History, the narrow
+  picker, sending a first message) adds its id during render; deleting the
+  conversation removes its tab (both the active and archived menus).
+- **Closing is not deleting.** × removes the id from the strip; if it was the
+  active tab the previous tab becomes active, or the pane returns to a new
+  chat. Nothing is sent to the server.
+- **Switching is disabled mid-stream**, the same rule History already enforced:
+  a live answer belongs to the conversation it was asked in.
+- **Accessibility:** the strip is a `nav aria-label="Open chats"` of buttons with
+  `aria-current="page"` on the active tab; the close button is labelled
+  `Close tab: <title>` with the `×` aria-hidden so label-in-name holds.
+
+**Why:** moving between two conversations in a topic meant a trip through the
+History column each time; tabs make that a click and show at a glance what is
+open, which is how the app the user liked behaves.
+
+**Consequences:** no backend change. New browser spec `chat-tabs.spec.ts` asks
+two questions, switches tabs, closes one and asserts the remaining tab survives
+a reload. History rows still pass existing specs (the strip lives in the chat
+column, not the History aside).
+
 ## Alternatives considered
 
 - **A single "Test connection" that checks everything.** Rejected: it cannot say

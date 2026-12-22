@@ -15,6 +15,12 @@ import { useToast } from '../../components/Toast';
 import { documentImageUrl } from '../../lib/document-format';
 import { useDocumentTitle } from '../../platform/document-title';
 import {
+  addChatTab,
+  closeChatTab as removeChatTab,
+  readChatTabs,
+  writeChatTabs,
+} from './chat-tabs';
+import {
   notifyAnswerReady,
   playAnswerChime,
 } from '../../platform/answer-alerts';
@@ -243,6 +249,15 @@ export function ChatPanel({
     items: string[];
   } | null>(null);
   const followUpRequested = useRef<string | null>(null);
+  // Conversations open as tabs in this topic, persisted on this device.
+  const [openTabs, setOpenTabs] = useState<string[]>(() =>
+    readChatTabs(workspaceId),
+  );
+  const [tabsWorkspace, setTabsWorkspace] = useState(workspaceId);
+  if (tabsWorkspace !== workspaceId) {
+    setTabsWorkspace(workspaceId);
+    setOpenTabs(readChatTabs(workspaceId));
+  }
   const [attachedImages, setAttachedImages] = useState<
     { id: string; title: string }[]
   >([]);
@@ -1252,6 +1267,44 @@ export function ChatPanel({
     [conversations.data],
   );
 
+  // Keep the active conversation open as a tab (render-phase adjustment), and
+  // remember the tab list per topic on this device.
+  if (activeConversationId && !openTabs.includes(activeConversationId)) {
+    setOpenTabs(addChatTab(openTabs, activeConversationId));
+  }
+  useEffect(() => {
+    writeChatTabs(workspaceId, openTabs);
+  }, [openTabs, workspaceId]);
+  const openTabConversations = openTabs
+    .map((id) =>
+      (conversations.data ?? []).find((conversation) => conversation.id === id),
+    )
+    .filter(
+      (conversation): conversation is NonNullable<typeof conversation> =>
+        conversation !== undefined,
+    );
+
+  function switchTab(id: string): void {
+    // Switching mid-stream would show the live answer in the wrong conversation.
+    if (streaming || id === activeConversationId) return;
+    setActiveConversationId(id);
+    onOpenConversation?.(id);
+  }
+
+  function closeTab(id: string): void {
+    if (streaming) return;
+    const remaining = removeChatTab(openTabs, id);
+    setOpenTabs(remaining);
+    if (id !== activeConversationId) return;
+    const next = remaining[remaining.length - 1] ?? null;
+    if (next) {
+      setActiveConversationId(next);
+      onOpenConversation?.(next);
+    } else {
+      newChat();
+    }
+  }
+
   const activeConversation = conversations.data?.find(
     (conversation) => conversation.id === activeConversationId,
   );
@@ -1405,6 +1458,7 @@ export function ChatPanel({
                       if (!open) setMenuAnchor(null);
                     }}
                     onDeleted={(id) => {
+                      setOpenTabs((tabs) => removeChatTab(tabs, id));
                       if (id === activeConversationId) {
                         setActiveConversationId(null);
                         setMessages([]);
@@ -1460,6 +1514,7 @@ export function ChatPanel({
                           if (!open) setMenuAnchor(null);
                         }}
                         onDeleted={(id) => {
+                          setOpenTabs((tabs) => removeChatTab(tabs, id));
                           if (id === activeConversationId) {
                             setActiveConversationId(null);
                             setMessages([]);
@@ -1476,6 +1531,66 @@ export function ChatPanel({
 
         {/* Chat */}
         <div className="relative flex min-w-0 flex-1 flex-col">
+          {/* Open conversation tabs: the few chats being moved between in this
+              topic; History still lists every chat. Closing a tab is not
+              deleting the conversation. */}
+          {openTabConversations.length > 0 && (
+            <nav
+              aria-label="Open chats"
+              className="flex items-center gap-1 overflow-x-auto border-b border-line bg-rail/60 px-2 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              {openTabConversations.map((tab) => {
+                const isActive = tab.id === activeConversationId;
+                return (
+                  <div
+                    key={tab.id}
+                    className={`flex max-w-[210px] shrink-0 items-center rounded-lg border text-[11px] transition-colors ${
+                      isActive
+                        ? 'border-nexus-600/50 bg-nexus-600/15 text-zinc-100'
+                        : 'border-transparent text-zinc-400 hover:bg-surface-hover hover:text-zinc-200'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => switchTab(tab.id)}
+                      disabled={streaming}
+                      aria-current={isActive ? 'page' : undefined}
+                      title={tab.title}
+                      className="min-w-0 flex-1 truncate px-2 py-1 text-start disabled:opacity-50"
+                    >
+                      {tab.title}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => closeTab(tab.id)}
+                      disabled={streaming}
+                      aria-label={`Close tab: ${tab.title}`}
+                      title="Close tab"
+                      className="shrink-0 rounded p-1 pe-1.5 text-zinc-500 transition-colors hover:text-zinc-100 focus-visible:text-zinc-100 disabled:opacity-40"
+                    >
+                      <span aria-hidden>×</span>
+                    </button>
+                  </div>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => {
+                  if (!streaming) newChat();
+                }}
+                disabled={streaming}
+                aria-label="New chat tab"
+                title="New chat"
+                className={`shrink-0 rounded-lg px-2 py-1 text-[13px] leading-none transition-colors disabled:opacity-40 ${
+                  activeConversationId === null
+                    ? 'bg-surface-hover text-zinc-100'
+                    : 'text-zinc-500 hover:bg-surface-hover hover:text-zinc-100'
+                }`}
+              >
+                +
+              </button>
+            </nav>
+          )}
           {/* Header */}
           <div className="flex items-start justify-between gap-3 border-b border-zinc-800 px-4 py-3 md:px-6 md:py-4">
             <div className="min-w-0 flex-1">
