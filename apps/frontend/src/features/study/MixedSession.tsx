@@ -6,6 +6,7 @@ import { useToast } from '../../components/Toast';
 import { isNetworkError, queueReview } from '../../platform/offline';
 import { trpc } from '../../platform/trpc';
 import { RATING_BUTTONS } from './constants';
+import { TutorSessionFeedback } from './TutorSessionFeedback';
 
 type Step =
   { kind: 'card'; card: DueCard } | { kind: 'question'; spot: WeakSpot };
@@ -25,13 +26,27 @@ type Step =
 export function MixedSession({
   workspaceId,
   onDone,
+  onHome,
+  mode = 'mixed',
+  cardLimit = 10,
+  questionLimit,
 }: {
   workspaceId: string;
   onDone: () => void;
+  /** Present for a tutor session: returns to Home once the plan is finished. */
+  onHome?: () => void;
+  mode?: 'mixed' | 'tutor';
+  /** Tutor plans promise exact counts; the runs must not outgrow them. */
+  cardLimit?: number;
+  questionLimit?: number;
 }) {
   const toast = useToast();
   const utils = trpc.useUtils();
-  const dueQuery = trpc.study.cards.due.useQuery({ workspaceId, limit: 10 });
+  const safeCardLimit = Math.max(0, Math.min(50, cardLimit));
+  const dueQuery = trpc.study.cards.due.useQuery({
+    workspaceId,
+    limit: Math.max(1, safeCardLimit),
+  });
   const weakQuery = trpc.quiz.weakSpots.useQuery({ workspaceId });
   const review = trpc.study.cards.review.useMutation();
   const check = trpc.quiz.check.useMutation();
@@ -53,19 +68,24 @@ export function MixedSession({
   } | null>(null);
 
   // Built once both queries resolved: cards and questions alternate, and the
-  // shorter list's tail follows the longer one's.
+  // shorter list's tail follows the longer one's. A tutor plan caps both lists
+  // at the counts it promised; an ordinary mixed session keeps its old limits.
   const steps: Step[] = useMemo(() => {
-    const cards = dueQuery.data ?? [];
-    const spots = (weakQuery.data ?? []).filter(
+    const cards = (dueQuery.data ?? []).slice(0, safeCardLimit);
+    const checkable = (weakQuery.data ?? []).filter(
       (spot) => spot.kind !== 'short',
     );
+    const spots =
+      questionLimit == null
+        ? checkable
+        : checkable.slice(0, Math.max(0, questionLimit));
     const out: Step[] = [];
     for (let i = 0; i < Math.max(cards.length, spots.length); i += 1) {
       if (cards[i]) out.push({ kind: 'card', card: cards[i]! });
       if (spots[i]) out.push({ kind: 'question', spot: spots[i]! });
     }
     return out;
-  }, [dueQuery.data, weakQuery.data]);
+  }, [dueQuery.data, weakQuery.data, safeCardLimit, questionLimit]);
 
   const step = steps[index];
   const loading = dueQuery.isLoading || weakQuery.isLoading;
@@ -93,6 +113,7 @@ export function MixedSession({
           void utils.study.progress.invalidate({ workspaceId });
           void utils.study.decks.list.invalidate({ workspaceId });
           void utils.dashboard.overview.invalidate();
+          void utils.tutor.today.invalidate();
         },
         onError: (error) => {
           if (isNetworkError(error)) {
@@ -114,7 +135,10 @@ export function MixedSession({
     check.mutate(
       { questionId: spot.questionId, answer },
       {
-        onSuccess: (result) => setQuestionState({ picked: answer, result }),
+        onSuccess: (result) => {
+          setQuestionState({ picked: answer, result });
+          void utils.tutor.today.invalidate();
+        },
         onError: (error) =>
           toast.push({ kind: 'error', message: error.message }),
       },
@@ -192,8 +216,10 @@ export function MixedSession({
       <div className="mx-auto max-w-2xl text-center">
         <p className="text-sm text-zinc-300">
           {total === 0
-            ? 'Nothing to review right now.'
-            : `Session complete — ${cardStats.reviewed} card${cardStats.reviewed === 1 ? '' : 's'} reviewed${
+            ? mode === 'tutor'
+              ? 'You are all caught up — nothing is left from this plan.'
+              : 'Nothing to review right now.'
+            : `${mode === 'tutor' ? 'Tutor session' : 'Session'} complete — ${cardStats.reviewed} card${cardStats.reviewed === 1 ? '' : 's'} reviewed${
                 cardStats.missed > 0 ? ` (${cardStats.missed} again)` : ''
               }, ${questionStats.answered} question${questionStats.answered === 1 ? '' : 's'}${
                 questionStats.answered > 0
@@ -201,13 +227,31 @@ export function MixedSession({
                   : ''
               }.`}
         </p>
-        <button
-          type="button"
-          onClick={onDone}
-          className="mt-4 rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-300 hover:bg-zinc-800"
-        >
-          Back to dashboard
-        </button>
+        {mode === 'tutor' && total > 0 && (
+          <TutorSessionFeedback
+            workspaceId={workspaceId}
+            cardsReviewed={cardStats.reviewed}
+            questionsAnswered={questionStats.answered}
+          />
+        )}
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
+          {mode === 'tutor' && onHome && (
+            <button
+              type="button"
+              onClick={onHome}
+              className="rounded-lg bg-nexus-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-nexus-500"
+            >
+              Back to Home
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onDone}
+            className="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-300 hover:bg-zinc-800"
+          >
+            {mode === 'tutor' ? 'Practice dashboard' : 'Back to dashboard'}
+          </button>
+        </div>
       </div>
     );
   }
@@ -218,8 +262,8 @@ export function MixedSession({
     <div className="mx-auto max-w-2xl">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs text-zinc-500">
-          Mixed review · {index + 1} of {totalSteps} ·{' '}
-          {step.kind === 'card' ? 'flashcard' : 'weak spot'}
+          {mode === 'tutor' ? 'Tutor session' : 'Mixed review'} · {index + 1} of{' '}
+          {totalSteps} · {step.kind === 'card' ? 'flashcard' : 'weak spot'}
         </p>
         <button
           type="button"

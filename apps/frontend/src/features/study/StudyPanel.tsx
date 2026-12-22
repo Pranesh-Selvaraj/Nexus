@@ -12,6 +12,7 @@ import { Notes } from './Notes';
 import { Quizzes, QuizRunner } from './Quizzes';
 import { MixedSession } from './MixedSession';
 import { ReviewSession } from './ReviewSession';
+import type { TutorSessionSpec } from './study-intent';
 
 interface Props {
   workspaceId: string;
@@ -20,6 +21,10 @@ interface Props {
   initialQuizId?: string | null;
   /** "Study now" from Home: begin the session on mount, once. */
   autoStart?: boolean;
+  /** A tutor plan from Home: run exactly this many cards and questions. */
+  autoTutor?: TutorSessionSpec | null;
+  /** Return to Home after a plan session. */
+  onOpenHome?: () => void;
 }
 
 type Tab = 'dashboard' | 'review' | 'decks' | 'quizzes' | 'artifacts' | 'notes';
@@ -39,6 +44,8 @@ export function StudyPanel({
   initialTab,
   initialQuizId,
   autoStart = false,
+  autoTutor = null,
+  onOpenHome,
 }: Props) {
   const [tab, setTab] = useState<Tab>(initialTab ?? 'dashboard');
   const [reviewDeckId, setReviewDeckId] = useState<string | null>(null);
@@ -49,6 +56,13 @@ export function StudyPanel({
   const [afterQuizReview, setAfterQuizReview] = useState(false);
   // Cards and weak-spot questions interleaved in one run.
   const [mixed, setMixed] = useState(false);
+  // A tutor-plan run: the exact counts promised on Home. Arriving from Home's
+  // Start button mounts the panel with the spec, so the session is open on the
+  // first render without a state-setting effect.
+  const [tutorSpec, setTutorSpec] = useState<TutorSessionSpec | null>(
+    autoTutor,
+  );
+  const sessionOpen = mixed || tutorSpec != null;
   const utils = trpc.useUtils();
   const toast = useToast();
   const practise = trpc.quiz.practise.useMutation({
@@ -78,11 +92,12 @@ export function StudyPanel({
     tabRefs.current[id]?.focus();
   }
 
-  // A tab click while a mixed session is running leaves the session: the tab
-  // row is still visible, so it must not look dead.
+  // A tab click while a mixed or tutor session is running leaves the session:
+  // the tab row is still visible, so it must not look dead.
   function chooseTab(id: Tab): void {
-    if (mixed) {
+    if (sessionOpen) {
       setMixed(false);
+      setTutorSpec(null);
       setReviewDeckId(null);
     }
     setTab(id);
@@ -96,21 +111,24 @@ export function StudyPanel({
   // ⌘⇧S while Practice is open: same as the dashboard's Study now button.
   useEffect(() => {
     const onStudyNow = () => {
-      if (!mixed) void studyNow();
+      if (!sessionOpen) void studyNow();
     };
     window.addEventListener('nexus:study-now', onStudyNow);
     return () => window.removeEventListener('nexus:study-now', onStudyNow);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mixed]);
+  }, [sessionOpen]);
 
-  // Auto-start once per mount: the Home button already said "study now".
+  // Auto-start once per mount: the Home button already said "study now" — or
+  // the plan's Start button already promised this exact tutor session.
   const autoStarted = useRef(false);
   useEffect(() => {
     if (!autoStart || autoStarted.current) return;
     autoStarted.current = true;
-    void studyNow();
+    // A tutor plan is already open from initial state; only the plain study
+    // intent needs to choose a session here.
+    if (!autoTutor) void studyNow();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoStart]);
+  }, [autoStart, autoTutor]);
 
   async function studyNow(): Promise<void> {
     try {
@@ -170,15 +188,15 @@ export function StudyPanel({
             }}
             id={`study-tab-${item.id}`}
             role="tab"
-            aria-selected={!mixed && tab === item.id}
+            aria-selected={!sessionOpen && tab === item.id}
             aria-controls={
-              mixed ? 'study-panel-mixed' : `study-panel-${item.id}`
+              sessionOpen ? 'study-panel-mixed' : `study-panel-${item.id}`
             }
-            tabIndex={!mixed && tab === item.id ? 0 : -1}
+            tabIndex={!sessionOpen && tab === item.id ? 0 : -1}
             onKeyDown={(event) => onTabKeyDown(event, index)}
             onClick={() => chooseTab(item.id)}
             className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-              !mixed && tab === item.id
+              !sessionOpen && tab === item.id
                 ? 'bg-nexus-600/20 text-nexus-200 ring-1 ring-nexus-600/40'
                 : 'text-zinc-400 hover:bg-zinc-800'
             }`}
@@ -190,22 +208,34 @@ export function StudyPanel({
 
       <div
         role="tabpanel"
-        id={mixed ? 'study-panel-mixed' : `study-panel-${tab}`}
-        aria-label={mixed ? 'Mixed review' : undefined}
-        aria-labelledby={mixed ? undefined : `study-tab-${tab}`}
+        id={sessionOpen ? 'study-panel-mixed' : `study-panel-${tab}`}
+        aria-label={
+          sessionOpen
+            ? tutorSpec
+              ? 'Tutor session'
+              : 'Mixed review'
+            : undefined
+        }
+        aria-labelledby={sessionOpen ? undefined : `study-tab-${tab}`}
         className="min-h-0 flex-1 overflow-y-auto"
       >
         <div className="mx-auto max-w-4xl px-4 py-6 md:px-6">
-          {mixed && (
+          {sessionOpen && (
             <MixedSession
+              key={tutorSpec ? 'tutor' : 'mixed'}
               workspaceId={workspaceId}
+              mode={tutorSpec ? 'tutor' : 'mixed'}
+              cardLimit={tutorSpec?.cards ?? 10}
+              questionLimit={tutorSpec?.questions}
+              onHome={onOpenHome}
               onDone={() => {
                 setMixed(false);
+                setTutorSpec(null);
                 setTab('dashboard');
               }}
             />
           )}
-          {!mixed && (
+          {!sessionOpen && (
             <>
               {tab === 'dashboard' && (
                 <Dashboard

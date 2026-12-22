@@ -61,6 +61,7 @@ export function ReviewSession({
       void utils.study.progress.invalidate({ workspaceId });
       void utils.study.decks.list.invalidate({ workspaceId });
       void utils.dashboard.overview.invalidate();
+      void utils.tutor.today.invalidate();
     },
     onError: (err, variables) => {
       // Offline (or the connection dropped): keep the rating and advance, then

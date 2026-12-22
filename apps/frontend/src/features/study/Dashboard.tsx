@@ -1,3 +1,6 @@
+import { useState } from 'react';
+
+import { useToast } from '../../components/Toast';
 import { trpc } from '../../platform/trpc';
 
 export function Dashboard({
@@ -12,9 +15,24 @@ export function Dashboard({
   onStudyNow?: () => void;
   studyPending?: boolean;
 }) {
+  const toast = useToast();
+  const utils = trpc.useUtils();
   const progress = trpc.study.progress.useQuery({ workspaceId });
   const cefr = trpc.language.cefr.get.useQuery({ workspaceId });
   const weakSpots = trpc.quiz.weakSpots.useQuery({ workspaceId });
+  const goalQuery = trpc.tutor.goal.useQuery({ workspaceId });
+  const [goalDraft, setGoalDraft] = useState<string | null>(null);
+  const saveGoal = trpc.tutor.setGoal.useMutation({
+    onSuccess: () => {
+      setGoalDraft(null);
+      void utils.tutor.goal.invalidate({ workspaceId });
+      void utils.tutor.today.invalidate();
+    },
+    onError: (error) => toast.push({ kind: 'error', message: error.message }),
+  });
+  const currentGoal = goalQuery.data?.goal ?? '';
+  const goalValue = goalDraft ?? currentGoal;
+  const goalChanged = goalValue.trim() !== currentGoal.trim();
   const data = progress.data;
   const weak = weakSpots.data ?? [];
   const dueNow = data?.dueNow ?? 0;
@@ -52,6 +70,63 @@ export function Dashboard({
       <p className="mt-1 text-sm text-zinc-500">
         Review your due cards, then add more from any document or passage.
       </p>
+
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          saveGoal.mutate({
+            workspaceId,
+            goal: goalValue.trim() || null,
+          });
+        }}
+        className="mt-4 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 py-3"
+      >
+        <label
+          htmlFor={`topic-goal-${workspaceId}`}
+          className="text-xs font-medium text-zinc-400"
+        >
+          Learning goal{' '}
+          <span className="font-normal text-zinc-600">
+            · private to you, optional
+          </span>
+        </label>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <input
+            id={`topic-goal-${workspaceId}`}
+            value={goalValue}
+            onChange={(event) => setGoalDraft(event.target.value)}
+            maxLength={280}
+            disabled={goalQuery.isLoading}
+            placeholder="e.g. Pass the physiology exam in January"
+            className="min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-sm text-zinc-200 placeholder:text-zinc-600 focus:border-nexus-500 focus:outline-none"
+          />
+          {goalChanged ? (
+            <button
+              type="submit"
+              disabled={saveGoal.isPending}
+              className="rounded-lg bg-nexus-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-nexus-500 disabled:opacity-50"
+            >
+              {saveGoal.isPending ? 'Saving…' : 'Save goal'}
+            </button>
+          ) : currentGoal ? (
+            <button
+              type="button"
+              disabled={saveGoal.isPending}
+              onClick={() => {
+                setGoalDraft(null);
+                saveGoal.mutate({ workspaceId, goal: null });
+              }}
+              className="rounded-lg border border-line px-3 py-1.5 text-xs text-zinc-400 transition-colors hover:bg-surface-hover hover:text-zinc-100 disabled:opacity-50"
+            >
+              Clear
+            </button>
+          ) : null}
+        </div>
+        <p className="mt-1.5 text-[11px] text-zinc-600">
+          Your goal gives the tutor context when it chooses what to suggest
+          next. Other members of a shared topic never see it.
+        </p>
+      </form>
 
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {stats.map((stat) => (

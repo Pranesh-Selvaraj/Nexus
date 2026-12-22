@@ -17,7 +17,11 @@ import { trpc } from '../platform/trpc';
 import { Sidebar, type PortalPage } from '../features/shell/Sidebar';
 import { useSidebarCollapsed } from '../features/shell/useSidebarCollapsed';
 import { setAppName, useDocumentTitle } from '../platform/document-title';
-import { requestStudy } from '../features/study/study-intent';
+import {
+  requestStudy,
+  requestTutorStudy,
+  type TutorSessionSpec,
+} from '../features/study/study-intent';
 import { portalPageFor } from './routes';
 import { GlobalPalette } from '../features/shell/GlobalPalette';
 import { TagManager } from '../features/shell/TagManager';
@@ -436,6 +440,15 @@ export default function App() {
                   studyTab: 'dashboard',
                 });
               }}
+              onStartTutorSession={(id, spec: TutorSessionSpec) => {
+                requestTutorStudy(id, spec);
+                navigate({
+                  name: 'topic',
+                  id,
+                  tab: 'practice',
+                  studyTab: 'dashboard',
+                });
+              }}
               onOpenTopics={() => {
                 setTopicsAutoCreate(false);
                 navigate({ name: 'topics' });
@@ -474,6 +487,7 @@ export default function App() {
                 })
               }
               onOpenConversation={openConversation}
+              onOpenHome={() => navigate({ name: 'home' })}
               onBack={() => navigate({ name: 'topics' })}
               onDeleted={() => navigate({ name: 'topics' })}
               onOpenSettings={() => navigate({ name: 'settings' })}

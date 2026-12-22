@@ -17,7 +17,11 @@ import {
   clearMembersIntent,
   hasMembersIntent,
 } from './members-intent';
-import { clearStudyIntent, hasStudyIntent } from '../study/study-intent';
+import {
+  clearStudyIntent,
+  peekStudyIntent,
+  type StudyIntent,
+} from '../study/study-intent';
 import { TopicSearchDialog } from './TopicSearchDialog';
 import { TopicActionsMenu } from '../shell/TopicActionsMenu';
 import { useDocumentTitle } from '../../platform/document-title';
@@ -54,6 +58,8 @@ interface Props {
   onTabChange: (tab: Tab, studyTab?: StudyTab) => void;
   /** Called when a conversation should become its own URL. */
   onOpenConversation: (conversationId: string) => void;
+  /** Return to Home after a tutor-plan session. */
+  onOpenHome: () => void;
 }
 
 /**
@@ -108,6 +114,7 @@ export function TopicPage({
   initialConversationId = null,
   onTabChange,
   onOpenConversation,
+  onOpenHome,
 }: Props) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -119,13 +126,17 @@ export function TopicPage({
   const [membersOpen, setMembersOpen] = useState(false);
   // A quiz generated from a chat answer ("Quiz me") opens straight in the runner.
   const [quizToOpen, setQuizToOpen] = useState<string | null>(null);
-  // "Study now" from Home: the session starts as soon as Practice mounts.
-  const [autoStudy] = useState(() => hasStudyIntent(workspaceId));
+  // "Study now" or a tutor-plan session from Home: the session starts as soon
+  // as Practice mounts. The intent carries the plan's card/question counts.
+  const [studyIntent] = useState<StudyIntent | null>(() =>
+    peekStudyIntent(workspaceId),
+  );
   const [searchOpen, setSearchOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
   useEffect(() => {
-    if (autoStudy) clearStudyIntent(workspaceId);
-  }, [autoStudy, workspaceId]);
+    if (studyIntent) clearStudyIntent(workspaceId);
+  }, [studyIntent, workspaceId]);
+  const autoTutor = studyIntent?.mode === 'tutor' ? studyIntent.spec : null;
   useEffect(() => {
     const onOpenQuiz = (event: Event) => {
       const detail = (event as CustomEvent<{ quizId: string }>).detail;
@@ -551,7 +562,9 @@ export function TopicPage({
             workspaceId={workspaceId}
             initialTab={studyTab}
             initialQuizId={quizToOpen}
-            autoStart={autoStudy}
+            autoStart={studyIntent != null}
+            autoTutor={autoTutor}
+            onOpenHome={onOpenHome}
           />
         </div>
       )}

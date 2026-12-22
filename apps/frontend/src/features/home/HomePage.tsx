@@ -1,15 +1,27 @@
 import { useEffect, useMemo, useState } from 'react';
 
+import {
+  TUTOR_SESSION_MINUTES,
+  type TutorPlanItem,
+  type TutorSessionMinutes,
+} from '@nexus/contracts';
+
 import { useTranslation } from '../../i18n';
 import { ProviderSetup } from '../onboarding/ProviderSetup';
 import { trpc } from '../../platform/trpc';
 import { NexusLockup } from '../../components/NexusLockup';
+import { useToast } from '../../components/Toast';
 import { toIsoDate, upcomingDays } from '../study/calendar-grid';
 
 interface Props {
   onOpenTopic: (topicId: string) => void;
   /** Open a topic's Practice dashboard, where "Study now" lives. */
   onStudyTopic: (topicId: string) => void;
+  /** Start exactly the session the tutor plan promised. */
+  onStartTutorSession: (
+    topicId: string,
+    spec: { cards: number; questions: number; minutes: number },
+  ) => void;
   onOpenTopics: () => void;
   onCreateTopic: () => void;
   onOpenCalendar: () => void;
@@ -33,13 +45,48 @@ function relativeTime(iso: string | null): string {
 export function HomePage({
   onOpenTopic,
   onStudyTopic,
+  onStartTutorSession,
   onOpenTopics,
   onCreateTopic,
   onOpenCalendar,
 }: Props) {
   const { t } = useTranslation();
+  const toast = useToast();
+  const utils = trpc.useUtils();
   const overview = trpc.dashboard.overview.useQuery(undefined);
   const data = overview.data;
+  const plan = trpc.tutor.today.useQuery(undefined);
+  const planData = plan.data;
+  const primary: TutorPlanItem | undefined = planData?.items[0];
+  const secondary: TutorPlanItem | undefined = planData?.items[1];
+  const [whyOpen, setWhyOpen] = useState(false);
+  const setSessionMinutes = trpc.tutor.setSessionMinutes.useMutation({
+    onSuccess: () => {
+      void utils.tutor.today.invalidate();
+    },
+    onError: (error) => toast.push({ kind: 'error', message: error.message }),
+  });
+  const notNow = trpc.tutor.notNow.useMutation({
+    onSuccess: () => {
+      setWhyOpen(false);
+      void utils.tutor.today.invalidate();
+    },
+    onError: (error) => toast.push({ kind: 'error', message: error.message }),
+  });
+  const resumePlan = trpc.tutor.resume.useMutation({
+    onSuccess: () => {
+      void utils.tutor.today.invalidate();
+    },
+    onError: (error) => toast.push({ kind: 'error', message: error.message }),
+  });
+
+  function startTutorSession(item: TutorPlanItem): void {
+    onStartTutorSession(item.workspaceId, {
+      cards: item.cards,
+      questions: item.questions,
+      minutes: item.minutes,
+    });
+  }
 
   // First run: an instance with no usable provider cannot answer anything, so
   // Home says so once and offers the setup instead of waiting for the first
@@ -103,17 +150,36 @@ export function HomePage({
   // The topic the learner touched most recently, used as the "continue" action
   // when nothing is due (creating a new topic is not the next step then).
   const recentTopic = data?.topics[0];
+  const pausedLabel = planData?.pausedUntil
+    ? new Intl.DateTimeFormat(locale, {
+        hour: 'numeric',
+        minute: '2-digit',
+      }).format(new Date(planData.pausedUntil))
+    : null;
 
-  // ⌘⇧S from anywhere on Home: start the suggested thread, or continue the most
-  // recent one when nothing is waiting.
+  // ⌘⇧S from anywhere on Home: start the planned session, or fall back to the
+  // thread with the most waiting, or continue the most recent topic.
   useEffect(() => {
     const onStudyNow = () => {
-      if (nextThread) onStudyTopic(nextThread.id);
+      if (primary) {
+        onStartTutorSession(primary.workspaceId, {
+          cards: primary.cards,
+          questions: primary.questions,
+          minutes: primary.minutes,
+        });
+      } else if (nextThread) onStudyTopic(nextThread.id);
       else if (recentTopic) onOpenTopic(recentTopic.id);
     };
     window.addEventListener('nexus:study-now', onStudyNow);
     return () => window.removeEventListener('nexus:study-now', onStudyNow);
-  }, [nextThread, recentTopic, onStudyTopic, onOpenTopic]);
+  }, [
+    primary,
+    nextThread,
+    recentTopic,
+    onStartTutorSession,
+    onStudyTopic,
+    onOpenTopic,
+  ]);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
@@ -170,14 +236,201 @@ export function HomePage({
           />
         )}
 
-        {/* Today: one sentence that says what to do, one action that does it. */}
+        {/* Today: the tutor's concrete plan, with the reason and controls. */}
         <section className="mt-8" aria-label={t('home.today')}>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
-            {t('home.today')}
-          </p>
-          <p className="mt-1.5 max-w-3xl text-xl font-medium leading-snug tracking-tight text-zinc-200 sm:text-2xl">
-            {due > 0 || weak > 0 ? (
-              <>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+              {t('home.planTitle')}
+            </p>
+            {(data?.topics.length ?? 0) > 0 && (
+              <label className="flex items-center gap-1.5 text-[11px] text-zinc-500">
+                {t('home.sessionLength')}
+                <select
+                  aria-label={t('home.sessionLength')}
+                  value={planData?.sessionMinutes ?? 15}
+                  disabled={setSessionMinutes.isPending || plan.isLoading}
+                  onChange={(event) => {
+                    const minutes = Number(event.target.value);
+                    if (
+                      (TUTOR_SESSION_MINUTES as readonly number[]).includes(
+                        minutes,
+                      )
+                    ) {
+                      setSessionMinutes.mutate({
+                        minutes: minutes as TutorSessionMinutes,
+                      });
+                    }
+                  }}
+                  className="rounded-lg border border-line bg-zinc-950 px-2 py-1 text-[11px] text-zinc-300 focus:border-nexus-500 focus:outline-none disabled:opacity-50"
+                >
+                  {TUTOR_SESSION_MINUTES.map((minutes) => (
+                    <option key={minutes} value={minutes}>
+                      {minutes} min
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+
+          {plan.isLoading && !planData ? (
+            <p className="mt-3 text-sm text-zinc-500">
+              {t('home.planLoading')}
+            </p>
+          ) : plan.isError && !planData ? (
+            <div className="mt-3 rounded-2xl border border-line bg-surface/50 px-5 py-4">
+              <p className="text-sm text-zinc-300">{t('home.planError')}</p>
+              <button
+                type="button"
+                onClick={() => void plan.refetch()}
+                className="mt-3 rounded-lg border border-line px-3 py-1.5 text-xs text-zinc-300 transition-colors hover:bg-surface-hover"
+              >
+                {t('home.planRetry')}
+              </button>
+            </div>
+          ) : primary ? (
+            <div className="mt-3 rounded-2xl border border-nexus-800/60 bg-nexus-600/[0.06] p-5 sm:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="text-xl font-medium leading-snug tracking-tight text-zinc-100 sm:text-2xl">
+                    {t('home.planStartWith', {
+                      topic: primary.workspaceName,
+                    })}
+                  </h2>
+                  {primary.goal && (
+                    <p className="mt-1 truncate text-xs text-zinc-500">
+                      {t('home.planGoal', { goal: primary.goal })}
+                    </p>
+                  )}
+                </div>
+                <div className="flex shrink-0 flex-wrap gap-1.5">
+                  {primary.questions > 0 && (
+                    <span className="rounded-full bg-nexus-600/15 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-nexus-300">
+                      {primary.questions} weak spot
+                      {primary.questions === 1 ? '' : 's'}
+                    </span>
+                  )}
+                  {primary.cards > 0 && (
+                    <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-amber-300">
+                      {primary.cards} card{primary.cards === 1 ? '' : 's'}
+                    </span>
+                  )}
+                  <span className="rounded-full border border-line px-2 py-0.5 text-[10px] font-semibold tabular-nums text-zinc-400">
+                    ≈ {primary.minutes} min
+                  </span>
+                </div>
+              </div>
+              <p className="mt-3 max-w-3xl text-sm leading-relaxed text-zinc-300">
+                {primary.reason}
+              </p>
+
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => startTutorSession(primary)}
+                  className="max-w-full truncate rounded-xl bg-nexus-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-nexus-500"
+                >
+                  {t('home.startSession')}
+                </button>
+                <button
+                  type="button"
+                  aria-expanded={whyOpen}
+                  onClick={() => setWhyOpen((open) => !open)}
+                  className="rounded-xl border border-line px-4 py-2 text-sm text-zinc-300 transition-colors hover:bg-surface-hover"
+                >
+                  {t('home.whyThis')}
+                </button>
+                <button
+                  type="button"
+                  disabled={notNow.isPending}
+                  onClick={() =>
+                    notNow.mutate({ workspaceId: primary.workspaceId })
+                  }
+                  title="Pause this suggestion for two hours"
+                  className="rounded-xl px-3 py-2 text-sm text-zinc-500 transition-colors hover:bg-surface-hover hover:text-zinc-300 disabled:opacity-50"
+                >
+                  {t('home.notNow')}
+                </button>
+              </div>
+
+              {whyOpen && (
+                <div className="mt-4 rounded-xl border border-line bg-surface/50 px-4 py-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                    {t('home.whyThisTitle')}
+                  </p>
+                  <ul className="mt-2 space-y-2">
+                    {primary.factors.map((factor) => (
+                      <li
+                        key={factor.key}
+                        className="flex items-start justify-between gap-4 text-xs"
+                      >
+                        <span className="min-w-0">
+                          <span className="font-medium text-zinc-200">
+                            {factor.label}.
+                          </span>{' '}
+                          <span className="text-zinc-400">{factor.detail}</span>
+                        </span>
+                        <span className="shrink-0 tabular-nums text-zinc-500">
+                          +{factor.points}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-3 text-[11px] leading-relaxed text-zinc-600">
+                    {t('home.whyThisFootnote')}
+                  </p>
+                </div>
+              )}
+
+              {secondary && (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+                  <p className="min-w-0 truncate text-xs text-zinc-500">
+                    <span className="text-zinc-400">
+                      {t('home.alsoWaiting')}:
+                    </span>{' '}
+                    {secondary.workspaceName} — {secondary.reason}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => startTutorSession(secondary)}
+                    className="shrink-0 rounded-lg border border-line px-3 py-1 text-xs text-zinc-300 transition-colors hover:bg-surface-hover"
+                  >
+                    {t('home.start')}
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : planData?.pausedUntil ? (
+            <div className="mt-3 rounded-2xl border border-line bg-surface/50 px-5 py-4">
+              <p className="text-lg font-medium text-zinc-200">
+                {t('home.pausedTitle')}
+              </p>
+              <p className="mt-1 text-sm text-zinc-400">
+                {t('home.pausedUntil', { time: pausedLabel ?? '' })}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={resumePlan.isPending}
+                  onClick={() => resumePlan.mutate()}
+                  className="rounded-xl bg-nexus-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-nexus-500 disabled:opacity-50"
+                >
+                  {t('home.resumeNow')}
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenCalendar}
+                  className="rounded-xl border border-line px-4 py-2 text-sm text-zinc-300 transition-colors hover:bg-surface-hover"
+                >
+                  {t('calendar.title')}
+                </button>
+              </div>
+            </div>
+          ) : nextThread ? (
+            // A topic whose only work is short-answer weak spots has no mixed
+            // session to plan, so keep the direct Study now fallback.
+            <>
+              <p className="mt-3 max-w-3xl text-xl font-medium leading-snug tracking-tight text-zinc-200 sm:text-2xl">
                 {due > 0 && (
                   <>
                     {due} card{due === 1 ? '' : 's'}
@@ -198,25 +451,81 @@ export function HomePage({
                   </>
                 )}
                 .
-              </>
-            ) : (data?.topics.length ?? 0) > 0 ? (
-              t('home.planClear', {
-                sources: `${sources} source${sources === 1 ? '' : 's'}`,
-                threads: `${data?.topics.length ?? 0} thread${
-                  (data?.topics.length ?? 0) === 1 ? '' : 's'
-                }`,
-              })
-            ) : (
-              t('home.planEmpty')
-            )}
-          </p>
-          <p className="mt-1.5 text-[13px] text-zinc-500">
-            {(data?.topics.length ?? 0) === 0
-              ? t('home.planEmptyHint')
-              : reviewsToday > 0
-                ? t('home.planReviewed', { count: reviewsToday })
-                : t('home.planHint')}
-          </p>
+              </p>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <button
+                  onClick={() => onStudyTopic(nextThread.id)}
+                  className="max-w-[22rem] truncate rounded-xl bg-nexus-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-nexus-500"
+                  title={`Study now in ${nextThread.name}`}
+                >
+                  Study now: {nextThread.name}
+                </button>
+                <button
+                  onClick={onOpenCalendar}
+                  className="rounded-xl border border-line px-4 py-2 text-sm text-zinc-300 transition-colors hover:bg-surface-hover"
+                >
+                  {t('calendar.title')}
+                </button>
+              </div>
+            </>
+          ) : (data?.topics.length ?? 0) > 0 ? (
+            <>
+              <p className="mt-3 max-w-3xl text-xl font-medium leading-snug tracking-tight text-zinc-200 sm:text-2xl">
+                {t('home.planClear', {
+                  sources: `${sources} source${sources === 1 ? '' : 's'}`,
+                  threads: `${data?.topics.length ?? 0} thread${
+                    (data?.topics.length ?? 0) === 1 ? '' : 's'
+                  }`,
+                })}
+              </p>
+              <p className="mt-1.5 text-[13px] text-zinc-500">
+                {reviewsToday > 0
+                  ? t('home.planReviewed', { count: reviewsToday })
+                  : t('home.planHint')}
+              </p>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                {recentTopic && (
+                  <button
+                    onClick={() => onOpenTopic(recentTopic.id)}
+                    className="max-w-[18rem] truncate rounded-xl bg-nexus-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-nexus-500"
+                    title={recentTopic.name}
+                  >
+                    Continue: {recentTopic.name}
+                  </button>
+                )}
+                <button
+                  onClick={onOpenCalendar}
+                  className="rounded-xl border border-line px-4 py-2 text-sm text-zinc-300 transition-colors hover:bg-surface-hover"
+                >
+                  {t('calendar.title')}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="mt-3 max-w-3xl text-xl font-medium leading-snug tracking-tight text-zinc-200 sm:text-2xl">
+                {t('home.planEmpty')}
+              </p>
+              <p className="mt-1.5 text-[13px] text-zinc-500">
+                {t('home.planEmptyHint')}
+              </p>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <button
+                  onClick={onCreateTopic}
+                  className="rounded-xl bg-nexus-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-nexus-500"
+                >
+                  {t('home.createTopic')}
+                </button>
+                <button
+                  onClick={onOpenCalendar}
+                  className="rounded-xl border border-line px-4 py-2 text-sm text-zinc-300 transition-colors hover:bg-surface-hover"
+                >
+                  {t('calendar.title')}
+                </button>
+              </div>
+            </>
+          )}
+
           {(data?.topics.length ?? 0) > 0 && (
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-2">
@@ -260,39 +569,6 @@ export function HomePage({
               )}
             </div>
           )}
-
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            {nextThread ? (
-              <button
-                onClick={() => onStudyTopic(nextThread.id)}
-                className="max-w-[22rem] truncate rounded-xl bg-nexus-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-nexus-500"
-                title={`Study now in ${nextThread.name}`}
-              >
-                Study now: {nextThread.name}
-              </button>
-            ) : recentTopic ? (
-              <button
-                onClick={() => onOpenTopic(recentTopic.id)}
-                className="max-w-[18rem] truncate rounded-xl bg-nexus-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-nexus-500"
-                title={recentTopic.name}
-              >
-                Continue: {recentTopic.name}
-              </button>
-            ) : (
-              <button
-                onClick={onCreateTopic}
-                className="rounded-xl bg-nexus-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-nexus-500"
-              >
-                {t('home.createTopic')}
-              </button>
-            )}
-            <button
-              onClick={onOpenCalendar}
-              className="rounded-xl border border-line px-4 py-2 text-sm text-zinc-300 transition-colors hover:bg-surface-hover"
-            >
-              {t('calendar.title')}
-            </button>
-          </div>
         </section>
 
         {overview.isLoading && (

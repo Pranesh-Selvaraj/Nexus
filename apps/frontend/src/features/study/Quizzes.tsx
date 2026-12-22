@@ -266,6 +266,7 @@ export function QuizRunner({
       // A fresh attempt changes what the weak-spot list should say; without
       // this the list would show the result cached before the attempt.
       void utils.quiz.weakSpots.invalidate();
+      void utils.tutor.today.invalidate();
     },
     onError: (err) =>
       toast.push({ kind: 'error', message: `Submit failed: ${err.message}` }),

@@ -97,19 +97,17 @@ test('a quiz result offers to practise only the missed questions', async ({
     page.getByText('1. What does Nexus combine for retrieval?'),
   ).toBeVisible({ timeout: 15_000 });
 
-  // Home answers "where do I start?" across topics: the weak-spot count is in
-  // the Today sentence and the primary button names the thread with the most
-  // waiting.
+  // Home answers "where do I start?" across topics: the tutor plan ranks the
+  // work, and the topic row itself carries the weak-spot chip.
   await page.goto('/', { waitUntil: 'networkidle' });
   const today = page.getByRole('region', { name: 'Today' });
-  await expect(today.getByText(/weak-spot question/)).toBeVisible({
-    timeout: 15_000,
-  });
-  // The button names whichever thread has the most waiting — in a full suite
-  // that may not be this one — so assert the action, and the chip on this
-  // topic's own row.
   await expect(
-    today.getByRole('button', { name: /^Study now: / }),
+    today.getByRole('heading', { name: /^Start with / }),
+  ).toBeVisible({ timeout: 15_000 });
+  // The plan names whichever topic it ranks first — in a full suite that may
+  // not be this one — so assert the action, and the chip on this topic's row.
+  await expect(
+    today.getByRole('button', { name: /^Start session$/ }),
   ).toBeVisible();
   await expect(
     page
@@ -219,21 +217,25 @@ test('mod+shift+S starts studying from Home', async ({ page }) => {
   });
 
   await page.goto('/', { waitUntil: 'networkidle' });
-  await expect(page.getByRole('button', { name: /^Study now: / })).toBeVisible({
+  await expect(
+    page.getByRole('button', { name: /^Start session$/ }),
+  ).toBeVisible({
     timeout: 15_000,
   });
   await page.keyboard.press('Control+Shift+S');
 
-  // Home picks the suggested thread and the session starts there.
+  // Home picks the planned topic and the tutor session starts there.
   await expect(page).toHaveURL(/\/topics\/[0-9a-f-]{36}/, { timeout: 15_000 });
   await expect(page.getByRole('tab', { name: 'Dashboard' })).toBeVisible({
     timeout: 15_000,
   });
-  // Whichever the suggested thread needs: a mixed session, a card review, or
-  // (if it only had weak spots) a quiz. All three are "studying started".
+  // The plan's session (or a fallback study run for uncheckable weak spots) is
+  // underway: tutor/mixed steps, a card, or a quiz.
   await expect(
-    page.getByText(
-      /Mixed review · \d+ of|Show answer|No cards are due|Submit quiz/,
-    ),
+    page
+      .getByText(
+        /Tutor session · \d+ of|Mixed review · \d+ of|Show answer|No cards are due|Submit quiz/,
+      )
+      .first(),
   ).toBeVisible({ timeout: 15_000 });
 });
