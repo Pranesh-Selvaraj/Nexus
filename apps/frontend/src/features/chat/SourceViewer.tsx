@@ -213,7 +213,7 @@ export function SourceViewer({
         role="dialog"
         aria-modal="true"
         aria-labelledby="source-overlay-title"
-        className="relative flex h-full w-[520px] max-w-[95vw] flex-col border-s border-line bg-popover shadow-2xl"
+        className="relative flex h-full w-[520px] max-w-[95vw] flex-col border-s border-line bg-popover shadow-float"
       >
         <SourceContent
           documentId={documentId}

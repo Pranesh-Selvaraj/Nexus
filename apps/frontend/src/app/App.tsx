@@ -319,6 +319,10 @@ export default function App() {
       navigate({ name: 'topics' });
       setSidebarOpen(false);
     },
+    onOpenSearch: () => {
+      setPaletteOpen(true);
+      setSidebarOpen(false);
+    },
     onTopicDeleted: (deletedId: string) => {
       // Leave the deleted topic: staying on its URL would show a 404 for a
       // topic the person just removed on purpose.

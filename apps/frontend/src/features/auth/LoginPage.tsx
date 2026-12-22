@@ -4,7 +4,6 @@ import type { FormEvent, KeyboardEvent } from 'react';
 import { NexusLogo } from '../../components/NexusLogo';
 import { Button } from '../../ui/Button';
 import { Field } from '../../ui/Field';
-import { Panel } from '../../ui/Panel';
 import { fetchAuthConfig, login, register } from '../../lib/auth';
 import { useTranslation } from '../../i18n';
 import { LocaleToggle } from '../../components/LocaleToggle';
@@ -23,9 +22,9 @@ const FALLBACK_CONFIG: AuthConfig = {
 };
 
 const fieldClass =
-  'w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 outline-none transition-colors focus:border-nexus-500 disabled:opacity-60';
+  'w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 outline-none transition-colors focus:border-nexus-500 focus:ring-2 focus:ring-nexus-500/15 disabled:opacity-60';
 
-const labelClass = 'mb-1 block text-xs font-medium text-zinc-400';
+const labelClass = 'mb-1.5 block text-xs font-medium text-zinc-300';
 
 /**
  * The sign-in / sign-up screen. The two modes are always visible when the
@@ -99,35 +98,32 @@ export function LoginPage({ onAuthed }: Props) {
   }
 
   return (
-    <div className="relative flex h-full items-center justify-center overflow-hidden bg-zinc-950 px-4 text-zinc-100">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            'radial-gradient(620px 320px at 50% -8%, rgba(124,58,237,0.18), transparent 70%)',
-        }}
-      />
-
-      <div className="relative w-full max-w-sm">
-        <div className="mb-7 flex flex-col items-center text-center">
-          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-[13px] border border-line bg-rail shadow-lg shadow-black/50">
-            {/* The app tile: the braid at the proportion drawn in
-                `assets/brand/nexus-tile.svg`. */}
-            <NexusLogo className="h-4 w-[30px] text-nexus-400" />
-          </div>
-          <h1 className="text-xl font-semibold tracking-tight">Nexus</h1>
-          <p className="mt-1 text-xs text-zinc-500">
-            {registering ? t('login.subtitleRegister') : t('login.subtitle')}
-          </p>
+    <div className="flex min-h-full flex-col overflow-y-auto bg-zinc-950 text-zinc-100">
+      <header className="flex items-center justify-between px-5 py-4 sm:px-8">
+        <div className="flex items-center gap-2">
+          <NexusLogo className="h-5 w-[36px] text-nexus-400" />
+          <span className="text-sm font-semibold tracking-tight">Nexus</span>
         </div>
+      </header>
 
-        <Panel className="p-6">
+      <main className="flex flex-1 items-center justify-center px-4 pb-14 pt-4">
+        <div className="w-full max-w-[22rem]">
+          <div className="text-center">
+            <h1 className="text-2xl font-semibold tracking-tight">
+              {registering
+                ? t('login.headingRegister')
+                : t('login.headingSignIn')}
+            </h1>
+            <p className="mt-1.5 text-sm text-zinc-500">
+              {registering ? t('login.subtitleRegister') : t('login.subtitle')}
+            </p>
+          </div>
+
           {config.registrationEnabled && (
             <div
               role="tablist"
               aria-label={t('login.toggleTabs')}
-              className="mb-5 grid grid-cols-2 gap-1 rounded-lg border border-zinc-800 bg-zinc-950/70 p-1"
+              className="mt-7 grid grid-cols-2 gap-1 rounded-xl border border-line bg-surface-hover p-1"
             >
               {(
                 [
@@ -141,10 +137,10 @@ export function LoginPage({ onAuthed }: Props) {
                   role="tab"
                   aria-selected={mode === value}
                   onClick={() => switchMode(value)}
-                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  className={`rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
                     mode === value
-                      ? 'bg-zinc-800 text-zinc-100'
-                      : 'text-zinc-500 hover:text-zinc-300'
+                      ? 'bg-surface text-zinc-100 shadow-sm'
+                      : 'text-zinc-500 hover:text-zinc-200'
                   }`}
                 >
                   {label}
@@ -153,7 +149,7 @@ export function LoginPage({ onAuthed }: Props) {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
             {registering && (
               <Field
                 id="name"
@@ -249,7 +245,7 @@ export function LoginPage({ onAuthed }: Props) {
               type="submit"
               loading={busy}
               disabled={!email || !password}
-              className="w-full"
+              className="w-full rounded-full py-2.5"
             >
               {busy
                 ? registering
@@ -261,7 +257,7 @@ export function LoginPage({ onAuthed }: Props) {
             </Button>
           </form>
 
-          <div className="mt-5 space-y-2 border-t border-zinc-800/70 pt-4 text-center text-[11px] leading-relaxed text-zinc-500">
+          <div className="mt-6 space-y-2 text-center text-xs leading-relaxed text-zinc-500">
             {config.registrationEnabled ? (
               <p>
                 {registering
@@ -292,19 +288,19 @@ export function LoginPage({ onAuthed }: Props) {
             {!config.registrationEnabled && (
               <p className="text-zinc-600">
                 {t('login.openRegistrationWith')}{' '}
-                <code className="rounded bg-zinc-800/80 px-1 py-0.5 font-mono text-[10px] text-zinc-400">
+                <code className="rounded-md border border-line bg-surface px-1.5 py-0.5 font-mono text-[10px] text-zinc-500">
                   ALLOW_REGISTRATION=true
                 </code>
               </p>
             )}
           </div>
-        </Panel>
-
-        <div className="mt-5 flex items-center justify-between gap-3">
-          <p className="text-[11px] text-zinc-600">{t('login.footer')}</p>
-          <LocaleToggle />
         </div>
-      </div>
+      </main>
+
+      <footer className="flex items-center justify-between gap-3 px-5 py-4 text-[11px] text-zinc-500 sm:px-8">
+        <p>{t('login.footer')}</p>
+        <LocaleToggle />
+      </footer>
     </div>
   );
 }

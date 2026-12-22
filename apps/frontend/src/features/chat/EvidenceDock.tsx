@@ -277,7 +277,7 @@ export function EvidenceDock(props: Props) {
         aria-modal="true"
         aria-labelledby="evidence-title"
         tabIndex={-1}
-        className={`relative flex flex-col overflow-hidden border-line bg-popover shadow-2xl outline-none ${
+        className={`relative flex flex-col overflow-hidden border-line bg-popover shadow-float outline-none ${
           wide
             ? 'h-full w-[400px] max-w-[90vw] border-s'
             : 'max-h-[80vh] w-full rounded-t-2xl border'

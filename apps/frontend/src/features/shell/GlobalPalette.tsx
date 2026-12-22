@@ -217,17 +217,17 @@ export function GlobalPalette({ open, onClose, onNavigate, onAction }: Props) {
   let offset = 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[10vh]">
+    <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[8vh]">
       <div
         aria-hidden="true"
         onClick={onClose}
-        className="absolute inset-0 bg-black/60"
+        className="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
       />
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Search Nexus"
-        className="relative flex w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-line bg-popover shadow-2xl"
+        className="relative flex w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-line bg-popover shadow-float"
       >
         <div className="border-b border-line px-3 pb-2 pt-2.5">
           <div className="flex items-center gap-2">
@@ -263,7 +263,7 @@ export function GlobalPalette({ open, onClose, onNavigate, onAction }: Props) {
               aria-controls="palette-results"
               aria-activedescendant={selected?.id}
               placeholder="Search topics, pages, messages, sources and notes…"
-              className="w-full bg-transparent px-1 py-1.5 text-sm text-zinc-100 outline-none placeholder:text-zinc-600"
+              className="w-full bg-transparent px-1 py-2 text-[15px] text-zinc-100 outline-none placeholder:text-zinc-500"
             />
             <kbd className="hidden shrink-0 rounded border border-line px-1.5 py-0.5 font-mono text-[10px] text-zinc-500 sm:inline">
               esc

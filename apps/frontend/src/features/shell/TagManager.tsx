@@ -57,7 +57,7 @@ export function TagManager({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-label="Manage tags"
-        className="relative w-full max-w-md overflow-hidden rounded-2xl border border-line bg-popover shadow-2xl"
+        className="relative w-full max-w-md overflow-hidden rounded-2xl border border-line bg-popover shadow-float"
       >
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
           <div>

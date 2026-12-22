@@ -30,16 +30,15 @@ export function resolveTheme(
 }
 
 /**
- * No stored choice means dark. The portal was designed dark-first, and a
- * light-OS visitor getting a light interface before they asked for one would
- * be a silent redesign; `system` remains a deliberate choice.
+ * No stored choice follows the operating system. Light and dark are both
+ * complete palettes; the OS already knows which one the person expects.
  */
 function readPreference(): ThemePreference {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
-    return isThemePreference(stored) ? stored : 'dark';
+    return isThemePreference(stored) ? stored : 'system';
   } catch {
-    return 'dark';
+    return 'system';
   }
 }
 
@@ -58,6 +57,9 @@ export function applyTheme(
 ): void {
   if (typeof document === 'undefined') return;
   document.documentElement.dataset.theme = theme;
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', theme === 'light' ? '#ffffff' : '#09090b');
 }
 
 export function currentPreference(): ThemePreference {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   TUTOR_SESSION_MINUTES,
@@ -11,7 +11,6 @@ import { useTranslation } from '../../i18n';
 import { ProviderSetup } from '../onboarding/ProviderSetup';
 import { trpc } from '../../platform/trpc';
 import { IconArrowUp } from '../../components/Icons';
-import { NexusLockup } from '../../components/NexusLockup';
 import { useToast } from '../../components/Toast';
 import { toIsoDate, upcomingDays } from '../study/calendar-grid';
 
@@ -169,6 +168,7 @@ export function HomePage({
   // with the question still editable. The plan's topic is the default pick.
   const [question, setQuestion] = useState('');
   const [chosenTopicId, setChosenTopicId] = useState<string | null>(null);
+  const askRef = useRef<HTMLTextAreaElement>(null);
   const greetingWord = t(
     today.getHours() < 12
       ? 'home.greetingMorning'
@@ -226,16 +226,10 @@ export function HomePage({
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-6xl px-5 py-8 md:px-8">
-        <header className="flex flex-wrap items-center justify-between gap-4">
-          {/* The lockup from the README and brand kit, inlined so it follows
-              the theme: the wordmark is currentColor, the mark keeps the accent. */}
-          <NexusLockup
-            title="Nexus"
-            className="h-8 w-auto text-zinc-100 sm:h-9"
-          />
+        <header className="flex items-center justify-end">
           <button
             onClick={onCreateTopic}
-            className="rounded-xl border border-line px-4 py-2 text-sm text-zinc-300 transition-colors hover:bg-surface-hover hover:text-zinc-100"
+            className="rounded-full px-3 py-1.5 text-xs font-medium text-zinc-500 transition-colors hover:bg-surface-hover hover:text-zinc-100"
           >
             + {t('home.newTopic')}
           </button>
@@ -274,8 +268,8 @@ export function HomePage({
         )}
 
         {/* Greeting + one composer, the calm front door to a topic's chat. */}
-        <div className="mx-auto mt-8 max-w-3xl text-center sm:mt-11">
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-[2rem]">
+        <div className="mx-auto mt-5 max-w-3xl text-center sm:mt-8">
+          <h1 className="text-[1.75rem] font-semibold tracking-tight text-zinc-100 sm:text-[2.15rem]">
             {greeting}
           </h1>
           <p className="mt-1.5 text-sm text-zinc-500">{t('home.title')}</p>
@@ -305,6 +299,7 @@ export function HomePage({
                 </label>
                 <textarea
                   id="home-ask"
+                  ref={askRef}
                   rows={2}
                   value={question}
                   onChange={(event) => setQuestion(event.target.value)}
@@ -348,6 +343,27 @@ export function HomePage({
                   </button>
                 </div>
               </div>
+              {!question && (
+                <div className="mt-2.5 flex flex-wrap justify-center gap-1">
+                  {[
+                    t('home.suggestSummary'),
+                    t('home.suggestExplain'),
+                    t('home.suggestPractice'),
+                  ].map((suggestion) => (
+                    <button
+                      key={suggestion}
+                      type="button"
+                      onClick={() => {
+                        setQuestion(suggestion);
+                        requestAnimationFrame(() => askRef.current?.focus());
+                      }}
+                      className="rounded-full px-3 py-1.5 text-xs text-zinc-500 transition-colors hover:bg-surface-hover hover:text-zinc-200"
+                    >
+                      {suggestion}
+                    </button>
+                  ))}
+                </div>
+              )}
             </form>
           ) : (
             <section
@@ -427,7 +443,7 @@ export function HomePage({
               </button>
             </div>
           ) : primary ? (
-            <div className="mt-3 rounded-2xl border border-nexus-800/60 bg-nexus-600/[0.06] p-5 sm:p-6">
+            <div className="mt-3 rounded-2xl border border-line bg-surface p-5 shadow-[0_18px_46px_-34px_rgba(15,23,42,0.4)] sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h2 className="text-xl font-medium leading-snug tracking-tight text-zinc-100 sm:text-2xl">

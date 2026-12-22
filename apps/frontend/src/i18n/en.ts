@@ -38,8 +38,12 @@ export const en = {
     yourTopics: 'Your topics',
     openMenu: 'Open menu',
     mainNavigation: 'Main',
+    search: 'Search',
+    searchEverything: 'Search everything',
   },
   login: {
+    headingSignIn: 'Sign in to Nexus',
+    headingRegister: 'Create your Nexus account',
     subtitle: 'Sign in to your learning portal',
     subtitleRegister: 'Create an account to start learning',
     signIn: 'Sign in',
@@ -146,6 +150,9 @@ export const en = {
     askNoSources:
       'None of your topics has a source yet. Add one to ask a grounded question.',
     openTopics: 'Open Topics',
+    suggestSummary: 'Summarise the key points',
+    suggestExplain: 'Explain the hardest idea simply',
+    suggestPractice: 'What should I practise next?',
     title: 'What do you want to learn today?',
     subtitle:
       'Bring a book, a lecture, a web page or a picture. Ask questions, practise with exercises, and review what you want to remember — technology, languages, art, anything.',

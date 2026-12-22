@@ -180,7 +180,7 @@ export function NotificationsBell({
               top: position?.top ?? -9999,
               left: position?.left ?? -9999,
             }}
-            className="fixed z-50 w-80 max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl border border-line bg-popover shadow-2xl shadow-black/60 outline-none"
+            className="fixed z-50 w-80 max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl border border-line bg-popover shadow-float outline-none"
           >
             <div className="flex items-center justify-between gap-3 border-b border-line px-3 py-2.5">
               <div className="flex items-center gap-2">

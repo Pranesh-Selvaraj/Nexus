@@ -10,7 +10,7 @@ export function Panel({
 }) {
   return (
     <div
-      className={`rounded-2xl border border-zinc-800 bg-zinc-900/60 shadow-2xl shadow-black/40 backdrop-blur ${className}`}
+      className={`rounded-2xl border border-line bg-surface shadow-[0_18px_50px_-32px_rgba(15,23,42,0.35)] ${className}`}
     >
       {children}
     </div>

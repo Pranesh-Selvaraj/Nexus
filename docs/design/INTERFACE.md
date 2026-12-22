@@ -2,11 +2,28 @@
 
 Nexus should feel like a calm place to think, not a dashboard to operate. The interface is light-first, quiet, and built around one obvious next action at a time. This document records the principles behind recent interface work so future screens stay consistent.
 
+## 0. Theme and shades
+
+- With no stored preference, the theme follows the operating system. Explicit Dark, Light and System choices remain per device.
+- The light palette is a **white canvas** with a **soft gray navigation rail** (`#f7f8fa`), white surfaces, hairline borders (`#e4e7ec`), muted slate text and one accent. The zinc scale is role-mapped rather than literal: `zinc-950` is the page, `zinc-100` is primary text, `zinc-500/600` are secondary labels that must clear 4.5:1 on both white and the hover gray.
+- Dark keeps the same roles with deep neutral surfaces. State colours use light-theme values that clear AA on tinted chips and alerts, not only on white.
+- One soft floating shadow (`shadow-float`) is used for dialogs, menus, the palette and docks in both themes. Avoid heavy black halos and nested bordered boxes.
+- The sign-in and invitation screens are minimal centered forms on the bare canvas: brand at the top left, one heading, direct fields, one pill primary action and quiet footer links. No gradient stage or floating card.
+
 ## 1. A calm front door
 
 - Home opens with a time-of-day greeting and one centered **Ask anything about your sources…** composer. Pick a topic that has sources, type a question and press Enter: the topic's chat opens with the question in its composer, focused and editable — never sent automatically.
+- Three quiet suggestion chips sit under an empty composer; choosing one fills the composer and focuses it for editing. The Home header carries only a quiet **+ New topic** action — the brand lives in the rail, not as a second hero.
 - When no topic has a source, the composer becomes an honest empty state with a link to Topics. When no provider is ready, asking is unavailable and the owner sees the setup notice.
-- The study dashboard (Today's plan, daily goal, week strip, threads, recent sources) stays below the composer. The composer must not displace it.
+- The study dashboard (Today's plan as a white hairline card, daily goal, week strip, threads, recent sources) stays below the composer. The composer must not displace it.
+
+## 1a. Shell and secondary pages
+
+- The sidebar has one quiet row for **New topic** and one for **Search** (with its keyboard hint); Search opens the command palette. Destinations are plain icon-and-label rows with a soft rounded active state. Sections below a hairline list topics and recent chats.
+- **Topics** is a centered gallery: a quiet title and description, a pill search field, quiet import, one pill primary action, and white cards with a hairline footer row. Pack cards share the same surface.
+- **Notes** is a master-detail surface: the list sits on the rail gray; the editor is a centered white page. On a phone the list and editor swap (an explicit **← All notes** returns to the list), never squeezed side by side.
+- **Calendar** uses a 12-column month grid of white cells with soft borders, five white stat cards and a quiet day-detail rail. Category tabs and lens bars are segmented controls with a raised white active pill on gray.
+- **Chat** keeps the history column on the rail gray with a quiet **New chat** button; the active conversation is a white raised row. The composer is the only elevated surface in the workspace.
 
 ## 2. One surface, one accent
 

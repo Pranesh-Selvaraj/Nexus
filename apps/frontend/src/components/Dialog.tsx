@@ -101,7 +101,7 @@ export function Dialog({
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className={`relative w-full ${widthClassName} rounded-2xl border border-line bg-popover p-4 shadow-2xl`}
+        className={`relative w-full ${widthClassName} rounded-2xl border border-line bg-popover p-4 shadow-float`}
       >
         {children}
       </div>

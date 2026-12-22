@@ -54,7 +54,7 @@ export function TopicSearchDialog({
         role="dialog"
         aria-modal="true"
         aria-label="Search this topic"
-        className="relative w-full max-w-lg overflow-hidden rounded-2xl border border-line bg-popover shadow-2xl"
+        className="relative w-full max-w-lg overflow-hidden rounded-2xl border border-line bg-popover shadow-float"
       >
         <div className="flex items-center gap-2 border-b border-line px-3 py-2">
           <input

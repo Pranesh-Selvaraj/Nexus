@@ -156,43 +156,47 @@ export function NotesPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="border-b border-line px-4 py-3 lg:px-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="me-2 text-[15px] font-semibold text-zinc-100">
-            Notes
-          </h1>
-          <div className="relative min-w-0 flex-1 sm:max-w-sm">
-            <IconSearch className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
+      <header className="border-b border-line px-5 py-4 lg:px-8">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="me-2">
+            <h1 className="text-lg font-semibold tracking-tight text-zinc-100">
+              Notes
+            </h1>
+            <p className="mt-0.5 text-[11px] text-zinc-500">
+              {(notes.data?.length ?? 0) === 1
+                ? '1 note'
+                : `${notes.data?.length ?? 0} notes`}
+              {debouncedQuery
+                ? ` matching “${debouncedQuery}”`
+                : ' across your topics'}
+            </p>
+          </div>
+          <div className="relative min-w-0 flex-1 sm:max-w-md">
+            <IconSearch className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search every note"
               aria-label="Search notes"
-              className="w-full rounded-lg border border-line bg-surface-hover py-1.5 pe-3 ps-8 text-[13px] text-zinc-200 outline-none transition-colors placeholder:text-zinc-600 focus:border-nexus-500"
+              className="w-full rounded-full border border-line bg-surface py-2 pe-3.5 ps-9 text-[13px] text-zinc-200 outline-none transition-colors placeholder:text-zinc-500 focus:border-nexus-500"
             />
           </div>
           <button
             onClick={createNoteHere}
             disabled={createNote.isPending}
-            className="ms-auto flex items-center gap-1.5 rounded-lg bg-nexus-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-nexus-500 disabled:opacity-40"
+            className="ms-auto flex items-center gap-1.5 rounded-full bg-nexus-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-nexus-500 disabled:opacity-40"
           >
             <IconPlus className="h-3.5 w-3.5" />
             New note
           </button>
         </div>
-        <p className="mt-1.5 text-[11px] text-zinc-500">
-          {(notes.data?.length ?? 0) === 1
-            ? '1 note'
-            : `${notes.data?.length ?? 0} notes`}
-          {debouncedQuery
-            ? ` matching “${debouncedQuery}”`
-            : ' across your topics'}
-        </p>
       </header>
 
       <div className="flex min-h-0 flex-1">
-        {/* List */}
-        <div className="w-60 shrink-0 overflow-y-auto border-e border-line p-2 lg:w-72">
+        {/* List: full width on a phone until a note is opened. */}
+        <div
+          className={`${selectedId ? 'hidden md:block' : 'block'} w-full shrink-0 overflow-y-auto border-e border-line bg-rail p-2.5 md:w-64 lg:w-72`}
+        >
           {notes.isLoading && (
             <p className="px-2 py-1 text-[11px] text-zinc-600">
               Loading notes…
@@ -214,9 +218,9 @@ export function NotesPage() {
                 <button
                   key={note.id}
                   onClick={() => setSelectedId(note.id)}
-                  className={`block w-full rounded-lg px-2.5 py-1.5 text-start transition-colors ${
+                  className={`block w-full rounded-xl px-3 py-2 text-start transition-colors ${
                     note.id === selectedId
-                      ? 'bg-surface-hover'
+                      ? 'bg-surface shadow-sm ring-1 ring-line'
                       : 'hover:bg-surface-hover'
                   }`}
                 >
@@ -234,7 +238,9 @@ export function NotesPage() {
         </div>
 
         {/* Editor */}
-        <div className="min-w-0 flex-1 overflow-y-auto">
+        <div
+          className={`${selected ? 'block' : 'hidden md:block'} min-w-0 flex-1 overflow-y-auto`}
+        >
           {!selected && (
             <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
               <p className="text-sm text-zinc-300">
@@ -247,8 +253,15 @@ export function NotesPage() {
             </div>
           )}
           {selected && (
-            <div className="mx-auto max-w-3xl px-4 py-4 lg:px-6">
+            <div className="mx-auto max-w-3xl px-5 py-5 lg:px-8 lg:py-7">
               <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedId(null)}
+                  className="rounded-full border border-line px-2.5 py-1 text-[11px] text-zinc-400 transition-colors hover:bg-surface-hover md:hidden"
+                >
+                  ← All notes
+                </button>
                 <input
                   value={draftTitle}
                   onChange={(event) => {
@@ -256,12 +269,12 @@ export function NotesPage() {
                     scheduleSave(event.target.value, draftBody);
                   }}
                   aria-label="Note title"
-                  className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-1 py-1 text-[15px] font-semibold text-zinc-100 outline-none transition-colors hover:border-line focus:border-nexus-500"
+                  className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-1 py-1 text-lg font-semibold tracking-tight text-zinc-100 outline-none transition-colors hover:border-line focus:border-nexus-500"
                 />
                 <button
                   onClick={() => setPreview((on) => !on)}
                   aria-pressed={preview}
-                  className="rounded-lg border border-line px-2.5 py-1 text-[11px] text-zinc-400 transition-colors hover:bg-surface-hover"
+                  className="rounded-full border border-line px-3 py-1 text-[11px] text-zinc-400 transition-colors hover:bg-surface-hover"
                 >
                   {preview ? 'Edit' : 'Preview'}
                 </button>
@@ -273,7 +286,7 @@ export function NotesPage() {
                     }
                     setConfirmDelete(true);
                   }}
-                  className={`rounded-lg border px-2.5 py-1 text-[11px] transition-colors ${
+                  className={`rounded-full border px-3 py-1 text-[11px] transition-colors ${
                     confirmDelete
                       ? 'border-red-800 bg-red-950/40 text-red-300'
                       : 'border-line text-zinc-400 hover:bg-surface-hover'
@@ -299,7 +312,7 @@ export function NotesPage() {
 
               <div className="mt-3">
                 {preview ? (
-                  <div className="markdown-body rounded-xl border border-line bg-surface p-4">
+                  <div className="markdown-body rounded-2xl border border-line bg-surface p-5">
                     <Markdown content={draftBody || '_Empty note_'} />
                   </div>
                 ) : (
@@ -313,7 +326,7 @@ export function NotesPage() {
                     dir="auto"
                     placeholder="Write in Markdown — headings, lists, quotes, code."
                     rows={18}
-                    className="w-full rounded-xl border border-line bg-surface px-4 py-3 text-[13px] leading-relaxed text-zinc-200 outline-none transition-colors placeholder:text-zinc-600 focus:border-nexus-500"
+                    className="w-full rounded-2xl border border-line bg-surface px-5 py-4 text-[14px] leading-relaxed text-zinc-200 outline-none transition-colors placeholder:text-zinc-500 focus:border-nexus-500"
                   />
                 )}
               </div>

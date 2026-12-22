@@ -134,26 +134,29 @@ export function TopicsPage({ onOpenTopic, autoCreate = false }: Props) {
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto max-w-6xl px-5 py-8 md:px-8">
-        <header className="flex flex-wrap items-end justify-between gap-3">
+      <div className="mx-auto max-w-6xl px-5 py-9 md:px-10">
+        <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Your topics</h1>
-            <p className="mt-1 max-w-xl text-sm text-zinc-400">
+            <h1 className="text-2xl font-semibold tracking-tight">
+              Your topics
+            </h1>
+            <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-zinc-500">
               One topic per thing you are learning. Add sources, ask questions,
               generate practice and review what matters.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search topics"
-              className="w-44 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-200 placeholder:text-zinc-600 focus:border-nexus-500 focus:outline-none"
+              aria-label="Search topics"
+              className="w-48 rounded-full border border-line bg-surface px-4 py-2 text-sm text-zinc-200 placeholder:text-zinc-500 focus:border-nexus-500 focus:outline-none"
             />
             <button
               onClick={() => fileInput.current?.click()}
               disabled={importing}
-              className="rounded-xl border border-zinc-700 px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-800 disabled:opacity-40"
+              className="rounded-full px-3 py-2 text-xs font-medium text-zinc-500 transition-colors hover:bg-surface-hover hover:text-zinc-100 disabled:opacity-40"
             >
               {importing ? 'Importing...' : 'Import backup'}
             </button>
@@ -166,7 +169,7 @@ export function TopicsPage({ onOpenTopic, autoCreate = false }: Props) {
             />
             <button
               onClick={() => setCreating(true)}
-              className="rounded-xl bg-nexus-600 px-4 py-2 text-sm font-semibold text-white hover:bg-nexus-500"
+              className="rounded-full bg-nexus-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-nexus-500"
             >
               + New topic
             </button>
@@ -176,7 +179,7 @@ export function TopicsPage({ onOpenTopic, autoCreate = false }: Props) {
         {creating && (
           <form
             onSubmit={submit}
-            className="mt-5 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4"
+            className="mt-6 rounded-2xl border border-line bg-surface p-5 shadow-[0_18px_50px_-32px_rgba(15,23,42,0.35)]"
           >
             <h2 className="text-sm font-semibold text-zinc-200">New topic</h2>
             <fieldset className="mt-3">
@@ -191,9 +194,9 @@ export function TopicsPage({ onOpenTopic, autoCreate = false }: Props) {
                     onClick={() => setKind(option)}
                     aria-pressed={kind === option}
                     title={TOPIC_KIND_LABELS[option].hint}
-                    className={`rounded-lg border px-3 py-1.5 text-xs transition-colors ${
+                    className={`rounded-full border px-3 py-1.5 text-xs transition-colors ${
                       kind === option
-                        ? 'border-nexus-500 bg-nexus-600/20 text-nexus-200'
+                        ? 'border-nexus-500 bg-nexus-600/15 text-nexus-200'
                         : 'border-line text-zinc-400 hover:bg-surface-hover'
                     }`}
                   >
@@ -215,7 +218,7 @@ export function TopicsPage({ onOpenTopic, autoCreate = false }: Props) {
                   onChange={(event) => setName(event.target.value)}
                   placeholder="e.g. Linear algebra, Art history, German B1"
                   maxLength={80}
-                  className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-200 placeholder:text-zinc-600 focus:border-nexus-500 focus:outline-none"
+                  className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3.5 py-2 text-sm text-zinc-200 placeholder:text-zinc-500 focus:border-nexus-500 focus:outline-none"
                 />
               </label>
               <label className="text-[11px] text-zinc-500">
@@ -225,21 +228,21 @@ export function TopicsPage({ onOpenTopic, autoCreate = false }: Props) {
                   onChange={(event) => setDescription(event.target.value)}
                   placeholder="A goal, a course, an exam..."
                   maxLength={200}
-                  className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-200 placeholder:text-zinc-600 focus:border-nexus-500 focus:outline-none"
+                  className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3.5 py-2 text-sm text-zinc-200 placeholder:text-zinc-500 focus:border-nexus-500 focus:outline-none"
                 />
               </label>
               <div className="flex items-end gap-2">
                 <button
                   type="submit"
                   disabled={create.isPending || !name.trim()}
-                  className="rounded-lg bg-nexus-600 px-4 py-2 text-sm font-semibold text-white hover:bg-nexus-500 disabled:opacity-40"
+                  className="rounded-full bg-nexus-600 px-4 py-2 text-sm font-semibold text-white hover:bg-nexus-500 disabled:opacity-40"
                 >
                   {create.isPending ? 'Creating...' : 'Create'}
                 </button>
                 <button
                   type="button"
                   onClick={() => setCreating(false)}
-                  className="rounded-lg border border-zinc-700 px-3 py-2 text-xs text-zinc-400 hover:bg-zinc-800"
+                  className="rounded-full px-3 py-2 text-xs text-zinc-400 hover:bg-surface-hover"
                 >
                   Cancel
                 </button>
@@ -253,7 +256,7 @@ export function TopicsPage({ onOpenTopic, autoCreate = false }: Props) {
         )}
 
         {!overview.isLoading && topics.length === 0 && (
-          <div className="mt-8 rounded-2xl border border-dashed border-zinc-700 bg-zinc-900/30 p-10 text-center">
+          <div className="mt-8 rounded-3xl border border-dashed border-line bg-surface/60 p-12 text-center">
             <h2 className="text-lg font-semibold text-zinc-200">
               {query
                 ? 'No topic matches that search'
@@ -276,14 +279,14 @@ export function TopicsPage({ onOpenTopic, autoCreate = false }: Props) {
                 setMenuAnchor({ x: event.clientX, y: event.clientY });
                 setMenuFor(topic.id);
               }}
-              className="group flex flex-col rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 transition-colors hover:border-nexus-700/60"
+              className="group flex flex-col rounded-2xl border border-line bg-surface p-5 shadow-[0_14px_36px_-30px_rgba(15,23,42,0.35)] transition-all hover:border-nexus-500/40 hover:shadow-[0_18px_42px_-28px_rgba(79,70,229,0.28)]"
             >
               <button
                 onClick={() => onOpenTopic(topic.id)}
                 className="text-left"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <h2 className="min-w-0 truncate text-sm font-semibold text-zinc-100">
+                  <h2 className="min-w-0 truncate text-[15px] font-semibold text-zinc-100">
                     {topic.name}
                   </h2>
                   {topic.dueCount > 0 && (
@@ -292,11 +295,11 @@ export function TopicsPage({ onOpenTopic, autoCreate = false }: Props) {
                     </span>
                   )}
                 </div>
-                <p className="mt-1 line-clamp-2 min-h-[2.2em] text-[11px] leading-relaxed text-zinc-500">
+                <p className="mt-1.5 line-clamp-2 min-h-[2.5em] text-xs leading-relaxed text-zinc-500">
                   {topic.description ?? 'No description yet'}
                 </p>
               </button>
-              <div className="mt-3 flex items-center justify-between text-[11px] text-zinc-500">
+              <div className="mt-5 flex items-center justify-between border-t border-line pt-3 text-[11px] text-zinc-500">
                 <span>
                   {topic.documentCount} source
                   {topic.documentCount === 1 ? '' : 's'}
@@ -325,7 +328,7 @@ export function TopicsPage({ onOpenTopic, autoCreate = false }: Props) {
                   />
                   <button
                     onClick={() => onOpenTopic(topic.id)}
-                    className="rounded-lg bg-zinc-800 px-2.5 py-1 text-[11px] text-zinc-300 transition-colors hover:bg-zinc-700 hover:text-white"
+                    className="rounded-full border border-line px-3 py-1 text-[11px] text-zinc-300 transition-colors hover:bg-surface-hover hover:text-zinc-100"
                   >
                     Open →
                   </button>

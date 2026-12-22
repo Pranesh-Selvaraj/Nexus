@@ -41,7 +41,10 @@ test('searching a topic finds a source and a chat, and jumps to them', async ({
       .first(),
   ).toBeVisible({ timeout: 30_000 });
 
-  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page
+    .locator('#main-content')
+    .getByRole('button', { name: 'Search', exact: true })
+    .click();
   const dialog = page.getByRole('dialog', { name: 'Search this topic' });
   await expect(dialog).toBeVisible();
   await dialog.getByLabel('Search this topic').fill('hybrid');

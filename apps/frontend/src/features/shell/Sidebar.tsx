@@ -13,12 +13,14 @@ import {
   IconPlus,
   IconLanguage,
   IconLogout,
+  IconSearch,
   IconSettings,
   IconTopics,
 } from '../../components/Icons';
 import { availableLocales } from '../../i18n';
 import { logout } from '../../lib/auth';
 import { useTranslation } from '../../i18n';
+import { modifierLabel } from '../../platform/shortcuts';
 import { useSidebarCollapsed } from './useSidebarCollapsed';
 import {
   SIDEBAR_WIDTH_DEFAULT,
@@ -45,6 +47,8 @@ interface Props {
   onTopicDeleted: (topicId: string) => void;
   /** Open the topics gallery with the create form ready. */
   onNewTopic: () => void;
+  /** Open the command palette (search pages, topics, sources and notes). */
+  onOpenSearch?: () => void;
   /** Highlighted in the rail; null on any non-conversation route. */
   conversationId?: string | null;
   /** Open an app path (a notification's href), keeping the shell's routing. */
@@ -73,6 +77,7 @@ export function Sidebar({
   onOpenConversation,
   onTopicDeleted,
   onNewTopic,
+  onOpenSearch,
   conversationId = null,
   onOpenPath,
   onLoggedOut,
@@ -121,16 +126,16 @@ export function Sidebar({
 
   /** Icon-only row used when the rail is collapsed. */
   const navItemCompact = (active: boolean) =>
-    `flex w-full items-center justify-center rounded-lg py-2 transition-colors ${
+    `flex w-full items-center justify-center rounded-xl py-2.5 transition-colors ${
       active
         ? 'bg-surface-hover text-zinc-100'
         : 'text-zinc-400 hover:bg-surface-hover hover:text-zinc-100'
     }`;
 
   const navItem = (active: boolean) =>
-    `flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-start text-[13px] transition-colors ${
+    `flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-start text-[13px] transition-colors ${
       active
-        ? 'bg-surface-hover text-zinc-100'
+        ? 'bg-surface-hover font-medium text-zinc-100'
         : 'text-zinc-400 hover:bg-surface-hover hover:text-zinc-100'
     }`;
 
@@ -216,23 +221,44 @@ export function Sidebar({
         )}
       </div>
 
-      {/* The one primary action: a new topic. It is what people do most often
-          from the rail, so it is a button instead of a hidden plus. */}
-      <div className={collapsed ? 'px-2 pb-2' : 'px-2 pb-2'}>
+      {/* Two quiet actions above the destinations: start something new, or
+          search everything from the command palette. They read as rows, not
+          as boxed buttons, so the rail stays a map instead of a toolbar. */}
+      <div className="space-y-0.5 px-2 pb-2">
         <button
           type="button"
           onClick={onNewTopic}
           aria-label={t('home.newTopic')}
           title={collapsed ? t('home.newTopic') : undefined}
-          className={
-            collapsed
-              ? 'flex w-full items-center justify-center rounded-lg border border-line bg-surface py-2 text-zinc-300 transition-colors hover:bg-surface-hover hover:text-zinc-100'
-              : 'flex w-full items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-2 text-[13px] font-medium text-zinc-200 transition-colors hover:bg-surface-hover hover:text-zinc-100'
-          }
+          className={collapsed ? navItemCompact(false) : navItem(false)}
         >
-          <IconPlus className="h-3.5 w-3.5" />
+          <IconPlus className="h-4 w-4" />
           {!collapsed && t('home.newTopic')}
         </button>
+        {onOpenSearch && (
+          <button
+            type="button"
+            onClick={onOpenSearch}
+            aria-label={collapsed ? t('nav.searchEverything') : undefined}
+            title={collapsed ? t('nav.searchEverything') : undefined}
+            className={collapsed ? navItemCompact(false) : navItem(false)}
+          >
+            <IconSearch className="h-4 w-4" />
+            {!collapsed && (
+              <>
+                <span className="min-w-0 flex-1 truncate text-start">
+                  {t('nav.search')}
+                </span>
+                <kbd
+                  aria-hidden
+                  className="shrink-0 rounded-md border border-line px-1.5 py-0.5 font-sans text-[9px] font-medium text-zinc-500"
+                >
+                  {modifierLabel()} K
+                </kbd>
+              </>
+            )}
+          </button>
+        )}
       </div>
 
       {/* Destinations */}
@@ -296,7 +322,7 @@ export function Sidebar({
       {!collapsed && (
         // min-h-0 + overflow-hidden: the topic and chat lists scroll inside this
         // box instead of pushing their rows under the footer.
-        <div className="mt-5 flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div className="mt-4 flex min-h-0 flex-1 flex-col overflow-hidden border-t border-line/70 pt-3">
           <TopicList
             page={page}
             topicId={topicId}

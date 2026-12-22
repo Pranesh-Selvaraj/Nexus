@@ -7,9 +7,9 @@ const VARIANTS: Record<Variant, string> = {
   primary:
     'bg-nexus-600 font-semibold text-white hover:bg-nexus-500 disabled:opacity-40',
   secondary:
-    'border border-zinc-700 bg-zinc-900 text-zinc-200 hover:bg-zinc-800 disabled:opacity-40',
+    'border border-line bg-surface text-zinc-200 hover:bg-surface-hover disabled:opacity-40',
   ghost:
-    'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200 disabled:opacity-40',
+    'text-zinc-400 hover:bg-surface-hover hover:text-zinc-100 disabled:opacity-40',
 };
 
 const SIZES: Record<Size, string> = {
@@ -35,7 +35,7 @@ export function Button({
       {...props}
       disabled={props.disabled || loading}
       aria-busy={loading || undefined}
-      className={`inline-flex items-center justify-center gap-2 rounded-lg transition-colors ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-xl transition-colors ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
     >
       {loading && (
         <span

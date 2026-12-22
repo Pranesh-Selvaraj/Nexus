@@ -234,7 +234,7 @@ export function PopoverMenu({
               top: position?.top ?? -9999,
               left: position?.left ?? -9999,
             }}
-            className="fixed z-50 w-56 overflow-hidden rounded-xl border border-line bg-popover p-1 shadow-2xl shadow-black/60"
+            className="fixed z-50 w-56 overflow-hidden rounded-xl border border-line bg-popover p-1 shadow-float"
           >
             {header && (
               <div className="border-b border-line px-2.5 py-2">{header}</div>

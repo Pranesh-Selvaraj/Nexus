@@ -57,7 +57,7 @@ export function ModeSwitch<T extends string>({
       <div
         role="radiogroup"
         aria-label="Learning mode"
-        className="flex items-center gap-1 rounded-xl border border-line bg-surface p-1"
+        className="flex items-center gap-1 rounded-xl border border-line bg-rail p-1"
       >
         {modes.map((mode, index) => {
           const isActive = mode.id === active;
@@ -71,16 +71,16 @@ export function ModeSwitch<T extends string>({
               title={`${mode.hint}  ·  ${index + 1}`}
               className={`group relative flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                 isActive
-                  ? 'bg-nexus-600/20 text-nexus-100 ring-1 ring-inset ring-nexus-600/40'
+                  ? 'bg-surface text-zinc-100 shadow-sm ring-1 ring-line'
                   : 'text-zinc-400 hover:bg-surface-hover hover:text-zinc-200'
               }`}
             >
               {mode.label}
               <span
                 aria-hidden
-                className={`hidden rounded-[3px] border px-1 text-[8px] leading-[1.35] tabular-nums sm:inline-block ${
+                className={`hidden rounded-[4px] border px-1 text-[8px] leading-[1.35] tabular-nums sm:inline-block ${
                   isActive
-                    ? 'border-nexus-500/40 text-nexus-300/80'
+                    ? 'border-line text-zinc-500'
                     : 'border-line text-zinc-600'
                 }`}
               >

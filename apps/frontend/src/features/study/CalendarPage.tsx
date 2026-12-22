@@ -162,9 +162,9 @@ export function CalendarPage({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <header className="border-b border-line px-4 py-3 lg:px-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="me-1 text-[15px] font-semibold text-zinc-100">
+      <header className="border-b border-line px-5 py-4 lg:px-8">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="me-2 text-lg font-semibold tracking-tight text-zinc-100">
             {t('calendar.title')}
           </h1>
           <div className="flex items-center gap-1">
@@ -175,11 +175,11 @@ export function CalendarPage({
                 )
               }
               aria-label={t('calendar.previousMonth')}
-              className="rounded-lg border border-line p-1.5 text-zinc-400 transition-colors hover:bg-surface-hover"
+              className="rounded-full p-1.5 text-zinc-400 transition-colors hover:bg-surface-hover hover:text-zinc-100"
             >
               <IconChevronDown className="h-3.5 w-3.5 rotate-90" />
             </button>
-            <span className="min-w-[10rem] text-center text-[13px] font-medium text-zinc-200">
+            <span className="min-w-[10rem] text-center text-sm font-medium text-zinc-200">
               {monthLabel}
             </span>
             <button
@@ -189,7 +189,7 @@ export function CalendarPage({
                 )
               }
               aria-label={t('calendar.nextMonth')}
-              className="rounded-lg border border-line p-1.5 text-zinc-400 transition-colors hover:bg-surface-hover"
+              className="rounded-full p-1.5 text-zinc-400 transition-colors hover:bg-surface-hover hover:text-zinc-100"
             >
               <IconChevronDown className="h-3.5 w-3.5 -rotate-90" />
             </button>
@@ -198,7 +198,7 @@ export function CalendarPage({
                 setCursor(new Date(today.getFullYear(), today.getMonth(), 1));
                 setSelected(todayIso);
               }}
-              className="ms-1 rounded-lg border border-line px-2.5 py-1 text-[11px] text-zinc-400 transition-colors hover:bg-surface-hover"
+              className="ms-1 rounded-full border border-line px-3 py-1 text-[11px] text-zinc-400 transition-colors hover:bg-surface-hover hover:text-zinc-100"
             >
               {t('calendar.today')}
             </button>
@@ -210,7 +210,7 @@ export function CalendarPage({
               value={topicFilter}
               onChange={(event) => setTopicFilter(event.target.value)}
               aria-label={t('calendar.topicFilter')}
-              className="max-w-[14rem] rounded-lg border border-line bg-surface-hover px-2 py-1 text-[12px] text-zinc-200 outline-none focus:border-nexus-500"
+              className="max-w-[14rem] rounded-full border border-line bg-surface px-3 py-1.5 text-[12px] text-zinc-200 outline-none focus:border-nexus-500"
             >
               <option value="">{t('calendar.allTopics')}</option>
               {(topics.data ?? []).map((topic) => (
@@ -227,7 +227,7 @@ export function CalendarPage({
           {stats.map((stat) => (
             <div
               key={stat.label}
-              className="rounded-xl border border-line bg-surface px-3 py-2"
+              className="rounded-2xl border border-line bg-surface px-4 py-3 shadow-[0_12px_30px_-28px_rgba(15,23,42,0.35)]"
             >
               <dt className="text-[10px] uppercase tracking-wider text-zinc-500">
                 {stat.label}
@@ -273,10 +273,10 @@ export function CalendarPage({
                   onClick={() => setSelected(day.date)}
                   aria-label={label}
                   aria-pressed={isSelected}
-                  className={`group relative flex min-h-[84px] flex-col justify-between rounded-lg border p-1.5 text-start transition-colors ${
+                  className={`group relative flex min-h-[88px] flex-col justify-between rounded-xl border p-2 text-start transition-colors ${
                     isSelected
-                      ? 'border-nexus-500/70'
-                      : 'border-line hover:border-nexus-600/40'
+                      ? 'border-nexus-500/70 shadow-[0_0_0_2px_rgba(99,102,241,0.12)]'
+                      : 'border-line hover:border-nexus-500/40'
                   } ${HEAT[level]}`}
                 >
                   <span

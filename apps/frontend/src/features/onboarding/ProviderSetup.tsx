@@ -174,7 +174,7 @@ export function ProviderSetup({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-label="Set up a provider"
-        className="relative w-full max-w-xl overflow-hidden rounded-2xl border border-line bg-popover shadow-2xl"
+        className="relative w-full max-w-xl overflow-hidden rounded-2xl border border-line bg-popover shadow-float"
       >
         <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-3">
           <div>

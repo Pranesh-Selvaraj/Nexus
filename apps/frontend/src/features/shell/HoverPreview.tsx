@@ -119,7 +119,7 @@ export function HoverPreview({
             role="dialog"
             aria-label={label}
             style={{ top: position.top, left: position.left }}
-            className="pointer-events-none fixed z-50 w-72 rounded-xl border border-line bg-popover p-3 shadow-2xl"
+            className="pointer-events-none fixed z-50 w-72 rounded-xl border border-line bg-popover p-3 shadow-float"
           >
             {content()}
           </div>,

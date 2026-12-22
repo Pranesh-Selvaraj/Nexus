@@ -120,22 +120,24 @@
 :root[data-theme='light'] {
   color-scheme: light;
 
-  --color-rail: #ffffff;
+  --color-rail: #f7f8fa;
   --color-popover: #ffffff;
   --color-surface: #ffffff;
-  --color-surface-hover: #f1f3f7;
-  --color-line: #dfe3ea;
+  --color-surface-hover: #f1f3f6;
+  --color-line: #e4e7ec;
 
-  --color-zinc-950: #f6f7f9;
-  --color-zinc-900: #eef0f4;
-  --color-zinc-800: #e2e6ec;
-  --color-zinc-700: #cfd5df;
-  --color-zinc-600: #5b6170;
-  --color-zinc-500: #62687a;
-  --color-zinc-400: #4b5563;
-  --color-zinc-300: #374151;
-  --color-zinc-200: #1f2430;
-  --color-zinc-100: #111318;
+  /* White canvas, paper-white cards and a quiet gray navigation rail. The
+     scale is role-mapped rather than literal: 950 is the page, 100 is text. */
+  --color-zinc-950: #ffffff;
+  --color-zinc-900: #fafafa;
+  --color-zinc-800: #eceef2;
+  --color-zinc-700: #d5dae2;
+  --color-zinc-600: #5d6675;
+  --color-zinc-500: #5f6878;
+  --color-zinc-400: #475467;
+  --color-zinc-300: #344054;
+  --color-zinc-200: #1d2939;
+  --color-zinc-100: #101828;
 
   --color-nexus-100: var(--accent-800);
   --color-nexus-200: var(--accent-700);
@@ -191,6 +193,12 @@
 :root[data-theme='light'] .hljs-template-variable,
 :root[data-theme='light'] .hljs-tag {
   color: #116329;
+}
+
+/* One elevation for floating surfaces (palette, docks, menus, dialogs). The
+   shadow is soft and neutral in both themes instead of a black halo. */
+@utility shadow-float {
+  box-shadow: 0 18px 50px -24px rgb(15 23 42 / 0.35);
 }
 
 html,
