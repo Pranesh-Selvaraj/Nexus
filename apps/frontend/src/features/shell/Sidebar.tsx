@@ -10,7 +10,7 @@ import {
   IconCalendar,
   IconHome,
   IconNotes,
-  IconPlus,
+  IconPencil,
   IconLanguage,
   IconLogout,
   IconSearch,
@@ -20,7 +20,6 @@ import {
 import { availableLocales } from '../../i18n';
 import { logout } from '../../lib/auth';
 import { useTranslation } from '../../i18n';
-import { modifierLabel } from '../../platform/shortcuts';
 import { useSidebarCollapsed } from './useSidebarCollapsed';
 import {
   SIDEBAR_WIDTH_DEFAULT,
@@ -126,17 +125,17 @@ export function Sidebar({
 
   /** Icon-only row used when the rail is collapsed. */
   const navItemCompact = (active: boolean) =>
-    `flex w-full items-center justify-center rounded-xl py-2.5 transition-colors ${
+    `flex h-9 w-full items-center justify-center rounded-lg transition-colors ${
       active
         ? 'bg-surface-hover text-zinc-100'
-        : 'text-zinc-400 hover:bg-surface-hover hover:text-zinc-100'
+        : 'text-zinc-500 hover:bg-surface-hover hover:text-zinc-100'
     }`;
 
   const navItem = (active: boolean) =>
-    `flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-start text-[13px] transition-colors ${
+    `flex h-8 w-full items-center gap-2.5 rounded-lg px-3 text-start text-sm transition-colors ${
       active
-        ? 'bg-surface-hover font-medium text-zinc-100'
-        : 'text-zinc-400 hover:bg-surface-hover hover:text-zinc-100'
+        ? 'bg-surface-hover text-zinc-100'
+        : 'text-zinc-500 hover:bg-surface-hover hover:text-zinc-100'
     }`;
 
   const displayName = user.name ?? user.email;
@@ -172,18 +171,37 @@ export function Sidebar({
       ref={asideRef}
       aria-label="Sidebar"
       style={{ width }}
-      className={`relative flex h-full min-h-0 shrink-0 flex-col border-e border-line bg-rail ${
+      className={`relative flex h-full min-h-0 shrink-0 flex-col bg-rail ${
         resizing ? '' : 'transition-[width] duration-150'
       }`}
     >
-      {/* Brand: mark + name, one click home. The wordmark used to appear a
-          second time at the foot of the rail; one brand per column is enough. */}
-      <div
-        className={`flex items-center py-3 ${
-          collapsed ? 'flex-col gap-1.5 px-2' : 'justify-between gap-2 px-3'
-        }`}
-      >
-        {!collapsed && (
+      {/* Top row: Nexus mark and name with notifications and the layout
+          control when expanded; the mark alone opens Home when compact. */}
+      {collapsed ? (
+        <div className="flex shrink-0 flex-col items-center gap-0.5 px-2 py-2">
+          <button
+            type="button"
+            onClick={() => onNavigate('home')}
+            aria-label={appName}
+            title={appName}
+            className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-surface-hover"
+          >
+            <NexusLogo className="h-4 w-[28px] shrink-0 text-nexus-400" />
+          </button>
+          {!onClose && (
+            <button
+              onClick={toggleCollapsed}
+              aria-label={t('nav.expandSidebar')}
+              aria-pressed
+              title={t('nav.expandSidebar')}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-surface-hover hover:text-zinc-100"
+            >
+              <IconPanelLeft className="h-4 w-4 rotate-180" />
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-2.5">
           <button
             onClick={() => onNavigate('home')}
             className="flex min-w-0 items-center gap-2 rounded-lg py-0.5 text-start"
@@ -194,37 +212,32 @@ export function Sidebar({
               {appName}
             </span>
           </button>
-        )}
-        {onClose ? (
-          <button
-            onClick={onClose}
-            className="rounded-lg border border-line px-2 py-1 text-[11px] text-zinc-400 md:hidden"
-          >
-            {t('common.close')}
-          </button>
-        ) : (
-          <button
-            onClick={toggleCollapsed}
-            aria-label={
-              collapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')
-            }
-            aria-pressed={collapsed}
-            title={
-              collapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')
-            }
-            className="rounded-md p-1.5 text-zinc-500 transition-colors hover:bg-surface-hover hover:text-zinc-200"
-          >
-            <IconPanelLeft
-              className={`h-4 w-4 transition-transform ${collapsed ? 'rotate-180' : ''}`}
-            />
-          </button>
-        )}
-      </div>
+          <div className="flex shrink-0 items-center gap-0.5">
+            {!onClose && <NotificationsBell onNavigate={openHref} iconOnly />}
+            {onClose ? (
+              <button
+                onClick={onClose}
+                className="rounded-lg px-2 py-1 text-[11px] text-zinc-500 transition-colors hover:bg-surface-hover hover:text-zinc-100 md:hidden"
+              >
+                {t('common.close')}
+              </button>
+            ) : (
+              <button
+                onClick={toggleCollapsed}
+                aria-label={t('nav.collapseSidebar')}
+                aria-pressed={false}
+                title={t('nav.collapseSidebar')}
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-surface-hover hover:text-zinc-100"
+              >
+                <IconPanelLeft className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
-      {/* Two quiet actions above the destinations: start something new, or
-          search everything from the command palette. They read as rows, not
-          as boxed buttons, so the rail stays a map instead of a toolbar. */}
-      <div className="space-y-0.5 px-2 pb-2">
+      {/* Quick actions: plain rows, no boxes or shortcut badges. */}
+      <div className="space-y-0.5 px-2">
         <button
           type="button"
           onClick={onNewTopic}
@@ -232,7 +245,7 @@ export function Sidebar({
           title={collapsed ? t('home.newTopic') : undefined}
           className={collapsed ? navItemCompact(false) : navItem(false)}
         >
-          <IconPlus className="h-4 w-4" />
+          <IconPencil className="h-4 w-4" />
           {!collapsed && t('home.newTopic')}
         </button>
         {onOpenSearch && (
@@ -245,24 +258,19 @@ export function Sidebar({
           >
             <IconSearch className="h-4 w-4" />
             {!collapsed && (
-              <>
-                <span className="min-w-0 flex-1 truncate text-start">
-                  {t('nav.search')}
-                </span>
-                <kbd
-                  aria-hidden
-                  className="shrink-0 rounded-md border border-line px-1.5 py-0.5 font-sans text-[9px] font-medium text-zinc-500"
-                >
-                  {modifierLabel()} K
-                </kbd>
-              </>
+              <span className="min-w-0 flex-1 truncate text-start">
+                {t('nav.search')}
+              </span>
             )}
           </button>
         )}
       </div>
 
       {/* Destinations */}
-      <nav className="space-y-0.5 px-2" aria-label={t('nav.mainNavigation')}>
+      <nav
+        className="mt-1 space-y-0.5 px-2"
+        aria-label={t('nav.mainNavigation')}
+      >
         <button
           className={
             collapsed
@@ -322,12 +330,13 @@ export function Sidebar({
       {!collapsed && (
         // min-h-0 + overflow-hidden: the topic and chat lists scroll inside this
         // box instead of pushing their rows under the footer.
-        <div className="mt-4 flex min-h-0 flex-1 flex-col overflow-hidden border-t border-line/70 pt-3">
+        <div className="mt-4 flex min-h-0 flex-1 flex-col overflow-hidden">
           <TopicList
             page={page}
             topicId={topicId}
             onOpenTopic={onOpenTopic}
             onDeleted={onTopicDeleted}
+            onNewTopic={onNewTopic}
           />
           <RecentChats
             onOpenConversation={onOpenConversation}
@@ -336,10 +345,10 @@ export function Sidebar({
         </div>
       )}
 
-      {/* Account + bell share one footer band: two bordered rows for two
-          single buttons was a lot of rail for very little. mt-auto keeps it at
-          the bottom when the lists are hidden (collapsed rail). */}
-      <div className="mt-auto border-t border-line p-2">
+      {/* Bottom band: the account row alone when expanded (notifications live
+          beside the collapse control at the top); bell + avatar on the compact
+          rail. */}
+      <div className="mt-auto p-2">
         <div
           className={
             collapsed
@@ -382,7 +391,7 @@ export function Sidebar({
                 className={`flex min-w-0 items-center rounded-lg text-start transition-colors ${
                   collapsed
                     ? 'w-full justify-center p-1.5'
-                    : 'flex-1 gap-2 px-1.5 py-1.5'
+                    : 'flex-1 gap-2.5 px-2 py-1.5'
                 } ${open ? 'bg-surface-hover' : 'hover:bg-surface-hover'}`}
               >
                 <span
@@ -392,13 +401,8 @@ export function Sidebar({
                   {displayName[0]?.toUpperCase()}
                 </span>
                 {!collapsed && (
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[12px] text-zinc-200">
-                      {displayName}
-                    </span>
-                    <span className="block truncate text-[10px] text-zinc-500">
-                      {user.email}
-                    </span>
+                  <span className="min-w-0 flex-1 truncate text-[13px] text-zinc-300">
+                    {displayName}
                   </span>
                 )}
                 {!collapsed && (
@@ -407,11 +411,9 @@ export function Sidebar({
               </button>
             )}
           />
-          <NotificationsBell
-            onNavigate={openHref}
-            collapsed={collapsed}
-            iconOnly={!collapsed}
-          />
+          {collapsed && (
+            <NotificationsBell onNavigate={openHref} collapsed iconOnly />
+          )}
         </div>
       </div>
 

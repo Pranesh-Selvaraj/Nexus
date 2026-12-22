@@ -14,7 +14,7 @@ function escapeRegExp(value: string): string {
 }
 
 function railOf(page: Page) {
-  return page.locator('aside').filter({ hasText: 'Your topics' });
+  return page.getByRole('complementary', { name: 'Sidebar' });
 }
 
 async function topicRow(page: Page, name: string) {
@@ -61,7 +61,7 @@ test('a topic can be renamed and deleted from the rail', async ({ page }) => {
   await expect(await topicRow(page, renamed)).toBeVisible({ timeout: 15_000 });
   // Exact text: "old name" is a prefix of "old name renamed".
   await expect(
-    page.locator('aside').filter({ hasText: 'Your topics' }).getByText(name, {
+    railOf(page).getByText(name, {
       exact: true,
     }),
   ).toHaveCount(0);

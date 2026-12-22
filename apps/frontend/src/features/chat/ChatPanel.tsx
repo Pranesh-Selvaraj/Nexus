@@ -25,6 +25,7 @@ import {
   playAnswerChime,
 } from '../../platform/answer-alerts';
 import { trpc } from '../../platform/trpc';
+import { useChatPreferences } from '../../platform/chat-preferences';
 import { ReadAloudPlayer } from '../voice/ReadAloudPlayer';
 import { MicControl } from '../voice/MicControl';
 
@@ -117,7 +118,8 @@ export function ChatPanel({
   }, [grounded, onGroundedChange]);
   // Per-conversation model overrides (issue #135). Empty means "follow the
   // instance default", which is what the server does when the field is absent.
-  const [model, setModel] = useState('');
+  const [chatPrefs, setChatPreferences] = useChatPreferences();
+  const [model, setModel] = useState(chatPrefs.model);
   // Comparing models: two or more, chosen from the same list the model picker
   // uses. The comparison is transient — see `ComparePanel`.
   const [compareModels, setCompareModels] = useState<string[]>([]);
@@ -152,7 +154,9 @@ export function ChatPanel({
     /** Sent through the normal path after "Keep this answer". */
     keepModel: string | null;
   } | null>(null);
-  const [reasoningEffort, setReasoningEffort] = useState('');
+  const [reasoningEffort, setReasoningEffort] = useState(
+    chatPrefs.reasoningEffort,
+  );
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const modelOptions = trpc.chat.modelOptions.useQuery(undefined, {
     staleTime: 60_000,
@@ -322,8 +326,12 @@ export function ChatPanel({
   const [prevSelectionKey, setPrevSelectionKey] = useState(selectionKey);
   if (prevSelectionKey !== selectionKey) {
     setPrevSelectionKey(selectionKey);
-    setModel(savedConversation?.model ?? '');
-    setReasoningEffort(savedConversation?.reasoningEffort ?? '');
+    // A conversation's own override wins; otherwise the per-device preference
+    // chosen on Home, in another chat or in Settings applies here too.
+    setModel(savedConversation?.model ?? chatPrefs.model);
+    setReasoningEffort(
+      savedConversation?.reasoningEffort ?? chatPrefs.reasoningEffort,
+    );
     setGrounded(savedConversation?.grounded ?? true);
   }
 
@@ -675,6 +683,10 @@ export function ChatPanel({
   function chooseModel(nextModel: string, nextEffort?: string) {
     setModel(nextModel);
     setReasoningEffort(nextEffort ?? '');
+    setChatPreferences({
+      model: nextModel,
+      reasoningEffort: nextEffort ?? '',
+    });
     setModelPickerOpen(false);
     // An existing conversation remembers the choice; a new or temporary one
     // carries it in the next request.

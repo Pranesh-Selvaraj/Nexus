@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { useAvailableLocales, useTranslation } from '../../i18n';
 import { LocaleToggle } from '../../components/LocaleToggle';
 import { trpc } from '../../platform/trpc';
+import { useChatPreferences } from '../../platform/chat-preferences';
 import { useMediaQuery } from '../../platform/useMediaQuery';
 import { modifierLabel, SHORTCUTS } from '../../platform/shortcuts';
 import { useThemePreference, type ThemePreference } from '../../platform/theme';
@@ -49,6 +50,22 @@ import {
   type SectionId,
 } from './sections';
 
+// Curated rail: the settings a learner or owner actually uses day to day.
+// Low-value operator knobs (chunk weights, queue admin, storage quotas,
+// branding, OCR internals) stay in the registry and API but leave the page
+// uncluttered.
+const VISIBLE_SECTIONS: readonly SectionId[] = [
+  'models',
+  'retrieval',
+  'usage',
+  'access',
+  'chat',
+  'tutor',
+  'personalization',
+  'notifications',
+  'appearance',
+];
+
 /**
  * Settings, grouped by the decision they govern rather than by the module that
  * happens to own the key. The rail is a category picker: selecting one shows
@@ -65,6 +82,8 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
   const packs = useAvailableLocales();
   const utils = trpc.useUtils();
   const settings = trpc.settings.list.useQuery(undefined);
+  const modelOptions = trpc.chat.modelOptions.useQuery(undefined);
+  const [chatPrefs, setChatPreferences] = useChatPreferences();
   const updateSetting = trpc.settings.update.useMutation({
     onSuccess: () => void utils.settings.list.invalidate(),
   });
@@ -264,6 +283,7 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
   const CARD_SECTIONS = useMemo(
     () =>
       new Set<SectionId>([
+        'chat',
         'jobs',
         'access',
         'notifications',
@@ -282,6 +302,7 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
         description: t(section.descriptionKey),
         settings: grouped.get(section.id) ?? [],
       }))
+        .filter((entry) => VISIBLE_SECTIONS.includes(entry.section.id))
         // A section with neither rows nor a card has nothing to show (e.g.
         // "Other" when every key is categorised).
         .filter(
@@ -382,6 +403,13 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
 
   const activeSection =
     sections.find((entry) => entry.section.id === active) ?? sections[0];
+
+  const models = modelOptions.data?.models ?? [];
+  const chosenModel = models.find((model) => model.id === chatPrefs.model);
+  const effortValues = chosenModel?.reasoning?.values ?? [];
+  const effectiveEffort = effortValues.includes(chatPrefs.reasoningEffort)
+    ? chatPrefs.reasoningEffort
+    : (chosenModel?.reasoning?.default ?? effortValues[0] ?? '');
 
   const secretSetupMissing = data.some(
     (s) => s.def.type === 'secret' && !s.secretConfigured,
@@ -526,6 +554,108 @@ export function SettingsPanel({ onBack }: { onBack?: () => void } = {}) {
                     ) : undefined
                   }
                 >
+                  {section.id === 'chat' && (
+                    <>
+                      <div>
+                        <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
+                          <div className="min-w-0">
+                            <p className="text-xs text-zinc-200">
+                              Default model
+                            </p>
+                            <p className="-mt-0.5 text-[11px] leading-[1.45] text-zinc-500">
+                              Used on Home, in every new chat and anywhere you
+                              ask until you choose another. A saved conversation
+                              keeps its own choice.
+                            </p>
+                          </div>
+                          <select
+                            aria-label="Default model"
+                            value={chatPrefs.model}
+                            onChange={(event) => {
+                              const nextModel = event.target.value;
+                              const reasoning = models.find(
+                                (model) => model.id === nextModel,
+                              )?.reasoning;
+                              setChatPreferences({
+                                model: nextModel,
+                                reasoningEffort:
+                                  reasoning?.default ??
+                                  reasoning?.values[0] ??
+                                  '',
+                              });
+                            }}
+                            className="w-full max-w-[18rem] rounded-lg border border-line bg-surface-hover px-2.5 py-1.5 text-xs text-zinc-200 outline-none focus:border-nexus-500 sm:w-[260px] sm:shrink-0"
+                          >
+                            <option value="">Instance default</option>
+                            {chatPrefs.model &&
+                              !models.some(
+                                (model) => model.id === chatPrefs.model,
+                              ) && (
+                                <option value={chatPrefs.model}>
+                                  {chatPrefs.model}
+                                </option>
+                              )}
+                            {models.map((model) => (
+                              <option key={model.id} value={model.id}>
+                                {model.label ?? model.id}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        {effortValues.length > 0 && (
+                          <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
+                            <div className="min-w-0">
+                              <p className="text-xs text-zinc-200">
+                                Thinking effort
+                              </p>
+                              <p className="-mt-0.5 text-[11px] leading-[1.45] text-zinc-500">
+                                How long this model may think before answering.
+                                Only models whose provider declares reasoning
+                                support show this control.
+                              </p>
+                            </div>
+                            <select
+                              aria-label="Thinking effort"
+                              value={effectiveEffort}
+                              onChange={(event) =>
+                                setChatPreferences({
+                                  reasoningEffort: event.target.value,
+                                })
+                              }
+                              className="w-full max-w-[18rem] rounded-lg border border-line bg-surface-hover px-2.5 py-1.5 text-xs capitalize text-zinc-200 outline-none focus:border-nexus-500 sm:w-[260px] sm:shrink-0"
+                            >
+                              {effortValues.map((value) => (
+                                <option key={value} value={value}>
+                                  {value}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+                      </div>
+
+                      <SettingsCard
+                        title="Reply style"
+                        description="Applies to new conversations unless the conversation overrides it."
+                      >
+                        {fields(['chat.persona', 'chat.followUps'])}
+                      </SettingsCard>
+
+                      <SettingsCard
+                        title="Attachments"
+                        description="Pictures, files and web pages travel with the question."
+                      >
+                        <div className="py-3 text-[11px] leading-[1.45] text-zinc-500">
+                          In a topic chat, the paperclip adds a file or web page
+                          to the topic, the image button attaches up to four
+                          library images for vision-capable models, and the
+                          microphone turns speech into the question.
+                        </div>
+                      </SettingsCard>
+                    </>
+                  )}
+
                   {section.id === 'models' && (
                     <>
                       <SettingsCard

@@ -55,13 +55,24 @@ test('home stage: compact rail, centered lockup, one gesture reveals the dashboa
   expect(tabTop).toBeLessThanOrEqual(2);
   await expect(page.getByRole('region', { name: 'Today' })).toBeVisible();
 
-  // A single downward wheel tick at the top does the same after a reload.
+  // One Up-arrow at the dashboard boundary returns to the Home hero.
+  await page.keyboard.press('ArrowUp');
+  await expect
+    .poll(() => scroller.evaluate((el) => Math.round(el.scrollTop)))
+    .toBeLessThan(5);
+
+  // A single downward wheel tick at the top does the same after a reload,
+  // and one upward wheel tick from the dashboard boundary goes back up.
   await page.reload({ waitUntil: 'networkidle' });
   await page.mouse.move(720, 500);
   await page.mouse.wheel(0, 8);
   await expect
     .poll(() => scroller.evaluate((el) => Math.round(el.scrollTop)))
     .toBeGreaterThan(300);
+  await page.mouse.wheel(0, -8);
+  await expect
+    .poll(() => scroller.evaluate((el) => Math.round(el.scrollTop)))
+    .toBeLessThan(5);
 
   // The top-bar action creates a topic from Home.
   await page

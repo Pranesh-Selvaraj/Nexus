@@ -12,6 +12,7 @@
  */
 export type SectionId =
   | 'models'
+  | 'chat'
   | 'retrieval'
   | 'tutor'
   | 'personalization'
@@ -70,6 +71,16 @@ export const SECTIONS: readonly SectionDef[] = [
       'model provider endpoint api key key base url temperature embedding dimensions chat preset ollama openai groq openrouter jina mistral lm studio opencode',
   },
   {
+    id: 'chat',
+    navGroup: 'learning',
+    scope: 'personal',
+    titleKey: 'settings.sections.chat.title',
+    descriptionKey: 'settings.sections.chat.description',
+    matches: ['chat.'],
+    searchTerms:
+      'chat model thinking effort reasoning persona follow up suggestions attachments reply style',
+  },
+  {
     id: 'retrieval',
     navGroup: 'learning',
     scope: 'instance',
@@ -85,7 +96,7 @@ export const SECTIONS: readonly SectionDef[] = [
     scope: 'instance',
     titleKey: 'settings.sections.tutor.title',
     descriptionKey: 'settings.sections.tutor.description',
-    matches: ['chat.', 'prompt.', 'study.'],
+    matches: ['prompt.', 'study.'],
     searchTerms:
       'persona tutor system prompt answer style behaviour daily goal reviews streak',
   },

@@ -311,10 +311,15 @@ export const en = {
         description:
           'How documents are split, what an answer retrieves, and how the sources are ranked.',
       },
+      chat: {
+        title: 'Chat & models',
+        description:
+          'The model and thinking effort used everywhere you ask, plus the shape of a reply.',
+      },
       tutor: {
         title: 'Tutor & prompts',
         description:
-          'The voice Nexus answers in and the instructions it follows.',
+          'The study plan, review pacing and the instructions Nexus follows.',
       },
       personalization: {
         title: 'Personalization',

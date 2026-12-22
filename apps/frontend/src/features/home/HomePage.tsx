@@ -9,7 +9,10 @@ import {
 
 import { useTranslation } from '../../i18n';
 import { ProviderSetup } from '../onboarding/ProviderSetup';
+import { ComposerSources } from '../chat/ComposerSources';
+import { MicControl } from '../voice/MicControl';
 import { trpc } from '../../platform/trpc';
+import { useChatPreferences } from '../../platform/chat-preferences';
 import { IconArrowUp, IconChevronDown } from '../../components/Icons';
 import { NexusLockup } from '../../components/NexusLockup';
 import { useToast } from '../../components/Toast';
@@ -67,6 +70,9 @@ export function HomePage({
   const overview = trpc.dashboard.overview.useQuery(undefined);
   const data = overview.data;
   const recentChats = trpc.chat.recent.useQuery(undefined);
+  const modelOptions = trpc.chat.modelOptions.useQuery(undefined);
+  const voiceConfig = trpc.voice.config.useQuery(undefined);
+  const [chatPrefs, setChatPreferences] = useChatPreferences();
   const plan = trpc.tutor.today.useQuery(undefined);
   const planData = plan.data;
   const primary: TutorPlanItem | undefined = planData?.items[0];
@@ -198,6 +204,15 @@ export function HomePage({
   const providerMissing =
     connections.isSuccess &&
     connections.data.roles.every((role) => !role.ready);
+  const models = modelOptions.data?.models ?? [];
+  const chosenModel =
+    chatPrefs.model && !models.some((model) => model.id === chatPrefs.model)
+      ? undefined
+      : models.find((model) => model.id === chatPrefs.model);
+  const effortValues = chosenModel?.reasoning?.values ?? [];
+  const effectiveEffort = effortValues.includes(chatPrefs.reasoningEffort)
+    ? chatPrefs.reasoningEffort
+    : (chosenModel?.reasoning?.default ?? effortValues[0] ?? '');
 
   function submitQuestion(): void {
     const trimmed = question.trim();
@@ -225,10 +240,38 @@ export function HomePage({
       scroller.scrollTo({ top, behavior: reduced ? 'auto' : 'smooth' });
     };
     const atTop = () => scroller.scrollTop <= 2;
+    const dashboardOffset = () => {
+      const target = dashboardRef.current;
+      if (!target) return Number.POSITIVE_INFINITY;
+      return (
+        target.getBoundingClientRect().top -
+        scroller.getBoundingClientRect().top +
+        scroller.scrollTop
+      );
+    };
+    const atDashboardStart = () =>
+      Math.abs(scroller.scrollTop - dashboardOffset()) <= 2;
+    const scrollToHero = () => {
+      const reduced =
+        typeof matchMedia === 'function' &&
+        matchMedia('(prefers-reduced-motion: reduce)').matches;
+      scroller.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+    };
     const onWheel = (event: WheelEvent) => {
-      if (event.ctrlKey || !atTop() || event.deltaY <= 0) return;
-      event.preventDefault();
-      scrollToDashboard();
+      if (event.ctrlKey) return;
+      if (event.deltaY > 0 && atTop()) {
+        event.preventDefault();
+        scrollToDashboard();
+      } else if (
+        event.deltaY < 0 &&
+        scroller.scrollTop > 2 &&
+        (atDashboardStart() || scroller.scrollTop <= dashboardOffset() + 2)
+      ) {
+        // One upward wheel gesture at (or while travelling to) the dashboard
+        // returns to the Home hero, mirroring the one-gesture reveal.
+        event.preventDefault();
+        scrollToHero();
+      }
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (
@@ -240,7 +283,6 @@ export function HomePage({
       ) {
         return;
       }
-      if (event.key !== 'ArrowDown' && event.key !== 'PageDown') return;
       const target = event.target as HTMLElement | null;
       const tag = target?.tagName;
       if (
@@ -251,9 +293,16 @@ export function HomePage({
       ) {
         return;
       }
-      if (!atTop()) return;
-      event.preventDefault();
-      scrollToDashboard();
+      if (event.key === 'ArrowDown' || event.key === 'PageDown') {
+        if (!atTop()) return;
+        event.preventDefault();
+        scrollToDashboard();
+      } else if (event.key === 'ArrowUp' || event.key === 'PageUp') {
+        // One Up / PageUp from the dashboard always returns to the Home hero.
+        if (scroller.scrollTop <= 2) return;
+        event.preventDefault();
+        scrollToHero();
+      }
     };
     scroller.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('keydown', onKeyDown);
@@ -396,15 +445,87 @@ export function HomePage({
                         ))}
                       </select>
                     </label>
-                    <button
-                      type="submit"
-                      disabled={!question.trim() || !askTopicId}
-                      aria-label={t('home.askSend')}
-                      title={t('home.askSend')}
-                      className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-100 text-zinc-950 transition-[opacity,background-color] hover:opacity-90 disabled:cursor-not-allowed disabled:bg-surface-hover disabled:text-zinc-500"
-                    >
-                      <IconArrowUp className="h-4 w-4" />
-                    </button>
+                    <div className="flex min-w-0 flex-wrap items-center justify-end gap-1">
+                      {askTopicId && (
+                        <ComposerSources
+                          workspaceId={askTopicId}
+                          disabled={!askTopicId}
+                          onAttached={() => {
+                            void utils.dashboard.overview.invalidate();
+                            void utils.workspace.list.invalidate();
+                          }}
+                        />
+                      )}
+                      <MicControl
+                        workspaceId={askTopicId}
+                        config={voiceConfig.data}
+                        disabled={!askTopicId}
+                        onTranscript={(text) => {
+                          setQuestion(text);
+                          requestAnimationFrame(() => askRef.current?.focus());
+                        }}
+                      />
+                      <select
+                        aria-label="Model"
+                        title="Model"
+                        value={chatPrefs.model}
+                        onChange={(event) => {
+                          const nextModel = event.target.value;
+                          const reasoning = models.find(
+                            (model) => model.id === nextModel,
+                          )?.reasoning;
+                          setChatPreferences({
+                            model: nextModel,
+                            reasoningEffort:
+                              reasoning?.default ?? reasoning?.values[0] ?? '',
+                          });
+                        }}
+                        className="max-w-[11rem] truncate rounded-lg bg-transparent px-1.5 py-1 text-xs text-zinc-400 transition-colors hover:bg-surface-hover focus:bg-surface-hover focus:outline-none"
+                      >
+                        <option value="">Default model</option>
+                        {chatPrefs.model &&
+                          !models.some(
+                            (model) => model.id === chatPrefs.model,
+                          ) && (
+                            <option value={chatPrefs.model}>
+                              {chatPrefs.model}
+                            </option>
+                          )}
+                        {models.map((model) => (
+                          <option key={model.id} value={model.id}>
+                            {model.label ?? model.id}
+                          </option>
+                        ))}
+                      </select>
+                      {effortValues.length > 0 && (
+                        <select
+                          aria-label="Thinking effort"
+                          title="Thinking effort"
+                          value={effectiveEffort}
+                          onChange={(event) =>
+                            setChatPreferences({
+                              reasoningEffort: event.target.value,
+                            })
+                          }
+                          className="rounded-lg bg-transparent px-1.5 py-1 text-xs capitalize text-zinc-400 transition-colors hover:bg-surface-hover focus:bg-surface-hover focus:outline-none"
+                        >
+                          {effortValues.map((value) => (
+                            <option key={value} value={value}>
+                              {value}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <button
+                        type="submit"
+                        disabled={!question.trim() || !askTopicId}
+                        aria-label={t('home.askSend')}
+                        title={t('home.askSend')}
+                        className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-100 text-zinc-950 transition-[opacity,background-color] hover:opacity-90 disabled:cursor-not-allowed disabled:bg-surface-hover disabled:text-zinc-500"
+                      >
+                        <IconArrowUp className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
                 </div>
                 {!question && (

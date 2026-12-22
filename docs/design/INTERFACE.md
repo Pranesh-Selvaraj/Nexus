@@ -20,7 +20,10 @@ Nexus should feel like a calm place to think, not a dashboard to operate. The in
 
 ## 1a. Shell and secondary pages
 
-- The rail defaults to compact (56 px, icons only, tooltips via aria-label/title), so the main column spans nearly the full viewport. Expanding it reveals the full sidebar with quiet **New topic** and **Search** rows and the topic/chat lists.
+- The rail defaults to compact (56 px, icons only, tooltips via aria-label/title), so the main column spans nearly the full viewport. Expanding it reveals the full sidebar with the **Nexus mark + name** at the top-left, notifications and the collapse control at the top-right.
+- Expanded sidebar order: brand row; plain 32 px **New topic** (pencil) and **Search** rows; Home / Topics / Notes / Calendar rows; a normal-case **Topics** header with an inline + action and topic rows; a **Chats** header with Tags and either chat rows or **No chats yet**; one account row at the bottom. No section borders, no boxed buttons, no shortcut badges. Compact keeps the Nexus mark as the Home affordance at the top, then the same action and destination icons, with bell + avatar at the bottom.
+- Home scroll is symmetric: Down/PageDown or a downward wheel tick from the hero reveals the dashboard; Up/PageUp or an upward wheel gesture at the dashboard boundary returns to the hero. The top strip stays fixed.
+- Model and thinking effort are one per-device preference shared by Settings, Home and every topic composer. Effort controls exist only when the selected model's provider declares reasoning support. Home's composer also offers paperclip source attachment and dictation.
 - A 40 px borderless top strip holds the active page pill (14 px, 28 px tall, 8 px radius, soft gray fill), a Home pill beside it whenever you are elsewhere, and a round **New topic** action at the far right.
 - The settings page replaces this shell completely: its own 245 px rail (Back, search, compact categories), 58rem content at the exact measured inset, and no app sidebar or top strip.
 - The expanded sidebar has one quiet row for **New topic** and one for **Search** (with its keyboard hint); Search opens the command palette. Destinations are plain icon-and-label rows with a soft rounded active state. Sections below a hairline list topics and recent chats.

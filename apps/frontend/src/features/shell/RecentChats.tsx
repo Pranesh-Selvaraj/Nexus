@@ -28,24 +28,26 @@ export function RecentChats({
   );
 
   const chats = recent.data ?? [];
-  if (chats.length === 0) return null;
 
   return (
-    <div className="mt-3 min-h-0 shrink border-t border-line px-2 pt-3">
-      <div className="flex items-center justify-between px-1.5 pb-1">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
-          Chats
-        </p>
+    <div className="mt-2 min-h-0 shrink px-2 pt-2">
+      <div className="flex items-center justify-between px-3 pb-1">
+        <p className="text-xs text-zinc-500">Chats</p>
         <button
           type="button"
           onClick={() => window.dispatchEvent(new CustomEvent('nexus:tags'))}
-          className="rounded px-1 py-0.5 text-[10px] text-zinc-500 transition-colors hover:text-zinc-200"
+          className="rounded px-1 py-0.5 text-[10px] text-zinc-500 transition-colors hover:bg-surface-hover hover:text-zinc-200"
           title="Rename or remove tags"
         >
           Tags
         </button>
       </div>
       <div className="max-h-52 space-y-px overflow-y-auto pb-1">
+        {chats.length === 0 && (
+          <p className="px-3 py-1.5 text-[11px] leading-relaxed text-zinc-500">
+            No chats yet
+          </p>
+        )}
         {chats.slice(0, 12).map((chat) => (
           <HoverPreview
             key={chat.id}
@@ -53,7 +55,11 @@ export function RecentChats({
             content={() => <ConversationPreview chatId={chat.id} chat={chat} />}
           >
             <div
-              className="group flex min-w-0 items-center rounded-lg transition-colors hover:bg-surface-hover"
+              className={`group flex min-w-0 items-center rounded-lg transition-colors ${
+                activeConversationId === chat.id
+                  ? 'bg-surface-hover'
+                  : 'hover:bg-surface-hover'
+              }`}
               onContextMenu={(event) => {
                 event.preventDefault();
                 setMenuFor(chat.id);
@@ -62,10 +68,10 @@ export function RecentChats({
               <button
                 onClick={() => onOpenConversation(chat.id)}
                 title={`${chat.title} · ${chat.workspaceName}`}
-                className={`flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-start text-[12px] transition-colors ${
+                className={`flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 text-start text-[13px] transition-colors ${
                   activeConversationId === chat.id
                     ? 'text-zinc-100'
-                    : 'text-zinc-400 group-hover:text-zinc-100'
+                    : 'text-zinc-500 group-hover:text-zinc-100'
                 }`}
               >
                 <span dir="auto" className="min-w-0 flex-1 truncate">

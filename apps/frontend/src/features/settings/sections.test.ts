@@ -38,9 +38,10 @@ const KEYS: Array<[string, string]> = [
   ['rag.similarityWeight', 'retrieval'],
   ['rag.keywordWeight', 'retrieval'],
   ['retrieval.language', 'retrieval'],
+  // chat & models
+  ['chat.persona', 'chat'],
+  ['chat.followUps', 'chat'],
   // tutor
-  ['chat.persona', 'tutor'],
-  ['chat.followUps', 'tutor'],
   // Study pacing belongs with the tutor settings, not in "Other".
   ['study.dailyGoal', 'tutor'],
   ['study.streakGrace', 'tutor'],

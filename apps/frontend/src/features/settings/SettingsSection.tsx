@@ -106,6 +106,12 @@ export function SettingsCard({
 }
 
 const ICONS: Record<SectionId, ReactNode> = {
+  chat: (
+    <>
+      <path d="M4 5.5h16v10H9l-5 4z" />
+      <path d="M8 9h8M8 12h5" />
+    </>
+  ),
   models: (
     <>
       <path d="M12 3v2m0 14v2M5.6 5.6l1.4 1.4m10 10 1.4 1.4M3 12h2m14 0h2M5.6 18.4l1.4-1.4m10-10 1.4-1.4" />
