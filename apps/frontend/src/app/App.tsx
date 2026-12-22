@@ -22,6 +22,7 @@ import {
   requestTutorStudy,
   type TutorSessionSpec,
 } from '../features/study/study-intent';
+import { requestChatDraft } from '../features/chat/chat-intent';
 import { portalPageFor } from './routes';
 import { GlobalPalette } from '../features/shell/GlobalPalette';
 import { TagManager } from '../features/shell/TagManager';
@@ -428,6 +429,11 @@ export default function App() {
         >
           {route.name === 'home' && (
             <HomePage
+              user={gate.user}
+              onAskQuestion={(id, question) => {
+                requestChatDraft(id, question);
+                navigate({ name: 'topic', id, tab: 'learn' });
+              }}
               onOpenTopic={(id) =>
                 navigate({ name: 'topic', id, tab: 'learn' })
               }

@@ -80,6 +80,8 @@ interface Props {
   workspaceId: string;
   /** Deep link (`/conversations/:id`): open this conversation on mount. */
   initialConversationId?: string | null;
+  /** A question handed over from Home: fill the composer, never auto-send. */
+  initialDraft?: string | null;
   /** Ask the shell to put a conversation in the URL. */
   onOpenConversation?: (conversationId: string) => void;
   /** Lets the topic hide its sources column for a plain chat (#158). */
@@ -92,6 +94,7 @@ const TOKEN_FLUSH_MS = 50;
 export function ChatPanel({
   workspaceId,
   initialConversationId = null,
+  initialDraft = null,
   onOpenConversation,
   onGroundedChange,
 }: Props) {
@@ -367,6 +370,10 @@ export function ChatPanel({
     queuedRef.current = queued;
   }, [queued]);
 
+  // A question handed over from Home wins over a saved draft and takes focus,
+  // once. It is placed in the composer for editing; nothing is sent here.
+  const handedOverDraft = useRef<string | null>(initialDraft);
+
   // Restore what this browser was doing in the conversation being opened:
   // the unsent draft and the reading position. A stream in flight is left
   // alone because its own effect owns the scroll.
@@ -376,7 +383,13 @@ export function ChatPanel({
     if (restoredRef.current === selection) return;
     restoredRef.current = selection;
     const saved = viewState.current.use(workspaceId, activeConversationId);
-    if (!streamingRef.current) setInput(saved.draft);
+    const handed = handedOverDraft.current;
+    if (!streamingRef.current) setInput(handed ?? saved.draft);
+    if (handed !== null) {
+      handedOverDraft.current = null;
+      viewState.current.setDraft(handed);
+      requestAnimationFrame(() => composerRef.current?.focus());
+    }
     if (saved.scrollTop > 0) {
       requestAnimationFrame(() => {
         const el = scrollContainerRef.current;

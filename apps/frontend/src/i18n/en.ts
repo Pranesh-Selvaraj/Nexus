@@ -131,6 +131,21 @@ export const en = {
     resumeNow: 'Resume now',
     threads: 'Threads',
     allThreads: 'All threads',
+    greetingMorning: 'Good morning',
+    greetingAfternoon: 'Good afternoon',
+    greetingEvening: 'Good evening',
+    askTitle: 'Ask anything',
+    askLabel: 'Ask a question about your sources',
+    askPlaceholder: 'Ask anything about your sources…',
+    askIn: 'Ask in',
+    askSend: 'Open chat with this question',
+    askNoProvider:
+      'Nexus is not connected to a provider yet, so asking is unavailable.',
+    askNoTopics:
+      'Create a topic and add a source to ask anything grounded in it.',
+    askNoSources:
+      'None of your topics has a source yet. Add one to ask a grounded question.',
+    openTopics: 'Open Topics',
     title: 'What do you want to learn today?',
     subtitle:
       'Bring a book, a lecture, a web page or a picture. Ask questions, practise with exercises, and review what you want to remember — technology, languages, art, anything.',

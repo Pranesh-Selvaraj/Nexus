@@ -22,6 +22,7 @@ import {
   peekStudyIntent,
   type StudyIntent,
 } from '../study/study-intent';
+import { clearChatDraft, peekChatDraft } from '../chat/chat-intent';
 import { TopicSearchDialog } from './TopicSearchDialog';
 import { TopicActionsMenu } from '../shell/TopicActionsMenu';
 import { useDocumentTitle } from '../../platform/document-title';
@@ -131,11 +132,14 @@ export function TopicPage({
   const [studyIntent] = useState<StudyIntent | null>(() =>
     peekStudyIntent(workspaceId),
   );
+  // A question submitted from Home lands in this topic's composer, focused.
+  const [chatDraft] = useState<string | null>(() => peekChatDraft(workspaceId));
   const [searchOpen, setSearchOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
   useEffect(() => {
     if (studyIntent) clearStudyIntent(workspaceId);
-  }, [studyIntent, workspaceId]);
+    if (chatDraft !== null) clearChatDraft(workspaceId);
+  }, [studyIntent, chatDraft, workspaceId]);
   const autoTutor = studyIntent?.mode === 'tutor' ? studyIntent.spec : null;
   useEffect(() => {
     const onOpenQuiz = (event: Event) => {
@@ -496,6 +500,7 @@ export function TopicPage({
         <ChatPanel
           workspaceId={workspaceId}
           initialConversationId={initialConversationId}
+          initialDraft={chatDraft}
           onOpenConversation={onOpenConversation}
           onGroundedChange={setGroundedChat}
         />

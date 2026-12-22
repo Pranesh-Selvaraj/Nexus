@@ -67,7 +67,12 @@ test('deep links: topic, mode, study sub-view and Back/Forward', async ({
   await expect(page).toHaveURL(/\/$/);
   await page.reload({ waitUntil: 'networkidle' });
   await expect(
-    page.getByRole('heading', { name: /What do you want to learn today/ }),
+    page.getByRole('heading', {
+      name: /Good (morning|afternoon|evening)|Afternoon|Morning|Evening/,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByText('What do you want to learn today?'),
   ).toBeVisible();
 
   await page.goto('/settings', { waitUntil: 'networkidle' });

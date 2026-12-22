@@ -111,6 +111,12 @@ export const IconChevronUpDown = ({ className }: { className?: string }) => (
   </Svg>
 );
 
+export const IconArrowUp = ({ className }: { className?: string }) => (
+  <Svg className={className}>
+    <path d="M12 19V5m0 0-6 6m6-6 6 6" />
+  </Svg>
+);
+
 export const IconArrowLeft = ({ className }: { className?: string }) => (
   <Svg className={className}>
     <path d="M19 12H5m0 0 6-6m-6 6 6 6" />

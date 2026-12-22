@@ -4,16 +4,22 @@ import {
   TUTOR_SESSION_MINUTES,
   type TutorPlanItem,
   type TutorSessionMinutes,
+  type UserDTO,
 } from '@nexus/contracts';
 
 import { useTranslation } from '../../i18n';
 import { ProviderSetup } from '../onboarding/ProviderSetup';
 import { trpc } from '../../platform/trpc';
+import { IconArrowUp } from '../../components/Icons';
 import { NexusLockup } from '../../components/NexusLockup';
 import { useToast } from '../../components/Toast';
 import { toIsoDate, upcomingDays } from '../study/calendar-grid';
 
 interface Props {
+  /** The signed-in account, for the time-of-day greeting. */
+  user: UserDTO;
+  /** Open a topic's chat with this question filled in, not sent. */
+  onAskQuestion: (topicId: string, question: string) => void;
   onOpenTopic: (topicId: string) => void;
   /** Open a topic's Practice dashboard, where "Study now" lives. */
   onStudyTopic: (topicId: string) => void;
@@ -43,6 +49,8 @@ function relativeTime(iso: string | null): string {
  * The portal opens here instead of an empty chat.
  */
 export function HomePage({
+  user,
+  onAskQuestion,
   onOpenTopic,
   onStudyTopic,
   onStartTutorSession,
@@ -157,6 +165,40 @@ export function HomePage({
       }).format(new Date(planData.pausedUntil))
     : null;
 
+  // Home's single composer: ask in a topic that has sources, land in its chat
+  // with the question still editable. The plan's topic is the default pick.
+  const [question, setQuestion] = useState('');
+  const [chosenTopicId, setChosenTopicId] = useState<string | null>(null);
+  const greetingWord = t(
+    today.getHours() < 12
+      ? 'home.greetingMorning'
+      : today.getHours() < 18
+        ? 'home.greetingAfternoon'
+        : 'home.greetingEvening',
+  );
+  const firstName = user.name?.trim().split(/\s+/)[0] ?? '';
+  const greeting = `${greetingWord}${firstName ? `, ${firstName}` : ''}.`;
+  const askTopics = (data?.topics ?? []).filter(
+    (topic) => topic.documentCount > 0,
+  );
+  const defaultAskTopicId =
+    askTopics.find((topic) => topic.id === primary?.workspaceId)?.id ??
+    askTopics[0]?.id ??
+    '';
+  const askTopicId = askTopics.some((topic) => topic.id === chosenTopicId)
+    ? chosenTopicId!
+    : defaultAskTopicId;
+  const providerMissing =
+    connections.isSuccess &&
+    connections.data.roles.every((role) => !role.ready);
+
+  function submitQuestion(): void {
+    const trimmed = question.trim();
+    if (!trimmed || !askTopicId) return;
+    onAskQuestion(askTopicId, trimmed);
+    setQuestion('');
+  }
+
   // ⌘⇧S from anywhere on Home: start the planned session, or fall back to the
   // thread with the most waiting, or continue the most recent topic.
   useEffect(() => {
@@ -184,18 +226,13 @@ export function HomePage({
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-6xl px-5 py-8 md:px-8">
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            {/* The lockup from the README and brand kit, inlined so it follows
-                the theme: the wordmark is currentColor, the mark keeps the accent. */}
-            <NexusLockup
-              title="Nexus"
-              className="mb-4 h-9 w-auto text-zinc-100 sm:h-10"
-            />
-            <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
-              {t('home.title')}
-            </h1>
-          </div>
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          {/* The lockup from the README and brand kit, inlined so it follows
+              the theme: the wordmark is currentColor, the mark keeps the accent. */}
+          <NexusLockup
+            title="Nexus"
+            className="h-8 w-auto text-zinc-100 sm:h-9"
+          />
           <button
             onClick={onCreateTopic}
             className="rounded-xl border border-line px-4 py-2 text-sm text-zinc-300 transition-colors hover:bg-surface-hover hover:text-zinc-100"
@@ -235,6 +272,107 @@ export function HomePage({
             }}
           />
         )}
+
+        {/* Greeting + one composer, the calm front door to a topic's chat. */}
+        <div className="mx-auto mt-8 max-w-3xl text-center sm:mt-11">
+          <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-[2rem]">
+            {greeting}
+          </h1>
+          <p className="mt-1.5 text-sm text-zinc-500">{t('home.title')}</p>
+        </div>
+
+        {providerMissing ? (
+          !needsSetup && (
+            <section
+              aria-label={t('home.askTitle')}
+              className="mx-auto mt-6 max-w-3xl rounded-[1.75rem] border border-dashed border-line bg-surface/40 px-6 py-5 text-center"
+            >
+              <p className="text-sm text-zinc-400">{t('home.askNoProvider')}</p>
+            </section>
+          )
+        ) : data ? (
+          askTopics.length > 0 ? (
+            <form
+              className="mx-auto mt-6 w-full max-w-3xl"
+              onSubmit={(event) => {
+                event.preventDefault();
+                submitQuestion();
+              }}
+            >
+              <div className="rounded-[1.75rem] border border-line bg-surface/80 p-2 shadow-[0_18px_50px_-32px_rgba(10,8,18,0.45)] backdrop-blur-sm">
+                <label htmlFor="home-ask" className="sr-only">
+                  {t('home.askLabel')}
+                </label>
+                <textarea
+                  id="home-ask"
+                  rows={2}
+                  value={question}
+                  onChange={(event) => setQuestion(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === 'Enter' &&
+                      !event.shiftKey &&
+                      !event.nativeEvent.isComposing
+                    ) {
+                      event.preventDefault();
+                      submitQuestion();
+                    }
+                  }}
+                  placeholder={t('home.askPlaceholder')}
+                  className="w-full resize-none bg-transparent px-4 pt-3 text-[15px] leading-relaxed text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2 px-2 pb-1">
+                  <label className="flex min-w-0 items-center gap-2 text-[11px] text-zinc-500">
+                    <span className="shrink-0">{t('home.askIn')}</span>
+                    <select
+                      aria-label={t('home.askIn')}
+                      value={askTopicId}
+                      onChange={(event) => setChosenTopicId(event.target.value)}
+                      className="max-w-[15rem] truncate rounded-xl border border-line bg-surface px-2.5 py-1.5 text-xs text-zinc-300 focus:border-nexus-500 focus:outline-none"
+                    >
+                      {askTopics.map((topic) => (
+                        <option key={topic.id} value={topic.id}>
+                          {topic.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="submit"
+                    disabled={!question.trim() || !askTopicId}
+                    aria-label={t('home.askSend')}
+                    title={t('home.askSend')}
+                    className="flex h-9 w-9 items-center justify-center rounded-full bg-nexus-600 text-white transition-colors hover:bg-nexus-500 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <IconArrowUp className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            </form>
+          ) : (
+            <section
+              aria-label={t('home.askTitle')}
+              className="mx-auto mt-6 max-w-3xl rounded-[1.75rem] border border-dashed border-line bg-surface/40 px-6 py-6 text-center"
+            >
+              <p className="text-sm text-zinc-400">
+                {(data.topics.length ?? 0) === 0
+                  ? t('home.askNoTopics')
+                  : t('home.askNoSources')}
+              </p>
+              <button
+                type="button"
+                onClick={
+                  (data.topics.length ?? 0) === 0 ? onCreateTopic : onOpenTopics
+                }
+                className="mt-3 rounded-xl border border-line px-4 py-2 text-xs font-medium text-zinc-300 transition-colors hover:bg-surface-hover hover:text-zinc-100"
+              >
+                {(data.topics.length ?? 0) === 0
+                  ? t('home.createTopic')
+                  : t('home.openTopics')}
+              </button>
+            </section>
+          )
+        ) : null}
 
         {/* Today: the tutor's concrete plan, with the reason and controls. */}
         <section className="mt-8" aria-label={t('home.today')}>
