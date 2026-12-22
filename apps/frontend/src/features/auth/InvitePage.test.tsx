@@ -44,6 +44,7 @@ describe('InvitePage', () => {
       ),
     ).toBeVisible();
     expect(screen.getByText('invitee@example.com')).toBeVisible();
+    expect(screen.getByRole('img', { name: 'Nexus' })).toBeVisible();
   });
 
   it('creates the account and reports acceptance to the shell', async () => {

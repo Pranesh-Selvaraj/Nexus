@@ -35,6 +35,10 @@ describe('LoginPage', () => {
       await screen.findByRole('tab', { name: 'Create account' }),
     ).toBeVisible();
     expect(screen.getByRole('tab', { name: 'Sign in' })).toBeVisible();
+    // The full Nexus lockup is the centered brand above the form in both modes.
+    expect(screen.getByRole('img', { name: 'Nexus' })).toBeVisible();
+    await userEvent.click(screen.getByRole('tab', { name: 'Create account' }));
+    expect(screen.getByRole('img', { name: 'Nexus' })).toBeVisible();
   });
 
   it('signs in and reports success to the caller', async () => {

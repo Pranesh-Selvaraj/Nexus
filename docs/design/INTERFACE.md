@@ -8,7 +8,7 @@ Nexus should feel like a calm place to think, not a dashboard to operate. The in
 - The light palette is a **white canvas** with a **soft gray navigation rail** (`#f7f8fa`), white surfaces, hairline borders (`#e4e7ec`), muted slate text and one accent. The zinc scale is role-mapped rather than literal: `zinc-950` is the page, `zinc-100` is primary text, `zinc-500/600` are secondary labels that must clear 4.5:1 on both white and the hover gray.
 - Dark keeps the same roles with deep neutral surfaces. State colours use light-theme values that clear AA on tinted chips and alerts, not only on white.
 - One soft floating shadow (`shadow-float`) is used for dialogs, menus, the palette and docks in both themes. Avoid heavy black halos and nested bordered boxes.
-- The sign-in and invitation screens are minimal centered forms on the bare canvas: brand at the top left, one heading, direct fields, one pill primary action and quiet footer links. No gradient stage or floating card.
+- The sign-in, registration and invitation screens are minimal centered forms on the bare canvas: the full Nexus lockup large and centered above the form, one heading, direct fields, one full-width primary action and a quiet footer with the locale switcher. No small top-left brand, gradient stage or floating card.
 
 ## 1. A calm front door
 
